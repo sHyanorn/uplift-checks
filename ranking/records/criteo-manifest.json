@@ -1,0 +1,222 @@
+{
+ "R*": {
+  "1": "X",
+  "2": "R"
+ },
+ "comparisons": {
+  "1 DESCN": {
+   "R-loss": 0.029727044095642925,
+   "fingerprint matches": true,
+   "record R-loss": 0.029727044095642925
+  },
+  "1 DR": {
+   "R-loss": 0.029726262143017674,
+   "fingerprint matches": true,
+   "record R-loss": 0.029726262143017674
+  },
+  "1 EFIN": {
+   "R-loss": 0.029729894098862418,
+   "fingerprint matches": true,
+   "record R-loss": 0.029729894098862418
+  },
+  "1 R": {
+   "R-loss": 0.029726328236192475,
+   "fingerprint matches": true,
+   "record R-loss": 0.029726328236192475
+  },
+  "1 S": {
+   "R-loss": 0.029725881765901067,
+   "fingerprint matches": true,
+   "record R-loss": 0.029725881765901067
+  },
+  "1 T": {
+   "R-loss": 0.02973108740690024,
+   "fingerprint matches": true,
+   "record R-loss": 0.02973108740690024
+  },
+  "1 TARNet": {
+   "R-loss": 0.02972969710249801,
+   "fingerprint matches": true,
+   "record R-loss": 0.02972969710249801
+  },
+  "1 X": {
+   "R-loss": 0.029725339432031272,
+   "fingerprint matches": true,
+   "record R-loss": 0.029725339432031272
+  },
+  "1 causal forest": {
+   "R-loss": 0.02973665598997896,
+   "fingerprint matches": true,
+   "record R-loss": 0.0297364571703638
+  },
+  "2 DESCN": {
+   "R-loss": 0.002560557825461677,
+   "fingerprint matches": true,
+   "record R-loss": 0.002560557825461677
+  },
+  "2 DR": {
+   "R-loss": 0.0025602921445062364,
+   "fingerprint matches": true,
+   "record R-loss": 0.0025602921445062364
+  },
+  "2 EFIN": {
+   "R-loss": 0.002561172620332316,
+   "fingerprint matches": true,
+   "record R-loss": 0.002561172620332316
+  },
+  "2 R": {
+   "R-loss": 0.002560282247068168,
+   "fingerprint matches": true,
+   "record R-loss": 0.002560282247068168
+  },
+  "2 S": {
+   "R-loss": 0.0025603071663068883,
+   "fingerprint matches": true,
+   "record R-loss": 0.0025603071663068883
+  },
+  "2 T": {
+   "R-loss": 0.0025628198410185344,
+   "fingerprint matches": true,
+   "record R-loss": 0.0025628198410185344
+  },
+  "2 TARNet": {
+   "R-loss": 0.002560698052113815,
+   "fingerprint matches": true,
+   "record R-loss": 0.002560698052113815
+  },
+  "2 X": {
+   "R-loss": 0.0025603123954090123,
+   "fingerprint matches": true,
+   "record R-loss": 0.0025603123954090123
+  },
+  "2 causal forest": {
+   "R-loss": 0.0025612537154948278,
+   "fingerprint matches": true,
+   "record R-loss": 0.0025612983149949234
+  }
+ },
+ "configs": {
+  "1": {
+   "DESCN": 4079,
+   "DR": 99,
+   "EFIN": 457,
+   "R": 11,
+   "S": 223,
+   "T": 17,
+   "TARNet": 133,
+   "X": 39,
+   "causal forest": 0
+  },
+  "2": {
+   "DESCN": 11,
+   "DR": 277,
+   "EFIN": 3779,
+   "R": 44,
+   "S": 13,
+   "T": 80,
+   "TARNet": 240,
+   "X": 270,
+   "causal forest": 0
+  }
+ },
+ "dataset": "criteo",
+ "disagreements": [],
+ "files": {
+  "1 DESCN seed 0": "7f027bff9a390314b7ec8da39f5b114d5600a607967da812cded0d4504673a43",
+  "1 DESCN seed 1": "6cf39a5f03578f4d370a119997fe8bcff530c8f90b7741a969f4f390670f31be",
+  "1 DESCN seed 2": "8d2dc799805f76261e51498283455f30c4c3c8e81bd62ff6ac43df4e0e7bcf77",
+  "1 DESCN seed 3": "e778f34dfe9f00e370c76de8298211ec5675acf5b2262c650a03c75ea6133cd6",
+  "1 DESCN seed 4": "c57d06ae01a178ddc585ed4f85430e672299a51116bfbb061d00a600b041343a",
+  "1 DR seed 0": "c3a0ce97f8a4a3046569a4df8d9a76d8845589e4730fa443a682234a0cd112d9",
+  "1 DR seed 1": "f855380b9e1e3128152ae0186f071f114c07d051191c1d1b8644f64b572fa201",
+  "1 DR seed 2": "2448faea4418bbc29afb28e60046b4a7dc5d80ef0c8e8af342889e260bc9acd8",
+  "1 DR seed 3": "462bc6fef893dc90b9995701c15e76c5d4680ad1e4f1c96ff651670ec26e98cd",
+  "1 DR seed 4": "49b86e2d1d16dc6be17f88eed99b72b136ba55d23862a6d807afcd305512cd2f",
+  "1 EFIN seed 0": "0500af94d7c01a3a1ea837ad7c126fe3f3fa4cadfc22ad5ce20578c19295209a",
+  "1 EFIN seed 1": "343225908c93850d27814b40e31bb8847f91ccab3ba3b56b8e22c1cf94a0c836",
+  "1 EFIN seed 2": "5170018d0e9a8d8c0722c5ffd05cd6dc3abe016966119ccfaf45ce3c9bb0920c",
+  "1 EFIN seed 3": "21685c0c97622fb69b1e0b56e493ea1f14d475a4ffbc6dd7c6d8ce383572eb27",
+  "1 EFIN seed 4": "6d160df59d5640cf9e1be907d265463403416ea7ad006bdcbc7e31802677c5fc",
+  "1 R seed 0": "a414b3fdaafda7951f1fb21aa6f5cc50c87825a5b772f4a155e3e7151c79f348",
+  "1 R seed 1": "25ddd056112b52deb4ab87d1d78892738002bb6c3b99c49bec33cf502dc57ca9",
+  "1 R seed 2": "d4756182bb767d96c2fe168fa60d4870d466d44d51ce8c41379638a04396819d",
+  "1 R seed 3": "d89ca295910305227affdf3ac553ae7f2e1268c781cc09bd37cf793c7f0457e8",
+  "1 R seed 4": "9acb948e631e9b939601eb6acc567c0d4bdd10bf3eeafcddbb28a02d00876d76",
+  "1 S seed 0": "b2b17cbc0b7ac81b4f7227cb575653c400a1ec40bd484518d313e087f5b102fb",
+  "1 S seed 1": "46214cfaf4635b8a48e05f74fb2b943a128e94f4ebcc1e94c67c2a30e1454f40",
+  "1 S seed 2": "9899ce35b49ceafac036208da9a65e661c8193e07f14ff57d5069a680d6ec356",
+  "1 S seed 3": "ede72d129f45b7f46b90cd0f3473337b347469233ed15328ab9644ad4d96cbef",
+  "1 S seed 4": "5becb422b27e44b812bb1c30e6ac8b7a80af234d4a1c5e1070d694831b624f8d",
+  "1 T seed 0": "d9260671c58662cc864fb6329c8a87a7082fd93bdbb84c82ef633f036c13e6e1",
+  "1 T seed 1": "14026375e288f60ce9028eb324857c65623cecbc8bbac0f048fd3ff950a27a66",
+  "1 T seed 2": "4ae871ba5355273fe1c420a3649ab02a58437ce0f8121003e3de38e858a83372",
+  "1 T seed 3": "b8b7ed873d9f7e2c12c118c526373d046745687eb1369f0273c4bfebf865dce9",
+  "1 T seed 4": "5e02fa74a05e9a28a39d769d18c7827167e6ca6912d5d5bac465fcb1c8799537",
+  "1 TARNet seed 0": "4e3073f4b382ebe92f6a01a922d448d0eda1832b7f2405714747f8ee00638374",
+  "1 TARNet seed 1": "a347a68f74407cecf49292a1ca5c5227974dd9d908416f1b1297fa081a133341",
+  "1 TARNet seed 2": "94db69147c998358efb4c69d6cc2c7347b73fdd5f179f7c90e96a33e8e9b20d2",
+  "1 TARNet seed 3": "968b9a4498a715a5452c6d3a804a67f44961591669206f723c6583a7c5dafa9a",
+  "1 TARNet seed 4": "11578d362bb2d47c2aa28bf27a7ae63200cfadda425b749441544f8b942333b6",
+  "1 X seed 0": "b019881ce427cdb0ed5cde36299917ad8e9559477179ad9ae1be9aacaf387209",
+  "1 X seed 1": "364b93bebd40c00aff796657e5c60dd15a8086962a047bd3c7fa054eb9982f2f",
+  "1 X seed 2": "4ed1584152cc464176bf6c4c0d317331f3534767eb865ad4ce58b4eac148b2a5",
+  "1 X seed 3": "1fd8daf26d3b8c66084b0e3542e443c8fefc111383fe5eebccd8d0822ade9f10",
+  "1 X seed 4": "1a2a7c1286c69029e743ec8bc27516c0a380d6fc8466f1e622d5e41e5dc121e2",
+  "1 causal forest seed 0": "6743c0b6a59a171aac07e8090f47c002d63f77405f62eaf493382952aa39e072",
+  "1 causal forest seed 1": "d374cb0fa12ae8af3805eacc826d0d8648dcfc96735d4c22c148456a6532a3ae",
+  "1 causal forest seed 2": "bd87ca80283ff35cc5ba50e9de0865a74c753b75af1b8be2f5164f44f53fcc8e",
+  "1 causal forest seed 3": "584427cb5238438ed4e69df034ada48484bfc48ee42652f63f037e228f3639e7",
+  "1 causal forest seed 4": "d182339fe4878308ba77b3bedee9285e628b7be2f27037f7092e3f5cc5794b51",
+  "1 nuisances": "90b68906963e628c35e823d17ce6d49390f028c68e810a9a538d5b59d8d03907",
+  "1 outcome models": "fee7345b834b3327198c8acb35f5dd85b35cb325056ed4310b4cb12fe2567c8f",
+  "2 DESCN seed 0": "360bc766bbd9903f9685291fb41d808063959837703cc941060daae8fa00a678",
+  "2 DESCN seed 1": "af1fe37a0972344ba1f976866400e7890704cdfb02ba4fa3fb5a7aae45039733",
+  "2 DESCN seed 2": "7e5ccee8772cd75414aa13ecec7a5ab35bd223768be5c8fabc3033c7c6fff941",
+  "2 DESCN seed 3": "2eb64f063adce263cf737dbcb4d118e04e12497fa806cdab9cd08b22537b3581",
+  "2 DESCN seed 4": "ad46d029b503326d453500c71326b4f29069669bdc589868a1d0e77e3cd839c5",
+  "2 DR seed 0": "3d7e5a1cbe0a0b00d8f7f2f219bd594e62f4b1512d052f0916ce7083197be531",
+  "2 DR seed 1": "2f5d97467ead4c98cc2a1ebcecea38064bdcf1aa282f8ae437b7539457ff7aee",
+  "2 DR seed 2": "477d6d3d14e03aef7b57ef50f6a84c548405cdefb540811d1c00a94aa29c35c7",
+  "2 DR seed 3": "091c1f10834c90ad8e26284a22ac6a8892033d984ca4b1bf000fffae5e55ef08",
+  "2 DR seed 4": "3be554ab6ca086129b641c8b1681178489fdc7f7222ffe89718751824445719b",
+  "2 EFIN seed 0": "c5bf3212b585b9c5682d1a8397c2c36bdd939a0f8223832fc7710bf67c21c1f5",
+  "2 EFIN seed 1": "8de2ec132449292d2b809f726838f0ea700fe1a0f3b9ee9ea21472590a4396d8",
+  "2 EFIN seed 2": "a0fca4650fbad3fff1934cab9dd7f5702b55f95d343e46db78880330a47283a8",
+  "2 EFIN seed 3": "c73c5b6b21a434cbac73b251948f995a864af4dab1b1064d3e9c566e56119f1b",
+  "2 EFIN seed 4": "37dfd250ec5066ffda493e12999097805f213972e5550b035c69904729b7245b",
+  "2 R seed 0": "f18a9e394c16d1cb4f503fe037e5fbf70e5edebaf763c99adf7e71617594ac11",
+  "2 R seed 1": "c68f1b705b4a4f0621fb6405d93cc008c6cafabf4477fefdfc631ee2f42ba387",
+  "2 R seed 2": "bdd03905fb4be3312933954ae83cef94a6a3e6c55216287c2b45f98b86f96509",
+  "2 R seed 3": "1a3963c9d0c4f88aa71176e072c348a3f7602f490993fb8ec1fa6ca94bf5ceb6",
+  "2 R seed 4": "2dbb1915948bf17845e23c93d67dbe85e2983db13eea31b9f5ca6eb0c6256cef",
+  "2 S seed 0": "38e2354917de1d2fc1e16d20ff1fdd405883183129bed896327d2ebdce771170",
+  "2 S seed 1": "75c185fc74a3031c93ac11bc7c810969e82ee3cae780598da1163dbb3560bb72",
+  "2 S seed 2": "48a83ff15be5ff1c1c5774f94b0684edbde2d5fd944ca5ac38e53b42b9ec7bd3",
+  "2 S seed 3": "bb6e52708d8c77e85051d2ee845d3a35882d3b2b06fa6c822ded6e27958da11b",
+  "2 S seed 4": "9df4e621e87a258e40a7b560068e201a351ad8e01bb1904fccdbeca343bfdbd9",
+  "2 T seed 0": "3b4fe5f084565701b7b850434f8009cefcd6c2331250cccd84d9126779bb22a6",
+  "2 T seed 1": "a2ab0debf8c0c8dec20ba4732220bd9a9c4f4b901db4c9a507907610aa8395fe",
+  "2 T seed 2": "5106efef54150333bcde70ff9706a23b2babd1074ef3d01d8392df9c12aaa2f9",
+  "2 T seed 3": "b15a67fd5db7c8379c44c33fd8b2298c4c1194fc1b39bd8e95bf29825e5280cf",
+  "2 T seed 4": "b6962d718b29f93982815007087872cdf8b0ffd36b6aec2971306a9bd1582339",
+  "2 TARNet seed 0": "4ea57656379862f2fa196f807573df29f36b3dfd5277f2d69f4b1a4dfdf8de04",
+  "2 TARNet seed 1": "c5748861a6711158e040bbd16d852199fba5f35e98ef1d67be81abcbc8ce7199",
+  "2 TARNet seed 2": "b9a897b2d9381d136766d69758e2caba86b3f87666aa20ce662a79296ab71837",
+  "2 TARNet seed 3": "14078016b60d0b6287677f0af62179ce02afb9218a3aa2b29953ee9b79540b6f",
+  "2 TARNet seed 4": "609aae01af0282e72309625299640faab93503a86bd22ed5ba57afc0fc8c2024",
+  "2 X seed 0": "46d28bfedbea609be903c1e4046c3534aa6d034d2e776aebfcb495b69d983297",
+  "2 X seed 1": "080141989d915f01bf6b4ed8fa160baa7a1900e02da55a5884828eac55b06ff4",
+  "2 X seed 2": "62082d38116471b912eff0f3f36dd3dfb20a994b9286684597a0dc6ad9002604",
+  "2 X seed 3": "cbace9db17d83ca793c85692d7fc2a7e9944cbe303b37bec4dbebdc0b0c23727",
+  "2 X seed 4": "738b05f205810543b6f6c5ca3b294ff7d75d204f728fec93470fd5ec362ed562",
+  "2 causal forest seed 0": "3fd4ae948a39a912fdc2306bf49ccb54b038400c8a86bf7b7f858a4357cacc3c",
+  "2 causal forest seed 1": "8bd9b00f74e3ab6928e0d90a0aea2c0843c98a77ccbdb1e02a1788908a61aadb",
+  "2 causal forest seed 2": "388069c3bcd73d2a8bc065cb582d37ea96046decbf50a0f6becc9ce91b8af827",
+  "2 causal forest seed 3": "87a79fb589cc37201c3441531b451685cba9f014e8120abbcf6894b9c80e4bc1",
+  "2 causal forest seed 4": "9bded9ae25b4d46ec3b67edc52cdd5fb49c1f6576df6fcfcd4571b67d8072517",
+  "2 nuisances": "c5d7e5c05421436c36c063bc3940bbd818765cfc19c5e7452011c93dfb1f06c3",
+  "2 outcome models": "c3a6ea8873e9f6b0d60aee76284c20be2ffc0b262b133c32c68653023d43382b"
+ },
+ "forest rows": "0a047fba7a2bdb0f84e1662d1132f6b548c092c843a32c594adeef73307b84e0",
+ "records commit": "c1d48658971625725db4fb91319e6bb75db0f3e3"
+}

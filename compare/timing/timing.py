@@ -93,6 +93,7 @@ def all_runs(path):
     path = Path(path)
     lines = [json.loads(x) for x in path.read_text().splitlines()] if path.exists() else []
     done = {(r["rows"], r["processes"]) for r in lines if "rows" in r}
+    home = str(Path.home()) + "/"  # kept out of the record, which is public
     with path.open("a") as f:
         f.write(json.dumps({"machine": machine(), "start": utc()}) + "\n")
         for n, p in RUNS:
@@ -110,7 +111,7 @@ def all_runs(path):
             if job.returncode != 0:
                 raise RuntimeError(f"run {n} rows, {p} processes exited {job.returncode}:\n{stderr}")
             record |= json.loads(stdout) | {"end": utc(), "load after": loadavg(), "least available kB": least,
-                                            "time -v": [x.strip() for x in stderr.splitlines()]}
+                                            "time -v": [x.strip().replace(home, "~/") for x in stderr.splitlines()]}
             f.write(json.dumps(record) + "\n")
             f.flush()
     print(path.read_text())

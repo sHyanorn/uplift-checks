@@ -1,6 +1,6 @@
 # uplift-compare
 
-Compares uplift models on one randomised test set. For each model it computes the eight versions of the Qini, uplift and RATE statistics that this repository's study writes itself; for each version and each pair of models it gives the difference, its standard error, a 95% interval that holds for all pairs of that version at once, and the smallest difference the test set can detect, also at planned test sizes. The code is copied from the study in [`../ranking`](../ranking), and a test requires the two to give equal values. "Section" below means a section of the study's registration, [`ranking/PREREGISTRATION.md`](../ranking/PREREGISTRATION.md).
+Compares uplift models on one randomised test set with a binary treatment and a binary outcome. For each model it computes eight versions of the Qini, uplift and RATE statistics, the ones this repository's study writes itself (V2*, V3, V4, V5, V6, V9, V10 and V11, defined under [Output](#output)). For each version and each pair of models it gives the difference, its standard error from half-sample bootstrap replicates, a 95% interval that holds for all pairs of that version at once (max-|t|), and the smallest difference the test set detects with 80% power in a two-sided 5% test, also at planned test sizes. The code is copied from the study in [`../ranking`](../ranking), and a test requires the two to give equal values. "Section" below means a section of the study's registration, [`ranking/PREREGISTRATION.md`](../ranking/PREREGISTRATION.md).
 
 ## Install
 
@@ -24,11 +24,11 @@ The input is a CSV file with a header row and one row per test row:
 | Option | Column |
 |---|---|
 | `--treatment`, `--outcome` | 0 or 1 in every row; both arms and both outcomes are needed |
-| `--model NAME=COL[,COL...]` | the model's predicted uplift (larger means treat first), one column per training seed, seed 0 first; every model has the same number of columns |
-| `--mu0`, `--mu1` (optional) | predicted outcome under control and under treatment, from outcome models fitted outside the test set; without them V6 and V11 use IPW scores |
+| `--model NAME=COL[,COL...]` | the model's predicted uplift (larger means treat first), one column per training seed, seed 0 first; every model has the same number of columns. Values and intervals use the first column; the others only check that each difference keeps its sign |
+| `--mu0`, `--mu1` (optional) | predicted outcome under control and under treatment, from outcome models fitted outside the test set; V6 and V11 use them in AIPW scores, and without them use IPW scores, which need no outcome model |
 | `--group` (optional) | rows with the same label are kept or left out together in each replicate, for example rows with identical features as in the study (Section 5.5); by default every row is its own group |
 
-Other options: `--size N` (a planned test size, counted in groups, which are rows without `--group`; repeatable), `--replicates` (default 2,000), `--seed` (default 0), `--processes` (Linux and macOS only). A bad value stops the command with the column, the row (counted from 0, header excluded) and the value. The command also stops when a half-sample lacks treated rows, control rows or one of the two outcomes, since some statistic is then undefined; the test set is too small for this method.
+Other options: `--size N` (a planned test size, counted in groups, which are rows without `--group`; repeatable), `--replicates` (default 2,000), `--seed` (default 0), `--processes` (worker processes, default 1; more than 1 on Linux and macOS only). A bad value stops the command with the column, the row (counted from 0, header excluded) and the value. The command also stops when a half-sample lacks treated rows, control rows or one of the two outcomes, since some statistic is then undefined; the test set is too small for this method.
 
 From Python, `compare()` returns the dict that `--json` prints:
 

@@ -1,0 +1,65 @@
+import json
+import multiprocessing
+
+import pandas as pd
+import pytest
+
+from uplift_compare import cli, compare, example
+
+ARGS = ["--treatment", "w", "--outcome", "y", "--model", "A=a0,a1,a2", "--model", "B=b0,b1,b2", "--model", "C=c0,c1,c2",
+        "--mu0", "mu0", "--mu1", "mu1", "--size", "100000", "--replicates", "20", "--seed", "3"]
+
+
+@pytest.fixture(scope="module")
+def path(tmp_path_factory):
+    path = tmp_path_factory.mktemp("cli") / "example.csv"
+    example.main([str(path), "--rows", "2000"])
+    return path
+
+
+def test_json_equals_compare(path, capsys):
+    cli.main([str(path), *ARGS, "--json"])
+    printed = json.loads(capsys.readouterr().out)
+    data = pd.read_csv(path)
+    models = {m: [f"{m.lower()}{s}" for s in range(3)] for m in "ABC"}
+    assert printed == compare(data, "w", "y", models, "mu0", "mu1", sizes=[100_000], replicates=20, seed=3)
+
+
+def test_table(path, capsys):
+    cli.main([str(path), *ARGS])
+    out = capsys.readouterr().out
+    assert out.startswith("2000 rows, ")
+    for v in ("V2*", "V3", "V4", "V5", "V6", "V9", "V10", "V11"):
+        assert f"\n{v}: simultaneous 95% intervals over 3 pairs, c* = " in out
+    assert "MDD at 100,000" in out and "\nA - B " in out
+
+
+@pytest.mark.parametrize("args, message", [
+    (["--model", "A=a0", "--model", "B=zz"], "has no column 'zz'"),
+    (["--model", "A=a0", "--model", "A=b0"], "a model name is given twice"),
+    (["--model", "A=a0,", "--model", "B=b0"], "expected NAME=COLUMN"),
+    (["--model", "A=a0", "--model", "B=b0", "--mu0", "mu0"], "give both mu0 and mu1, or neither"),
+])
+def test_errors(path, capsys, args, message):
+    with pytest.raises(SystemExit) as stop:
+        cli.main([str(path), "--treatment", "w", "--outcome", "y", *args])
+    assert stop.value.code == 2 and message in capsys.readouterr().err
+
+
+def test_example_columns(path):
+    data = pd.read_csv(path)
+    assert list(data.columns[:4]) == ["w", "y", "mu0", "mu1"] and len(data) == 2000
+    assert set(data["w"]) == {0, 1} and set(data["y"]) == {0, 1}
+
+
+def test_processes(path, capsys, monkeypatch):
+    if "fork" in multiprocessing.get_all_start_methods():
+        outputs = []
+        for p in ("1", "2"):
+            cli.main([str(path), *ARGS, "--processes", p, "--json"])
+            outputs.append(capsys.readouterr().out)
+        assert outputs[0] == outputs[1]
+    monkeypatch.setattr(multiprocessing, "get_all_start_methods", lambda: ["spawn"])
+    with pytest.raises(SystemExit):
+        cli.main([str(path), *ARGS, "--processes", "2"])
+    assert "processes=2 needs the fork start method, which this platform lacks; use 1" in capsys.readouterr().err

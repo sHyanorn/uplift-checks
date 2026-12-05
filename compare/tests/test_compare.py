@@ -1,0 +1,167 @@
+import multiprocessing
+from importlib.metadata import version
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from uplift_compare import compare
+from uplift_compare.example import example, rct
+from uplift_compare.metrics import OWN
+
+MODELS = {"A": ["a0", "a1", "a2"], "B": ["b0", "b1", "b2"], "C": ["c0", "c1", "c2"]}
+
+
+@pytest.fixture(scope="module")
+def data():
+    return example(rows=1500, seed=3)
+
+
+def run(data, models=MODELS, **kwargs):
+    return compare(data, "w", "y", models, **({"mu0": "mu0", "mu1": "mu1", "replicates": 20} | kwargs))
+
+
+def many(n_models, k, rows=1000, seed=4):
+    x, w, y, mu0, mu1 = rct(rows, seed)
+    rng = np.random.default_rng(seed)
+    data = {"w": w, "y": y, "mu0": mu0, "mu1": mu1}
+    for m in range(n_models):
+        for s in range(k):
+            data[f"m{m}s{s}"] = mu1 - mu0 + 0.02 * (m + 1) * rng.normal(size=rows)
+    models = {f"model {m}": [f"m{m}s{s}" for s in range(k)] for m in range(n_models)}
+    return pd.DataFrame(data), models
+
+
+@pytest.mark.parametrize("n_models", [2, 12])
+def test_every_pair_of_every_version(n_models):
+    data, models = many(n_models, 2)
+    out = run(data, models)
+    names = list(models)
+    for v in OWN:
+        pairs = out["families"][v]["pairs"]
+        assert [(p["a"], p["b"]) for p in pairs] == [(a, b) for i, a in enumerate(names) for b in names[i + 1:]]
+        for p in pairs:
+            assert p["difference"] == out["values"][v][p["a"]] - out["values"][v][p["b"]]
+            assert p["low"] <= p["difference"] <= p["high"]
+            assert p["MDD"] == 2.80 * p["se"] and p["MDD_sim"] == (out["families"][v]["c"] + 0.84) * p["se"]
+            assert p["seed rule"] == bool(np.all(np.sign(p["seed values"]) == np.sign(p["seed values"][0])))
+
+
+def test_one_seed_column_has_no_seed_rule(data):
+    out = run(data, {m: c[0] for m, c in MODELS.items()})
+    assert out["seed columns"] == 1
+    for v in OWN:
+        for p in out["families"][v]["pairs"]:
+            assert p["seed rule"] is None and len(p["seed values"]) == 1
+            assert p["separated"] == int(p["low"] > 0) - int(p["high"] < 0)
+    assert out["values"] == {v: run(data)["values"][v] for v in out["values"]}
+
+
+def test_separation_needs_the_seed_rule(data):
+    def a_c(frame):
+        return next(p for p in run(frame, replicates=50)["families"]["V3"]["pairs"] if (p["a"], p["b"]) == ("A", "C"))
+
+    assert a_c(data)["separated"] == 1
+    flipped = a_c(data.assign(a2=-data["a2"]))  # seed 2 of A ranks the rows in reverse
+    assert flipped["low"] > 0 and not flipped["seed rule"] and flipped["separated"] == 0
+
+
+def test_identical_models_are_identical_with_se_zero(data):
+    out = run(data, {"A": MODELS["A"], "copy of A": MODELS["A"], "B": MODELS["B"]})
+    for v in OWN:
+        p = out["families"][v]["pairs"][0]
+        assert (p["a"], p["b"], p["difference"], p["se"], p["identical"], p["separated"]) == ("A", "copy of A", 0, 0, True, 0)
+
+
+def test_detectable_differences_at_planned_sizes():
+    data, models = many(3, 2, rows=1000)
+    data["g"] = np.arange(1000) // 10  # 100 groups
+    out = run(data, models, group="g", sizes=[400, 1_000_000])
+    assert out["groups"] == 100
+    for p in out["families"]["V6"]["pairs"]:
+        half, small = p["at sizes"]
+        assert (half["size"], half["MDD"], half["MDD_sim"]) == (400, p["MDD"] / 2, p["MDD_sim"] / 2)
+        assert small["MDD"] == pytest.approx(p["MDD"] / 100, rel=1e-12)
+
+
+def test_group_labels_are_renumbered_by_first_row(data):
+    groups = np.random.default_rng(1).integers(0, 400, len(data))
+    relabelled = [f"group {(7 * g) % 400}" for g in groups]  # a bijection whose sorted order differs
+    first = run(data.assign(g=groups), group="g")
+    assert first == run(data.assign(g=relabelled), group="g") == run(data.assign(g=pd.factorize(groups)[0]), group="g")
+    assert first["groups"] == len(set(groups)) and first != run(data)
+
+
+def test_model_order_does_not_change_a_pair(data):
+    out = run(data)
+    swapped = run(data, {"C": MODELS["C"], "B": MODELS["B"], "A": MODELS["A"]})
+    for v in OWN:
+        assert out["families"][v]["c"] == swapped["families"][v]["c"]
+        before = {(p["a"], p["b"]): p for p in out["families"][v]["pairs"]}
+        for p in swapped["families"][v]["pairs"]:
+            q = before[(p["b"], p["a"])]
+            assert (p["difference"], p["low"], p["high"], p["separated"]) == (-q["difference"], -q["high"], -q["low"], -q["separated"])
+            assert (p["se"], p["MDD"], p["MDD_sim"], p["seed rule"]) == (q["se"], q["MDD"], q["MDD_sim"], q["seed rule"])
+            assert p["seed values"] == [-x for x in q["seed values"]]
+        assert out["values"][v] == swapped["values"][v]
+
+
+def test_without_outcome_predictions_v6_and_v11_use_ipw_scores(data):
+    without = run(data, mu0=None, mu1=None)
+    zero = run(data.assign(zero=0.0), mu0="zero", mu1="zero")
+    assert not without["outcome predictions"] and zero["outcome predictions"]
+    assert {k: v for k, v in without.items() if k != "outcome predictions"} == {k: v for k, v in zero.items() if k != "outcome predictions"}
+    assert without["values"]["V6"] != run(data)["values"]["V6"]
+
+
+def test_processes_give_the_same_replicates(data, monkeypatch):
+    if "fork" in multiprocessing.get_all_start_methods():
+        assert run(data, processes=2) == run(data)
+    monkeypatch.setattr(multiprocessing, "get_all_start_methods", lambda: ["spawn"])
+    with pytest.raises(ValueError, match="processes=2 needs the fork start method"):
+        run(data, processes=2)
+
+
+def test_v2_star_equals_scikit_uplift(data):
+    sklift = pytest.importorskip("sklift.metrics")
+    out = run(data)
+    assert out["software"]["scikit-uplift"] == version("scikit-uplift")
+    for m, columns in MODELS.items():
+        library = sklift.qini_auc_score(data["y"], data[columns[0]], data["w"], negative_effect=True)
+        assert abs(out["values"]["V2*"][m] - library) <= 1e-12
+        assert out["values"]["V2"][m] == library
+
+
+def bad(data, column, value, row=5):
+    data = data.copy()
+    data[column] = data[column].astype(object)
+    data.loc[row, column] = value
+    return data
+
+
+@pytest.mark.parametrize("change, message", [
+    (lambda d: (bad(d, "w", 2), {}), "treatment column 'w' has value 2 at row 5; expected 0 or 1"),
+    (lambda d: (bad(d, "w", "yes"), {}), "treatment column 'w' has value 'yes' at row 5; expected 0 or 1"),
+    (lambda d: (d.assign(w=1), {}), "treatment column 'w' has only the value 1; both arms are needed"),
+    (lambda d: (bad(d, "y", np.nan), {}), "outcome column 'y' has value nan at row 5; expected 0 or 1"),
+    (lambda d: (d.assign(y=0), {}), "outcome column 'y' has no row with value 1"),
+    (lambda d: (bad(d, "b1", np.inf), {}), "score of model B: column 'b1' has value inf at row 5; expected a finite number"),
+    (lambda d: (bad(d, "a0", None), {}), "score of model A: column 'a0' has value None at row 5; expected a finite number"),
+    (lambda d: (bad(d, "mu1", np.nan), {}), "mu1 column 'mu1' has value nan at row 5"),
+    (lambda d: (d, {"mu1": None}), "give both mu0 and mu1, or neither"),
+    (lambda d: (bad(d.assign(g=np.arange(len(d)) // 3), "g", None), {"group": "g"}), "group column 'g' has value None at row 5"),
+    (lambda d: (d.assign(g=1), {"group": "g"}), "at least two resampling groups are needed; got 1"),
+    (lambda d: (d, {"models": {"A": MODELS["A"]}}), "compare needs at least two models; got 1"),
+    (lambda d: (d, {"models": {"A": MODELS["A"], "B": ["b0"]}}), "every model needs the same number of score columns"),
+    (lambda d: (d, {"models": {"A": MODELS["A"], "B": []}}), "every model needs the same number of score columns"),
+    (lambda d: (d, {"models": {"A": "a0", "B": "zz"}}), "score of model B: column 'zz' is not in the data"),
+    (lambda d: (d, {"replicates": 1}), "replicates must be a whole number of at least 2; got 1"),
+    (lambda d: (d, {"seed": -1}), "seed must be a whole number of at least 0; got -1"),
+    (lambda d: (d, {"processes": 0}), "processes must be a whole number of at least 1; got 0"),
+    (lambda d: (d, {"sizes": [1000, 0.5]}), "a planned test size must be a whole number of at least 1; got 0.5"),
+])
+def test_bad_input_names_the_column_and_value(data, change, message):
+    frame, kwargs = change(data)
+    models = kwargs.pop("models", MODELS)
+    with pytest.raises(ValueError, match=message.replace("(", r"\(").replace(")", r"\)")):
+        run(frame, models, **kwargs)

@@ -1,0 +1,25 @@
+[project]
+name = "uplift-compare"
+version = "0.2.0"
+description = "Paired intervals and detectable differences for uplift models compared on one randomised test set"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
+dependencies = ["numpy>=1.23.2", "pandas>=1.5.0"]
+
+[project.optional-dependencies]
+libraries = ["causalml==0.18.0", "scikit-uplift==0.6.0"]
+
+[project.scripts]
+uplift-compare = "uplift_compare.cli:main"
+
+[dependency-groups]
+test = ["pytest==9.2.0"]
+
+[build-system]
+requires = ["uv_build==0.11.32"]
+build-backend = "uv_build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

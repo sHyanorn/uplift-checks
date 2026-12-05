@@ -1,0 +1,149 @@
+"""compare(): the own versions of each model and, per version, every paired difference with its standard
+error, simultaneous 95% interval, seed rule and detectable differences (registration Sections 5.2 and 5.5)."""
+
+import itertools
+import multiprocessing
+from importlib.metadata import version
+
+import numpy as np
+import pandas as pd
+
+from . import resample
+from .metrics import LIBRARY, OWN
+
+try:
+    from . import libraries
+except ModuleNotFoundError as error:  # the `libraries` extra is not installed
+    if error.name not in ("causalml", "sklift"):
+        raise
+    libraries = None
+
+REPLICATES = resample.REPLICATES
+
+
+def _column(data, name, role):
+    if name not in data.columns:
+        raise ValueError(f"{role} column {name!r} is not in the data")
+    return data[name]
+
+
+def _first_bad(values, bad, role, name, expected):
+    i = int(np.argmax(bad))
+    raise ValueError(f"{role} column {name!r} has value {values.iloc[i]!r} at row {i}; expected {expected}")
+
+
+def _binary(data, name, role):
+    values = _column(data, name, role)
+    x = pd.to_numeric(values, errors="coerce").to_numpy(dtype=float)
+    bad = ~np.isin(x, (0.0, 1.0))
+    if bad.any():
+        _first_bad(values, bad, role, name, "0 or 1")
+    return x.astype(np.int64)
+
+
+def _finite(data, name, role):
+    values = _column(data, name, role)
+    x = pd.to_numeric(values, errors="coerce").to_numpy(dtype=float)
+    bad = ~np.isfinite(x)
+    if bad.any():
+        _first_bad(values, bad, role, name, "a finite number")
+    return x
+
+
+def _groups(data, name):
+    """Resampling groups numbered by their first row, as the study numbers groups of identical rows."""
+    if name is None:
+        return np.arange(len(data))
+    values = _column(data, name, "group")
+    codes = pd.factorize(values)[0]
+    if (codes < 0).any():
+        _first_bad(values, codes < 0, "group", name, "a group label")
+    return codes.astype(np.int64)
+
+
+def _whole(value, name, least):
+    if isinstance(value, bool) or int(value) != value or value < least:
+        raise ValueError(f"{name} must be a whole number of at least {least}; got {value!r}")
+    return int(value)
+
+
+def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, sizes=(), replicates=REPLICATES,
+            seed=0, processes=1):
+    """Compare uplift models on one randomised test set.
+
+    `data`: a pandas DataFrame, one row per test row. `treatment`, `outcome`: names of 0/1 columns.
+    `models`: model name -> its score columns (a name, or a list of names, seed 0 first); every model
+    has the same number of columns, and with two or more the seed rule applies. `mu0`, `mu1`: optional
+    outcome predictions under control and treatment; without them V6 and V11 use IPW scores. `group`:
+    optional column of resampling-group labels (rows that must be drawn together); by default every
+    row is its own group. `sizes`: planned test sizes for the detectable differences. `seed` takes the
+    unit's place in the study's random keys. `processes` > 1 forks workers (Linux and macOS).
+    """
+    names = list(models)
+    if len(names) < 2:
+        raise ValueError(f"compare needs at least two models; got {len(names)}")
+    columns = {m: [c] if isinstance(c, str) else list(c) for m, c in models.items()}
+    counts = {m: len(c) for m, c in columns.items()}
+    if not all(isinstance(m, str) for m in names):
+        raise ValueError(f"model names must be strings; got {names!r}")
+    if min(counts.values()) == 0 or len(set(counts.values())) > 1:
+        raise ValueError(f"every model needs the same number of score columns, at least one; got {counts}")
+    if (mu0 is None) != (mu1 is None):
+        raise ValueError("give both mu0 and mu1, or neither")
+    replicates, seed, processes = _whole(replicates, "replicates", 2), _whole(seed, "seed", 0), _whole(processes, "processes", 1)
+    sizes = [_whole(s, "a planned test size", 1) for s in sizes]
+    if processes > 1 and "fork" not in multiprocessing.get_all_start_methods():
+        raise ValueError(f"processes={processes} needs the fork start method, which this platform lacks; use 1")
+
+    w = _binary(data, treatment, "treatment")
+    if w.min() == w.max():
+        raise ValueError(f"treatment column {treatment!r} has only the value {w[0]}; both arms are needed")
+    y = _binary(data, outcome, "outcome")
+    if not y.any():
+        raise ValueError(f"outcome column {outcome!r} has no row with value 1; V2* is undefined")
+    scores = {m: [_finite(data, c, f"score of model {m}:") for c in columns[m]] for m in names}
+    if mu0 is None:
+        m0 = m1 = np.zeros(len(w))
+    else:
+        m0, m1 = _finite(data, mu0, "mu0"), _finite(data, mu1, "mu1")
+    groups = _groups(data, group)
+    n_groups = int(groups.max()) + 1
+    if n_groups < 2:
+        raise ValueError(f"at least two resampling groups are needed; got {n_groups}")
+
+    k = counts[names[0]]
+    perm = np.random.default_rng([20261115, 4, seed]).permutation(len(w))
+    ranked = lambda s: (resample.Ranked(scores[m][s], w, y, m0, m1, perm) for m in names)
+    seed0 = list(ranked(0))
+    point = resample.point_values(seed0)
+    replicated = resample.replicate_values(seed0, groups, seed, replicates, processes)
+    del seed0
+    seeds = np.array([point] + [resample.point_values(ranked(s)) for s in range(1, k)])
+
+    software = {"uplift-compare": version("uplift-compare"), "numpy": np.__version__, "pandas": pd.__version__}
+    out = {"rows": len(w), "treated": int(w.sum()), "groups": n_groups, "models": names, "seed columns": k,
+           "replicates": replicates, "seed": seed, "outcome predictions": mu0 is not None,
+           "software": software | (libraries.VERSIONS if libraries else {}),
+           "values": {v: {m: float(point[a, s]) for a, m in enumerate(names)} for s, v in enumerate(OWN)}}
+    if libraries:
+        lib = {m: libraries.library_versions(scores[m][0], w, y, perm) for m in names}
+        out["values"] |= {v: {m: lib[m][v] for m in names} for v in LIBRARY}
+
+    pairs = list(itertools.combinations(range(len(names)), 2))
+    i, j = [a for a, _ in pairs], [b for _, b in pairs]
+    out["families"] = {}
+    for s, v in enumerate(OWN):
+        d, by_seed = point[i, s] - point[j, s], seeds[:, i, s] - seeds[:, j, s]
+        f = resample.family(d, replicated[:, i, s] - replicated[:, j, s], by_seed)
+        rows = []
+        for p, (a, b) in enumerate(pairs):
+            mdd, mdd_sim = resample.mdd(f["se"][p]), resample.mdd(f["se"][p], f["c"])
+            rows.append({"a": names[a], "b": names[b], "difference": float(d[p]), "se": float(f["se"][p]),
+                         "low": float(f["low"][p]), "high": float(f["high"][p]), "separated": int(f["separated"][p]),
+                         "identical": bool(f["identical"][p]), "seed values": [float(x) for x in by_seed[:, p]],
+                         "seed rule": bool(f["seed_rule"][p]) if k > 1 else None,
+                         "MDD": float(mdd), "MDD_sim": float(mdd_sim),
+                         "at sizes": [{"size": n, "MDD": float(resample.at_size(mdd, n_groups, n)),
+                                       "MDD_sim": float(resample.at_size(mdd_sim, n_groups, n))} for n in sizes]})
+        out["families"][v] = {"c": f["c"], "pairs": rows}
+    return out

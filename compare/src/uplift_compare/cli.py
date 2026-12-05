@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import os
 
 import pandas as pd
 
@@ -26,7 +27,7 @@ def parser():
     p.add_argument("--mu1", metavar="COLUMN", help="predicted outcome under treatment (with --mu0)")
     p.add_argument("--group", metavar="COLUMN", help="resampling-group labels; default: each row its own group")
     p.add_argument("--size", action="append", type=int, default=[], metavar="N",
-                   help="a planned test size for the detectable differences; repeatable")
+                   help="a planned test size in groups (rows, without --group) for the detectable differences; repeatable")
     p.add_argument("--replicates", type=int, default=REPLICATES, help=f"half-sample replicates (default {REPLICATES})")
     p.add_argument("--seed", type=int, default=0, help="the unit's place in the random keys (default 0)")
     p.add_argument("--processes", type=int, default=1, help="worker processes, Linux and macOS only (default 1)")
@@ -71,6 +72,8 @@ def main(argv=None):
         p.error("a model name is given twice")
     needed = [args.treatment, args.outcome, *(c for _, cs in args.model for c in cs)]
     needed += [c for c in (args.mu0, args.mu1, args.group) if c is not None]
+    if not os.path.isfile(args.data):
+        p.error(f"{args.data} is not a file")
     header = pd.read_csv(args.data, nrows=0).columns
     missing = [c for c in dict.fromkeys(needed) if c not in header]
     if missing:

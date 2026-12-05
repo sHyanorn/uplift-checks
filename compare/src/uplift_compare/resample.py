@@ -1,9 +1,10 @@
 """Half-sample replicates, standard errors, simultaneous intervals and detectable differences (Section 5.5).
 
-Copied from ranking/src/uplift_ranking/resample.py at 2c8dcb0, without the budget values of H5, and
-with `family` from propositions.py. Each model is ranked once on the full set of rows. A replicate
-keeps a subset of the rows in that ranking, and every statistic is recomputed on it (including the
-treated share and the perfect curve of V2*) from cumulative sums over the kept rows.
+Copied from ranking/src/uplift_ranking/resample.py at 2c8dcb0, without the budget values of H5 and the
+unused `interval` and `separated`, and with `family` from propositions.py. Each model is ranked once on
+the full set of rows. A replicate keeps a subset of the rows in that ranking, and every statistic is
+recomputed on it (including the treated share and the perfect curve of V2*) from cumulative sums over
+the kept rows.
 """
 
 import multiprocessing

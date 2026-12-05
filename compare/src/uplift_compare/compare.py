@@ -29,7 +29,9 @@ def _column(data, name, role):
 
 def _first_bad(values, bad, role, name, expected):
     i = int(np.argmax(bad))
-    raise ValueError(f"{role} column {name!r} has value {values.iloc[i]!r} at row {i}; expected {expected}")
+    value = values.iloc[i]
+    shown = repr(value) if isinstance(value, str) else str(value)
+    raise ValueError(f"{role} column {name!r} has value {shown} at row {i}; expected {expected}")
 
 
 def _binary(data, name, role):
@@ -76,7 +78,8 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
     has the same number of columns, and with two or more the seed rule applies. `mu0`, `mu1`: optional
     outcome predictions under control and treatment; without them V6 and V11 use IPW scores. `group`:
     optional column of resampling-group labels (rows that must be drawn together); by default every
-    row is its own group. `sizes`: planned test sizes for the detectable differences. `seed` takes the
+    row is its own group. `sizes`: planned test sizes for the detectable differences, counted in groups
+(rows, when every row is its own group). `seed` takes the
     unit's place in the study's random keys. `processes` > 1 forks workers (Linux and macOS).
     """
     names = list(models)
@@ -99,8 +102,8 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
     if w.min() == w.max():
         raise ValueError(f"treatment column {treatment!r} has only the value {w[0]}; both arms are needed")
     y = _binary(data, outcome, "outcome")
-    if not y.any():
-        raise ValueError(f"outcome column {outcome!r} has no row with value 1; V2* is undefined")
+    if y.min() == y.max():
+        raise ValueError(f"outcome column {outcome!r} has only the value {y[0]}; both outcomes are needed")
     scores = {m: [_finite(data, c, f"score of model {m}:") for c in columns[m]] for m in names}
     if mu0 is None:
         m0 = m1 = np.zeros(len(w))
@@ -116,7 +119,14 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
     ranked = lambda s: (resample.Ranked(scores[m][s], w, y, m0, m1, perm) for m in names)
     seed0 = list(ranked(0))
     point = resample.point_values(seed0)
-    replicated = resample.replicate_values(seed0, groups, seed, replicates, processes)
+    try:
+        with np.errstate(divide="ignore", invalid="ignore"):
+            replicated = resample.replicate_values(seed0, groups, seed, replicates, processes)
+    except ZeroDivisionError:  # V2* of a replicate with no treated row or no outcome of 1
+        replicated = None
+    if replicated is None or not np.isfinite(replicated).all():
+        raise ValueError(f"a half-sample of {n_groups // 2} of the {n_groups} groups lacks treated rows, control rows "
+                         "or outcomes of 1 or 0, so a statistic is undefined on it; the test set is too small")
     del seed0
     seeds = np.array([point] + [resample.point_values(ranked(s)) for s in range(1, k)])
 

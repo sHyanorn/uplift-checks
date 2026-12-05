@@ -23,12 +23,12 @@ The input is a CSV file with a header row and one row per test row:
 
 | Option | Column |
 |---|---|
-| `--treatment`, `--outcome` | 0 or 1 in every row; both arms and at least one outcome of 1 are needed |
+| `--treatment`, `--outcome` | 0 or 1 in every row; both arms and both outcomes are needed |
 | `--model NAME=COL[,COL...]` | the model's predicted uplift (larger means treat first), one column per training seed, seed 0 first; every model has the same number of columns |
 | `--mu0`, `--mu1` (optional) | predicted outcome under control and under treatment, from outcome models fitted outside the test set; without them V6 and V11 use IPW scores |
 | `--group` (optional) | rows with the same label are kept or left out together in each replicate, for example rows with identical features as in the study (Section 5.5); by default every row is its own group |
 
-Other options: `--size N` (a planned test size, repeatable), `--replicates` (default 2,000), `--seed` (default 0), `--processes` (Linux and macOS only). A bad value stops the command with the column, the row (counted from 0, header excluded) and the value.
+Other options: `--size N` (a planned test size, counted in groups, which are rows without `--group`; repeatable), `--replicates` (default 2,000), `--seed` (default 0), `--processes` (Linux and macOS only). A bad value stops the command with the column, the row (counted from 0, header excluded) and the value. The command also stops when a half-sample lacks treated rows, control rows or one of the two outcomes, since some statistic is then undefined; the test set is too small for this method.
 
 From Python, `compare()` returns the dict that `--json` prints:
 
@@ -70,7 +70,7 @@ AIPW scores are `μ1 - μ0 + W (Y - μ1) / e - (1 - W) (Y - μ0) / (1 - e)` with
 | `identical` | the difference is 0 with SE 0 |
 | `MDD` | `2.80 SE`: the difference a two-sided 5% test of this pair alone detects with 80% power |
 | `MDD_sim` | `(c* + 0.84) SE`: the same within the version's simultaneous intervals |
-| `at sizes` | `MDD` and `MDD_sim` at each planned test size `n'`, scaled by `sqrt(G / n')` |
+| `at sizes` | `MDD` and `MDD_sim` at each planned test size `n'`, counted in groups, scaled by `sqrt(G / n')` |
 
 The top level also gives the number of rows, treated rows and groups, the models, the number of score columns, replicates and seed, whether outcome predictions were given, and the versions of uplift-compare, numpy, pandas and, with the extra, causalml and scikit-uplift.
 

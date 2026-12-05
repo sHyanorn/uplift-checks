@@ -39,11 +39,18 @@ def test_table(path, capsys):
     (["--model", "A=a0", "--model", "A=b0"], "a model name is given twice"),
     (["--model", "A=a0,", "--model", "B=b0"], "expected NAME=COLUMN"),
     (["--model", "A=a0", "--model", "B=b0", "--mu0", "mu0"], "give both mu0 and mu1, or neither"),
+    (["--model", "A=a0", "--model", "B=b0", "--group", "w"], "a half-sample of 1 of the 2 groups lacks treated rows"),
 ])
 def test_errors(path, capsys, args, message):
     with pytest.raises(SystemExit) as stop:
         cli.main([str(path), "--treatment", "w", "--outcome", "y", *args])
     assert stop.value.code == 2 and message in capsys.readouterr().err
+
+
+def test_missing_file(tmp_path, capsys):
+    with pytest.raises(SystemExit):
+        cli.main([str(tmp_path / "none.csv"), "--treatment", "w", "--outcome", "y", "--model", "A=a0", "--model", "B=b0"])
+    assert "none.csv is not a file" in capsys.readouterr().err
 
 
 def test_example_columns(path):

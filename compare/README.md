@@ -17,7 +17,19 @@ python -m uplift_compare.example example.csv
 uplift-compare example.csv --treatment w --outcome y --model A=a0,a1,a2 --model B=b0,b1,b2 --model C=c0,c1,c2 --mu0 mu0 --mu1 mu1 --size 1000000
 ```
 
-The first command writes a synthetic randomised trial of 20,000 rows: model A scores the true effect plus a little noise, B the true effect plus more noise, and C a feature that drives the outcome but not the effect, each with three columns as if trained with three seeds. The second prints each model's values and, per version, a table of the three pairs; `--json` prints everything as JSON.
+The first command writes a synthetic randomised trial of 20,000 rows: model A scores the true effect plus a little noise, B the true effect plus more noise, and C a feature that drives the outcome but not the effect, each with three columns as if trained with three seeds. The second prints each model's values and, per version, a table of the three pairs; `--json` prints everything as JSON. Part of its output on Windows with numpy 2.5.5:
+
+```
+20000 rows, 9972 treated, 20000 resampling groups, 2000 replicates, seed 0; V6 and V11 use AIPW scores
+...
+V6: simultaneous 95% intervals over 3 pairs, c* = 2.331
+pair   difference        SE       low      high  separated  seed rule       MDD   MDD_sim  MDD at 1,000,000
+A - B    0.006044  0.001588  0.002344  0.009745      a > b      holds  0.004445  0.005034         0.0006287
+A - C     0.02283  0.002607   0.01675    0.0289      a > b      holds    0.0073  0.008267          0.001032
+B - C     0.01678  0.002593   0.01074   0.02283      a > b      holds   0.00726  0.008222          0.001027
+```
+
+Under V6, A scores 0.0060 above B; the interval [0.0023, 0.0097] excludes 0 and the three seeds agree, so A is separated from B. With 80% power, a test of this pair alone detects a difference of 0.0044 (MDD), the simultaneous intervals of the three pairs one of 0.0050 (MDD_sim), and a test of this pair on a planned million rows one of 0.00063.
 
 The input is a CSV file with a header row and one row per test row:
 

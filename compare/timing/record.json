@@ -1,0 +1,174 @@
+{
+ "machine": {
+  "cpu": "Intel(R) Core(TM) Ultra 7 256V",
+  "logical cpus": 8,
+  "memory kB": 12250776,
+  "kernel": "6.18.58.1-microsoft-standard-WSL2",
+  "python": "3.14.6",
+  "uplift-compare": "0.2.0",
+  "numpy": "2.5.5",
+  "pandas": "3.1.2",
+  "threads per process": {
+   "OMP_NUM_THREADS": "1",
+   "MKL_NUM_THREADS": "1",
+   "OPENBLAS_NUM_THREADS": "1"
+  }
+ },
+ "runs": [
+  {
+   "rows": 100000,
+   "processes": 1,
+   "replicates": 200,
+   "models": 5,
+   "wall seconds (time -v)": 8.79,
+   "compare seconds": 8.565,
+   "replicate seconds": 8.309,
+   "compare seconds outside the replicates": 0.256,
+   "seconds per replicate per model per million rows": 0.0831,
+   "peak RSS MiB (largest process)": 174,
+   "memory in use at peak MiB": 132,
+   "load before": [
+    "0.98",
+    "0.54",
+    "0.23"
+   ],
+   "load after": [
+    "0.90",
+    "0.54",
+    "0.23"
+   ],
+   "start": "2026-12-05T15:43:45Z",
+   "end": "2026-12-05T15:43:54Z"
+  },
+  {
+   "rows": 100000,
+   "processes": 4,
+   "replicates": 200,
+   "models": 5,
+   "wall seconds (time -v)": 3.0,
+   "compare seconds": 2.791,
+   "replicate seconds": 2.56,
+   "compare seconds outside the replicates": 0.231,
+   "seconds per replicate per model per million rows": 0.0256,
+   "peak RSS MiB (largest process)": 174,
+   "memory in use at peak MiB": 191,
+   "load before": [
+    "0.90",
+    "0.54",
+    "0.23"
+   ],
+   "load after": [
+    "0.90",
+    "0.54",
+    "0.23"
+   ],
+   "start": "2026-12-05T15:43:54Z",
+   "end": "2026-12-05T15:43:57Z"
+  },
+  {
+   "rows": 1000000,
+   "processes": 1,
+   "replicates": 200,
+   "models": 5,
+   "wall seconds (time -v)": 123.17,
+   "compare seconds": 122.796,
+   "replicate seconds": 119.621,
+   "compare seconds outside the replicates": 3.176,
+   "seconds per replicate per model per million rows": 0.1196,
+   "peak RSS MiB (largest process)": 1047,
+   "memory in use at peak MiB": 860,
+   "load before": [
+    "0.90",
+    "0.54",
+    "0.23"
+   ],
+   "load after": [
+    "0.99",
+    "0.70",
+    "0.34"
+   ],
+   "start": "2026-12-05T15:43:57Z",
+   "end": "2026-12-05T15:46:01Z"
+  },
+  {
+   "rows": 1000000,
+   "processes": 4,
+   "replicates": 200,
+   "models": 5,
+   "wall seconds (time -v)": 57.46,
+   "compare seconds": 57.086,
+   "replicate seconds": 54.045,
+   "compare seconds outside the replicates": 3.041,
+   "seconds per replicate per model per million rows": 0.054,
+   "peak RSS MiB (largest process)": 1047,
+   "memory in use at peak MiB": 1442,
+   "load before": [
+    "0.99",
+    "0.70",
+    "0.34"
+   ],
+   "load after": [
+    "2.70",
+    "1.22",
+    "0.54"
+   ],
+   "start": "2026-12-05T15:46:01Z",
+   "end": "2026-12-05T15:46:58Z"
+  },
+  {
+   "rows": 4200000,
+   "processes": 1,
+   "replicates": 200,
+   "models": 5,
+   "wall seconds (time -v)": 630.35,
+   "compare seconds": 629.282,
+   "replicate seconds": 612.938,
+   "compare seconds outside the replicates": 16.344,
+   "seconds per replicate per model per million rows": 0.1459,
+   "peak RSS MiB (largest process)": 4118,
+   "memory in use at peak MiB": 3672,
+   "load before": [
+    "2.70",
+    "1.22",
+    "0.54"
+   ],
+   "load after": [
+    "1.08",
+    "1.04",
+    "0.80"
+   ],
+   "start": "2026-12-05T15:46:58Z",
+   "end": "2026-12-05T15:57:29Z"
+  },
+  {
+   "rows": 4200000,
+   "processes": 4,
+   "replicates": 200,
+   "models": 5,
+   "wall seconds (time -v)": 318.73,
+   "compare seconds": 317.623,
+   "replicate seconds": 299.998,
+   "compare seconds outside the replicates": 17.625,
+   "seconds per replicate per model per million rows": 0.0714,
+   "peak RSS MiB (largest process)": 4118,
+   "memory in use at peak MiB": 5333,
+   "load before": [
+    "1.08",
+    "1.04",
+    "0.80"
+   ],
+   "load after": [
+    "3.86",
+    "2.97",
+    "1.73"
+   ],
+   "start": "2026-12-05T15:57:29Z",
+   "end": "2026-12-05T16:02:47Z"
+  }
+ ],
+ "same output with 1 and 4 processes": {
+  "100000": true,
+  "1000000": true,
+  "4200000": true
+ }
+}

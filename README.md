@@ -51,7 +51,7 @@ The steps of each dataset's run, how an interrupted read is rerun, how the regis
 
 ## Compare your own models
 
-[`compare/`](compare) holds `uplift-compare`, a package that runs this study's comparison on any randomised test set. For each of the eight versions the study computes itself (V2*, V3, V4, V5, V6, V9, V10 and V11), it gives every pairwise difference between models with a 95% interval that holds for all pairs at once, and the smallest difference the test set detects with 80% power, at its own size and at planned sizes. causalml 0.18.0 gives each model's Qini, AUUC and RATE a separate half-sample interval (`return_ci=True`), and the R package grf's `rank_average_treatment_effect` gives a paired standard error for two rules; neither gives intervals over all pairs of several models or detectable differences.
+[`compare/`](compare) holds `uplift-compare`, a package that runs this study's comparison on any randomised test set with a binary treatment and a binary outcome. For each of the eight versions the study computes itself (V2*, V3, V4, V5, V6, V9, V10 and V11), it gives every pairwise difference between models with a 95% interval that holds for all pairs at once, and the smallest difference the test set detects with 80% power, at its own size and at planned sizes. causalml 0.18.0 gives each model's Qini, AUUC and RATE a separate half-sample interval (`return_ci=True`), and the R package grf's `rank_average_treatment_effect` gives a paired standard error for two rules; neither gives intervals over all pairs of several models or detectable differences.
 
 ```
 pip install "uplift-compare @ git+https://github.com/sHyanorn/uplift-checks@v0.2.0#subdirectory=compare"

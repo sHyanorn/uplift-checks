@@ -8,7 +8,7 @@ Compares uplift models on one randomised test set with a binary treatment and a 
 pip install "uplift-compare @ git+https://github.com/sHyanorn/uplift-checks@v0.2.0#subdirectory=compare"
 ```
 
-It needs Python 3.11 or later, numpy 1.23.2 or later and pandas 1.5.0 or later. Install `uplift-compare[libraries]` instead to add the six versions computed by causalml 0.18.0 and scikit-uplift 0.6.0; causalml 0.18.0 has wheels for Python 3.11 and 3.12 only, so on Windows and macOS the extra needs one of those.
+It needs Python 3.11 or later, numpy 1.23.2 or later and pandas 1.5.0 or later. Install `uplift-compare[libraries]` instead to add the six versions computed by causalml 0.18.0 and scikit-uplift 0.6.0; causalml 0.18.0 has wheels only for Python 3.11 and 3.12 on Linux x86-64, Windows and Apple-silicon macOS; elsewhere pip builds it from source.
 
 ## Run
 
@@ -40,7 +40,7 @@ The input is a CSV file with a header row and one row per test row:
 | `--mu0`, `--mu1` (optional) | predicted outcome under control and under treatment, from outcome models fitted outside the test set; V6 and V11 use them in AIPW scores, and without them use IPW scores, which need no outcome model |
 | `--group` (optional) | rows with the same label are kept or left out together in each replicate, for example rows with identical features as in the study (Section 5.5); by default every row is its own group |
 
-Other options: `--size N` (a planned test size, counted in groups, which are rows without `--group`; repeatable), `--replicates` (default 2,000), `--seed` (default 0), `--processes` (worker processes, default 1; more than 1 on Linux and macOS only). A bad value stops the command with the column, the row (counted from 0, header excluded) and the value. The command also stops when a half-sample lacks treated rows, control rows or one of the two outcomes, since some statistic is then undefined; the test set is too small for this method.
+Other options: `--size N` (a planned test size, counted in groups, which are rows without `--group`; repeatable), `--replicates` (default 2,000), `--seed` (default 0), `--processes` (worker processes, default 1; more than 1 on Linux and macOS only). A bad value stops the command with the column, the row (counted from 0, header excluded) and the value. The command also stops when a half-sample lacks treated rows, control rows or outcomes of 1, since some statistic is then undefined; the test set is too small for this method.
 
 From Python, `compare()` returns the dict that `--json` prints:
 
@@ -100,5 +100,5 @@ They cover the sampling of the test rows with the models fixed: what another tes
 
 - On Windows replicates run in one process: Windows has no fork.
 - numpy's random generator does not promise the same stream across numpy versions, so c*, the standard errors, and V4 and the causalml versions on tied scores can differ between numpy versions by Monte Carlo error.
-- The code is a copy: a later change to the study is not carried over, and the equality test holds at the study's locked package versions only.
+- The code is a copy: a later change to the study is not carried over, and the equality test is run only at the study's locked package versions.
 - The `libraries` versions are point values on the first score column.

@@ -126,7 +126,7 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
         replicated = None
     if replicated is None or not np.isfinite(replicated).all():
         raise ValueError(f"a half-sample of {n_groups // 2} of the {n_groups} groups lacks treated rows, control rows "
-                         "or outcomes of 1 or 0, so a statistic is undefined on it; the test set is too small")
+                         "or outcomes of 1, so a statistic is undefined on it; the test set is too small")
     del seed0
     seeds = np.array([point] + [resample.point_values(ranked(s)) for s in range(1, k)])
 

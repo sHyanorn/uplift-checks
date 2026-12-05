@@ -96,6 +96,21 @@ They cover the sampling of the test rows with the models fixed: what another tes
 - Definitions: [`tests/test_definitions.py`](tests/test_definitions.py) checks every statistic, on all rows and on half-samples, against the definitions written row by row.
 - Simulation ([`DECISIONS.md`](../DECISIONS.md) D005, with its bands committed before the runs; results in [`simulation/record.json`](simulation/record.json), from Linux with numpy 2.5.5). Each of 400 synthetic trials has 4,000 rows. (a) With four models that score pure noise and 500 replicates, at least one of the six pairs was separated in 5.25% of the trials under V3 and under V6, within the band of 2.2% to 7.8%; the other versions, which have no band, gave 3.0% (V5) to 7.5% (V11). (b) With four models that score the effect with more or less noise, or a feature unrelated to it, and 200 replicates, the mean standard error divided by the standard deviation of the difference over the trials lay between 0.96 and 1.08 for all 6 pairs under all 8 versions, within the band of 0.85 to 1.15.
 
+## Run time
+
+Measured on Linux (WSL2 on an Intel Core Ultra 7 256V, Python 3.14.6, numpy 2.5.5, without the `libraries` extra) with the machine reserved for these runs: five models with one score column each, 200 replicates, every row its own group, one thread per process ([`timing/record.json`](timing/record.json)). The third column is the wall time of the replicates divided by replicates × models × millions of rows; it grows with the number of rows. The whole run also counts starting Python and generating the data.
+
+| Rows | Processes | Seconds per replicate per model per million rows | Whole run (s) | Outside the replicates (s) | Peak memory of the largest process (MiB) |
+|---:|---:|---:|---:|---:|---:|
+| 100,000 | 1 | 0.083 | 8.8 | 0.26 | 174 |
+| 100,000 | 4 | 0.026 | 3.0 | 0.23 | 174 |
+| 1,000,000 | 1 | 0.120 | 123 | 3.2 | 1,047 |
+| 1,000,000 | 4 | 0.054 | 57 | 3.0 | 1,047 |
+| 4,200,000 | 1 | 0.146 | 630 | 16.3 | 4,118 |
+| 4,200,000 | 4 | 0.071 | 319 | 17.6 | 4,118 |
+
+The replicates take over 90% of the time spent in `compare()`. Each replicate does the same work, so the default 2,000 replicates take ten times as long in that part: at 4,200,000 rows about 102 minutes in one process and 50 in four. Worker processes add their own memory to that of the largest process: at 4,200,000 rows with four processes, the memory available to the Linux system fell by at least 5.2 GiB.
+
 ## Limits
 
 - On Windows replicates run in one process: Windows has no fork.

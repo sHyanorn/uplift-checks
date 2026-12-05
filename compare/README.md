@@ -1,3 +1,92 @@
 # uplift-compare
 
-Draft.
+Compares uplift models on one randomised test set. For each model it computes the eight versions of the Qini, uplift and RATE statistics that this repository's study writes itself; for each version and each pair of models it gives the difference, its standard error, a 95% interval that holds for all pairs of that version at once, and the smallest difference the test set can detect, also at planned test sizes. The code is copied from the study in [`../ranking`](../ranking), and a test requires the two to give equal values. "Section" below means a section of the study's registration, [`ranking/PREREGISTRATION.md`](../ranking/PREREGISTRATION.md).
+
+## Install
+
+```
+pip install "uplift-compare @ git+https://github.com/sHyanorn/uplift-checks@v0.2.0#subdirectory=compare"
+```
+
+It needs Python 3.11 or later, numpy 1.23.2 or later and pandas 1.5.0 or later. Install `uplift-compare[libraries]` instead to add the six versions computed by causalml 0.18.0 and scikit-uplift 0.6.0; causalml 0.18.0 has wheels for Python 3.11 and 3.12 only, so on Windows and macOS the extra needs one of those.
+
+## Run
+
+```
+python -m uplift_compare.example example.csv
+uplift-compare example.csv --treatment w --outcome y --model A=a0,a1,a2 --model B=b0,b1,b2 --model C=c0,c1,c2 --mu0 mu0 --mu1 mu1 --size 1000000
+```
+
+The first command writes a synthetic randomised trial of 20,000 rows: model A scores the true effect plus a little noise, B the true effect plus more noise, and C a feature that drives the outcome but not the effect, each with three columns as if trained with three seeds. The second prints each model's values and, per version, a table of the three pairs; `--json` prints everything as JSON.
+
+The input is a CSV file with a header row and one row per test row:
+
+| Option | Column |
+|---|---|
+| `--treatment`, `--outcome` | 0 or 1 in every row; both arms and at least one outcome of 1 are needed |
+| `--model NAME=COL[,COL...]` | the model's predicted uplift (larger means treat first), one column per training seed, seed 0 first; every model has the same number of columns |
+| `--mu0`, `--mu1` (optional) | predicted outcome under control and under treatment, from outcome models fitted outside the test set; without them V6 and V11 use IPW scores |
+| `--group` (optional) | rows with the same label are kept or left out together in each replicate, for example rows with identical features as in the study (Section 5.5); by default every row is its own group |
+
+Other options: `--size N` (a planned test size, repeatable), `--replicates` (default 2,000), `--seed` (default 0), `--processes` (Linux and macOS only). A bad value stops the command with the column, the row (counted from 0, header excluded) and the value.
+
+From Python, `compare()` returns the dict that `--json` prints:
+
+```python
+import pandas as pd
+from uplift_compare import compare
+
+out = compare(pd.read_csv("example.csv"), "w", "y", {"A": ["a0", "a1", "a2"], "B": ["b0", "b1", "b2"]},
+              mu0="mu0", mu1="mu1", sizes=[1_000_000])
+```
+
+## Output
+
+`values` holds each model's value of each version on its first score column. The versions are those of Section 5.2; `n` is the number of rows, rows are ranked by score with tied rows as one block, and `N_T(k)`, `N_C(k)`, `Y_T(k)`, `Y_C(k)` count treated rows, control rows and their outcomes among the first `k`.
+
+| Version | Definition |
+|---|---|
+| V3 | Qini curve `Q(k) = Y_T(k) - Y_C(k) N_T(k) / N_C(k)` (Radcliffe 2007); statistic `∫ q(φ) - φ q(1) dφ` over [0, 1], `q(φ) = Q(φn) / n` |
+| V2* | V3 divided by V3 of the perfect ranking; equal to scikit-uplift's `qini_auc_score(..., negative_effect=True)` |
+| V4 | V3 with tied rows ordered by a fixed random permutation, `default_rng([20261115, 4, seed]).permutation(n)` |
+| V5 | V3 divided by `q(1)` (Singh) |
+| V6 | RATE with Qini weights, `(1/n) Σ_k (k/n) TOC(k)`; `TOC(k)` is the mean AIPW score of the first `k` rows minus the mean of all, tied rows at their block mean |
+| V9 | uplift curve `U(k) = (Y_T(k) / N_T(k) - Y_C(k) / N_C(k)) k`; statistic as V3 |
+| V10 | treated and control rows ranked separately, `V(p) = R_T(p) / \|T\| - R_C(p) / \|C\|` at p = 1%, ..., 100%; statistic `(1/100) Σ [V(p) - p V(1)]` |
+| V11 | RATE AUTOC, `(1/n) Σ_k TOC(k)` (Yadlowsky et al., α = 1) |
+
+AIPW scores are `μ1 - μ0 + W (Y - μ1) / e - (1 - W) (Y - μ0) / (1 - e)` with `e` the treated share; without `--mu0` and `--mu1`, `μ0 = μ1 = 0` and the scores are IPW scores. With the `libraries` extra, `values` also holds V1 (causalml `qini_score`), V2 (scikit-uplift `qini_auc_score`), V7 (causalml `auuc_score`), V8 (scikit-uplift `uplift_auc_score`), V12 and V13 (causalml `rate_score`, `"autoc"` and `"qini"` weighting), as point values; causalml gets the rows in V4's order (Section 5.2).
+
+`families` holds, for each version, `c` and a record per pair `a`, `b`:
+
+| Field | Meaning |
+|---|---|
+| `difference` | value of `a` minus value of `b` |
+| `se` | standard deviation (ddof 1) of the difference over the replicates. Replicate `r` keeps half of the `G` groups, `default_rng([20261115, 1, seed, r]).choice(G, G // 2, replace=False)`, and recomputes every statistic on them, the treated share included, with the scores fixed (half-sample bootstrap, Section 5.5) |
+| `c` | c*, the 95th percentile over replicates of the largest `\|d*_r - d\| / SE` over the version's pairs; pairs with SE 0 are left out |
+| `low`, `high` | `d - c* SE` and `d + c* SE`: 95% intervals that hold for all pairs of the version at once |
+| `seed values`, `seed rule` | the difference on each score column; the rule holds when every value has the sign of the first. With one column per model it is `null` and not applied |
+| `separated` | 1 or -1 (the sign of the difference) when the interval excludes 0 and the seed rule holds; otherwise 0 |
+| `identical` | the difference is 0 with SE 0 |
+| `MDD` | `2.80 SE`: the difference a two-sided 5% test of this pair alone detects with 80% power |
+| `MDD_sim` | `(c* + 0.84) SE`: the same within the version's simultaneous intervals |
+| `at sizes` | `MDD` and `MDD_sim` at each planned test size `n'`, scaled by `sqrt(G / n')` |
+
+The top level also gives the number of rows, treated rows and groups, the models, the number of score columns, replicates and seed, whether outcome predictions were given, and the versions of uplift-compare, numpy, pandas and, with the extra, causalml and scikit-uplift.
+
+## What the intervals cover
+
+They cover the sampling of the test rows with the models fixed: what another test set from the same population would give. They do not cover retraining; the seed rule checks the sign of each difference over the training seeds given, and nothing more. Rows that are not independent of each other, such as repeated customers, should share a group. Section 5.5 cites the half-sample bootstrap for RATE (Yadlowsky et al., Lemma 4); for the other versions it rests on analogy (Section 13) and on the simulation checks below.
+
+## Checks
+
+- Equality with the study: [`study_tests/test_study.py`](study_tests/test_study.py) runs `uplift_ranking.results.unit_outputs` and `compare()` on three synthetic cases (heavy ties; no ties with 20% of rows treated; repeated feature rows) and requires equal values of the 14 versions, of c*, the standard errors, intervals, separations and identical pairs of the eight families, and of the median, smallest and largest MDD. CI runs it in the study's locked environment. Four deliberate errors in the copy each made it fail: groups numbered by sorted label instead of first row, another replicate key, pairs taken as b - a, and another key for V4's permutation.
+- Definitions: [`tests/test_definitions.py`](tests/test_definitions.py) checks every statistic, on all rows and on half-samples, against the definitions written row by row.
+- Simulation ([`DECISIONS.md`](../DECISIONS.md) D005, [`simulation/`](simulation)): pending.
+
+## Limits
+
+- On Windows replicates run in one process: Windows has no fork.
+- numpy's random generator does not promise the same stream across numpy versions, so c*, the standard errors, and V4 and the causalml versions on tied scores can differ between numpy versions by Monte Carlo error.
+- The code is a copy: a later change to the study is not carried over, and the equality test holds at the study's locked package versions only.
+- The `libraries` versions are point values on the first score column.

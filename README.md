@@ -35,7 +35,7 @@ H1 answers Q1, H2 and H3 answer Q2 and H4 answers Q3; H5 values treating the top
 
 - Units, the outcomes analysed (U1 to U4 in Section 2.2): Criteo with `visit` and with `conversion` (one search covers both), Lazada, and Hillstrom with both e-mails pooled against none (Section 2.2).
 - Models: S, T, X, R and DR learners on LightGBM, an EconML causal forest, and TARNet, DESCN and EFIN written in torch from the papers' descriptions. Each is tuned by validation R-loss (Section 5.4), never by an uplift metric, on 20 configurations drawn from its grid with a fixed seed (all 9 for the forest), and the chosen one is fitted with seeds 0 to 4. R*, Q2's best non-deep model, has the smallest validation R-loss of the six (Section 6).
-- Statistics: fourteen versions of the Qini, uplift and RATE statistics, V1 to V13 and V2* (a re-derivation of V2). Six call causalml or scikit-uplift; the other eight are written from the formulas that Section 5.2 cites and are the only ones with intervals.
+- Statistics: fourteen versions of the Qini, uplift and RATE statistics, V1 to V13 and V2* (a re-derivation of V2). Six call causalml or scikit-uplift; the other eight are written from the formulas that Section 5.2 cites and are the only ones with intervals. On 2026-12-05 the metric tests also passed with scikit-uplift 0.6.0, V2* = V2 to 1e-12 among them; its `qini_auc_score` and `uplift_auc_score` are unchanged from 0.5.1, the registered version that the study's environment keeps.
 - Intervals: test rows with identical features form a group, and each of 2,000 half-sample replicates draws half of the groups and recomputes every statistic that gets an interval, with the models fixed. A difference is separated when its simultaneous 95% interval (max-|t| over the family of comparisons that Section 7 sets) excludes zero and seeds 0 to 4 agree on its sign. The minimum detectable difference is 2.80 standard errors (two-sided 5% level, 80% power; Section 5.5).
 
 ## How to rerun
@@ -48,6 +48,17 @@ uv run --no-sync pytest -q
 ```
 
 The steps of each dataset's run, how an interrupted read is rerun, how the registration is amended and the files the runs write are in [`ranking/RERUN.md`](ranking/RERUN.md). The test rows of the three datasets are not read again: `go` refuses a dataset whose results are committed.
+
+## Compare your own models
+
+[`compare/`](compare) holds `uplift-compare`, a package that runs this study's comparison on any randomised test set. For each of the eight own versions it gives every pairwise difference between models with a 95% interval that holds for all pairs at once, and the smallest difference the test set detects, at its own size and at planned sizes. causalml 0.18.0 gives each model's Qini, AUUC and RATE a separate half-sample interval (`return_ci=True`), and grf's `rank_average_treatment_effect` gives a paired standard error for two rules; neither gives intervals over all pairs of several models or detectable differences.
+
+```
+pip install "uplift-compare @ git+https://github.com/sHyanorn/uplift-checks@v0.2.0#subdirectory=compare"
+uplift-compare test.csv --treatment w --outcome y --model A=a0,a1 --model B=b0,b1 --size 1000000
+```
+
+The package was added on 2026-12-05, after the three test reads, and enters no registered result. Its code is copied from `ranking/src/uplift_ranking`, which is unchanged, and a CI test requires the two to give equal values ([`compare/README.md`](compare/README.md), [`DECISIONS.md`](DECISIONS.md)).
 
 ## Limits
 

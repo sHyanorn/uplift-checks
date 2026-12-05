@@ -25,3 +25,35 @@ jobs:
         run: uv sync --locked --group test
       - name: Test
         run: uv run --no-sync pytest -q
+      - name: Check that the registration is unchanged
+        run: echo "e223e6ca8688b3caec522d1911c3f0d8b2a9e50c47cde675be0f27e89838b6b1  PREREGISTRATION.md" | sha256sum -c
+      - name: Install uplift-compare into the study's environment
+        run: uv pip install --no-deps -e ../compare
+      - name: Test that uplift-compare gives the study's values
+        run: uv run --no-sync pytest -q ../compare/study_tests
+
+  compare:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: ubuntu-24.04, python: "3.11", resolution: lowest-direct, extra: ""}
+          - {os: ubuntu-24.04, python: "3.14", resolution: highest, extra: ""}
+          - {os: windows-2025, python: "3.12", resolution: highest, extra: "[libraries]"}
+          - {os: macos-15, python: "3.14", resolution: highest, extra: ""}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: compare
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install uv
+        run: pipx install uv==0.11.32
+      - name: Install the package and pytest
+        run: |
+          uv venv --python ${{ matrix.python }}
+          uv pip install --resolution ${{ matrix.resolution }} -e ".${{ matrix.extra }}" pytest==9.2.0
+      - name: Test
+        run: uv run --no-sync pytest -q

@@ -53,3 +53,7 @@ Decisions about the code outside the registration. Changes to the registered stu
 - Decision: `efin/` imports `uplift_ranking` 0.1.0 for models C and D, the roles and the grids, and `uplift_compare` 0.2.0 for the statistics. Its trial records take the form of the first study's, and one CI job runs its tests.
 - Rationale: C and D are the first study's models and the statistics those of `uplift-compare`, whose values equal the study's (D001). Importing them keeps `ranking/` and `compare/` unchanged, which the second registration's Section 10 checks (`git diff cfbdf13`); CI checks the first registration's SHA-256.
 - Alternatives: changes under `ranking/`, post hoc for the first study; copies of the code in `efin/`, which could part from what the first study ran.
+
+## D009 D006's split figures follow the registered row count, which amendment 1 changed
+- Date: 2026-12-07, with amendment 1 of the second registration
+- Decision: Amendment 1 ([`efin/AMENDMENTS.md`](efin/AMENDMENTS.md)) changed the rows the whole file keeps after deduplication from 12,323,845 to 12,720,047. The 2,464,769 rows and "about 740,000" in D006's alternatives were computed from the registered count; under the amendment the 20% test part of the authors' split holds 2,544,010 rows, and its overlap with the first study's test role was not recomputed. D006 stays as written.

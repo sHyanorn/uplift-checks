@@ -14,7 +14,7 @@ from uplift_ranking import roles
 from . import common
 
 COLUMNS = [f"f{j}" for j in range(12)] + ["treatment", "conversion", "visit", "exposure"]
-KEPT = 12_323_845  # rows of the whole file after drop_duplicates() with pandas' default dtypes
+KEPT = 12_720_047  # rows of the whole file after drop_duplicates() with pandas' default dtypes (amendment 1)
 SPLIT_SEED = 0
 CUTS = (0.7, 0.8)
 PARTS = ("training", "validation", "test")

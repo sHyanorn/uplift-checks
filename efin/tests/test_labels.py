@@ -72,7 +72,7 @@ def test_labels_of_a_difference():
 
 
 def test_p1_cases():
-    """Against 0.0202 at 2,464,769 published rows, with 1,700,000 groups here and c* = 2.6."""
+    """Against 0.0202 at 2,544,010 published rows, with 1,700,000 groups here and c* = 2.6."""
     g, n_l, groups = 0.0202, labels.PUBLISHED["Liu et al. 2023"]["n_L"], 1_700_000
     small = difference(0.003, 0.0033, [0.003, 0.002, 0.004, 0.001, 0.005])
     result = labels.published(small, g, n_l, groups, C)
@@ -90,7 +90,7 @@ def test_p1_cases():
 
 
 def test_published_figures_and_mirrored_pairs():
-    assert {k: v["n_L"] for k, v in labels.PUBLISHED.items()} == {"Liu et al. 2023": 2_464_769, "Liu et al. 2024": 1_232_385}
+    assert {k: v["n_L"] for k, v in labels.PUBLISHED.items()} == {"Liu et al. 2023": 2_544_010, "Liu et al. 2024": 1_272_005}
     assert labels.DECIDES == "Liu et al. 2023" and labels.P2 == (("A", "C"), ("D", "B"), ("C", "D"))
     family = {"pairs": [{"a": "B", "b": "D", "difference": 0.01, "se": 0.002, "low": 0.004, "high": 0.016,
                          "seed values": [0.01, 0.02], "seed rule": True}]}

@@ -11,7 +11,7 @@ from uplift_ranking.propositions import marginal_interval
 
 MODELS, SEEDS = ("A", "B", "C", "D"), range(5)
 SEED, REPLICATES = 5, 2000
-KEPT = 12_323_845  # rows the authors' utils/io.py keeps (Section 2)
+KEPT = 12_720_047  # rows the authors' utils/io.py keeps (Section 2, amendment 1)
 PUBLISHED = {  # g, the published test size n_L, and the published levels of EFIN and the T-learner (Section 7)
     "Liu et al. 2023": {"g": 0.0202, "n_L": KEPT - int(0.8 * KEPT), "EFIN": 0.1285, "T-learner": 0.1083},
     "Liu et al. 2024": {"g": 0.0167, "n_L": KEPT - int(0.9 * KEPT), "EFIN": 0.1220, "T-learner": 0.1053},

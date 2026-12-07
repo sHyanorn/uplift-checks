@@ -4,6 +4,8 @@ A pre-registered study of how uplift models are compared, on three public datase
 
 All three datasets have been read. With Criteo's `visit` outcome (U1), H2 separates 10 of the 36 model pairs on its 4,195,534 test rows ("mixed"); on Lazada and Hillstrom it separates none. H3 finds each deep model, as implemented here, "undecided" against the best non-deep one on Criteo (`visit`), Lazada and Hillstrom. On Criteo, EFIN's published gain over a T-learner is "published gain contradicted" (published 0.0167 over a neural T-learner, ours 0.00284 over our LightGBM T-learner; Section 13): the two estimates differ by more than both test sets' sampling error allows, and the label does not say which is right. Every model here is tuned by validation R-loss, not by Qini as in the papers compared in L1 to L3 (Section 13).
 
+A second registration, [`efin/PREREGISTRATION.md`](efin/PREREGISTRATION.md), committed before any of its fits, runs EFIN from its authors' released code, at the configuration their repository publishes, against a neural T-learner, this study's EFIN and this study's LightGBM T-learner on Criteo rows outside this study's test set, compares the gain with the 0.0202 published with that code, and with 0.0167 of a later benchmark beside it, and splits the gap between 0.0167 and 0.00284 into what it does not reproduce of the published figure, the implementation of EFIN, the comparator and the rest of the protocol.
+
 ## What it is
 
 The study asks (Section 1):

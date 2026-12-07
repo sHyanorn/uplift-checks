@@ -32,6 +32,45 @@ jobs:
       - name: Test that uplift-compare gives the study's values
         run: uv run --no-sync pytest -q ../compare/study_tests
 
+  efin:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      PYTHONPATH: ${{ github.workspace }}/efin/src
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the tests look for the registration commit
+      - name: Check that the second registration and the first study's code are unchanged
+        run: |
+          echo "2c5163f4f4354ce17696039185ae074885ea05b2de50d11b7b1887fcd6065970  efin/PREREGISTRATION.md" | sha256sum -c
+          git diff --exit-code cfbdf13 -- ranking/ compare/
+      - name: Install uv
+        run: pipx install uv==0.11.32
+      - name: Install the study's environment
+        working-directory: ranking
+        run: |
+          uv sync --locked --group test
+          uv pip install --no-deps -e ../compare
+      - name: Install the authors' environment
+        run: |
+          echo "AUTHORS=$RUNNER_TEMP/authors/bin/python" >> "$GITHUB_ENV"
+          uv venv --python 3.8.20 "$RUNNER_TEMP/authors"
+          uv pip install --python "$RUNNER_TEMP/authors/bin/python" --index-url https://download.pytorch.org/whl/cpu torch==1.13.1+cpu
+          uv pip install --python "$RUNNER_TEMP/authors/bin/python" -r efin/authors-environment.txt
+      - name: Fetch the authors' commit and check the hash of models/architecture.py
+        run: $AUTHORS -m uplift_efin.authors
+      - name: Test in the authors' environment
+        working-directory: efin
+        run: $AUTHORS -m pytest -q tests
+      - name: Test in the study's environment
+        working-directory: efin
+        run: UPLIFT_EFIN_AUTHORS_PYTHON=$AUTHORS ../ranking/.venv/bin/python -m pytest -q tests
+      - name: Outputs of the authors' module under torch 1.13.1 and 2.15.0
+        run: |
+          $AUTHORS -m uplift_efin.crossversion write ~/.cache/uplift-checks/KDD23_EFIN "$RUNNER_TEMP/outputs.npz"
+          ranking/.venv/bin/python -m uplift_efin.crossversion check ~/.cache/uplift-checks/KDD23_EFIN "$RUNNER_TEMP/outputs.npz"
+
   compare:
     strategy:
       fail-fast: false

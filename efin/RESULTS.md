@@ -2,7 +2,7 @@
 
 Every registered output of the second registration's test read, from [`results/criteo.json`](results/criteo.json), with the selection and fit records in [`records/`](records). "Section" means a section of [`PREREGISTRATION.md`](PREREGISTRATION.md), and amendment 1 the entry in [`AMENDMENTS.md`](AMENDMENTS.md). Statistics are rounded here to three significant figures; counts, registered constants and published figures (`g`, `n_L`) are given as they are, and seconds and memory as recorded. Quoted words are the registered labels of Section 7. `criteo.json` also holds every value to full precision, the seed values of every pair in every version, the validation value of every epoch of every fit and the figures of every search trial.
 
-The models (Section 4): A, EFIN from the authors' released code at the configuration their repository publishes; B, a neural T-learner, configuration 139 of its 40 searched; C, the first study's EFIN at A's configuration; D, the first study's LightGBM T-learner, configuration 311 of its 40 searched. Each is fitted at seeds 0 to 4. `M(X)` is model X's V2* on the test rows at seed 0.
+The models (Section 4): A, EFIN from the authors' released code at the configuration their repository publishes; B, a neural T-learner, configuration 139 of its grid of 480, the best of the 40 searched; C, the first study's EFIN at A's configuration; D, the first study's LightGBM T-learner, configuration 311 of its grid of 360, the best of the 40 searched. Each is fitted at seeds 0 to 4. `M(X)` is model X's V2* on the test rows at seed 0.
 
 | | Criteo |
 |---|---|
@@ -53,7 +53,7 @@ R2 (Section 1) splits the gap between 0.0167 and the first study's 0.00284 (EFIN
 | D - B | the comparator | -0.0240 [-0.0339, -0.0141] |
 | `(C - D) - 0.00284` | the rest of the protocol (data, split and selection) | -0.00531 [-0.0143, 0.00368] |
 
-The interval of `(C - D) - 0.00284` is marginal, from `SE` = `sqrt(SE_CD² + 0.00230²)` = 0.00459, with `SE_CD` that of C - D and 0.00230 the first study's standard error of EFIN minus T under V2*; it is reported without a rule (Section 9). The first study's H3 label for EFIN on Criteo, "published gain contradicted", stands as registered. With "published gain reproduced" against 0.0167, Section 8 reads that label as coming from what differs between the two studies. Of the pieces, the implementation of EFIN is the largest, and its difference is "gain shown"; the comparator piece is negative, so here the change from a neural to a LightGBM T-learner does not account for the smaller gain of the first study.
+The interval of `(C - D) - 0.00284` is marginal, from `SE` = `sqrt(SE_CD² + 0.00230²)` = 0.00459, with `SE_CD` that of C - D and 0.00230 the first study's standard error of EFIN minus T under V2*; it is reported without a rule (Section 9). The first study's published-gain label for EFIN on Criteo (H3), "published gain contradicted", stands as registered. With "published gain reproduced" against 0.0167, Section 8 reads that label as coming from what differs between the two studies. Of the pieces, the implementation of EFIN is the largest, and its difference is "gain shown"; the comparator piece is negative, so here the change from a neural to a LightGBM T-learner does not account for the smaller gain of the first study.
 
 ## Reported without a rule (Section 9)
 

@@ -57,3 +57,9 @@ Decisions about the code outside the registration. Changes to the registered stu
 ## D009 D006's split figures follow the registered row count, which amendment 1 changed
 - Date: 2026-12-07, with amendment 1 of the second registration
 - Decision: Amendment 1 ([`efin/AMENDMENTS.md`](efin/AMENDMENTS.md)) changed the rows the whole file keeps after deduplication from 12,323,845 to 12,720,047. The 2,464,769 rows and "about 740,000" in D006's alternatives were computed from the registered count; under the amendment the 20% test part of the authors' split holds 2,544,010 rows, and its overlap with the first study's test role was not recomputed. D006 stays as written.
+
+## D010 D's final fits run a second time before the freeze
+- Date: 2026-12-08, before the freeze and before the second fits
+- Decision: D's five final fits run again at configuration 311 and seeds 0 to 4, on the trial records committed after B's search (b7b6c0b). The freeze takes the last record of each fit, as `final_fits` in `efin/src/uplift_efin/run.py` reads them, whatever its values. The first five records stay in `efin/records/fits.jsonl`, and the results report for each seed whether the two validation values and model file hashes are equal.
+- Rationale: D's final fits ran after D's search and before B's, so their records hold the hash of `efin/records/trials.jsonl` with D's 40 trials only. The freeze requires the hash of the trial records it reads, which also hold B's 40 trials, and refused. Both versions of the records select configuration 311. D's seed-0 final fit gave its search trial's validation value to every printed digit (0.08790530661695094).
+- Alternatives: a change to `run.py` so that the freeze compares only each model's own trial lines, which would loosen after the fits a check the code held before them; a freeze from the first five records, which the committed code refuses.

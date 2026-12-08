@@ -2,9 +2,9 @@
 
 A pre-registered study of how uplift models are compared, on three public datasets with randomised test sets: Criteo Uplift v2.1, Lazada and Hillstrom. The registration, [`ranking/PREREGISTRATION.md`](ranking/PREREGISTRATION.md), fixes the questions, data, models, statistics and decision rules before any model is evaluated. "Section" below means a section of that file.
 
-All three datasets have been read. With Criteo's `visit` outcome (U1), H2 separates 10 of the 36 model pairs on its 4,195,534 test rows ("mixed"); on Lazada and Hillstrom it separates none. H3 finds each deep model, as implemented here, "undecided" against the best non-deep one on Criteo (`visit`), Lazada and Hillstrom. On Criteo, EFIN's published gain over a T-learner is "published gain contradicted" (published 0.0167 over a neural T-learner, ours 0.00284 over our LightGBM T-learner; Section 13): the two estimates differ by more than both test sets' sampling error allows, and the label does not say which is right. Every model here is tuned by validation R-loss, not by Qini as in the papers compared in L1 to L3 (Section 13).
+All three datasets have been read. With Criteo's `visit` outcome (U1), H2 separates 10 of the 36 model pairs on its 4,195,534 test rows ("mixed"); on Lazada and Hillstrom it separates none. H3 finds each deep model, as implemented here, "undecided" against the best non-deep one on Criteo (`visit`), Lazada and Hillstrom. On Criteo, EFIN's published gain over a T-learner is "published gain contradicted" (published 0.0167 over a neural T-learner, ours 0.00284 over our LightGBM T-learner; Section 13): the two estimates differ by more than both test sets' sampling error allows, and the label does not say which is right ([second registration](#second-registration-efin-with-its-authors-code)). Every model here is tuned by validation R-loss, not by Qini as in the papers compared in L1 to L3 (Section 13).
 
-A second registration, [`efin/PREREGISTRATION.md`](efin/PREREGISTRATION.md), committed before any of its fits, runs EFIN from its authors' released code, at the configuration their repository publishes, against a neural T-learner, this study's EFIN and this study's LightGBM T-learner on Criteo rows outside this study's test set, compares the gain with the 0.0202 published with that code, and with 0.0167 of a later benchmark beside it, and splits the gap between 0.0167 and 0.00284 into what it does not reproduce of the published figure, the implementation of EFIN, the comparator and the rest of the protocol.
+A second registration, [`efin/PREREGISTRATION.md`](efin/PREREGISTRATION.md), committed before any of its fits and read once on 2026-12-08, ran EFIN from its authors' released code. Its gain over a neural T-learner, 0.0125 [0.00495, 0.0201], is "published gain reproduced" against the 0.0202 published with that code and against 0.0167, and our EFIN at the authors' configuration ranks below theirs by 0.0390 [0.0314, 0.0466].
 
 ## What it is
 
@@ -32,6 +32,19 @@ Each dataset's test rows were read once: Lazada and Hillstrom on 2026-11-24, Cri
 | H5, value against R* at three budgets (AIPW; marginal intervals, not adjusted) | T "lower" at each; the other 21 "not distinguishable" | 24 "not distinguishable" | 24 "not distinguishable" |
 
 H1 answers Q1, H2 and H3 answer Q2 and H4 answers Q3; H5 values treating the top-scored rows under a budget, and H6 and H7, on Hillstrom, a three-arm choice under assumed costs (Section 8). R* is the non-deep model with the smallest validation R-loss; T, X and DR are our T-, X- and DR-learners; L1 to L4 are groups of published gaps (Section 7, Appendix A). Quoted words are the registered labels of Sections 7 and 8: "undecided" means neither a gain nor a loss is shown, and "no separated pair" allows no statement of agreement.
+
+## Second registration: EFIN with its authors' code
+
+[`efin/PREREGISTRATION.md`](efin/PREREGISTRATION.md) fits four models at seeds 0 to 4 on Criteo rows outside this study's test set: A, EFIN from the authors' released code at the configuration their repository publishes; B, a neural T-learner chosen from 40 configurations; C, our EFIN at A's configuration; D, our LightGBM T-learner. Its 1,780,707 test rows were read once, on 2026-12-08. Differences in V2* at seed 0, with simultaneous 95% intervals over the six pairs:
+
+| Difference | What it measures | Value [L, U] | Label |
+|---|---|---|---|
+| A - B | EFIN's gain over a neural T-learner (P1) | 0.0125 [0.00495, 0.0201] | "gain shown" |
+| A - C | the implementation of EFIN | 0.0390 [0.0314, 0.0466] | "gain shown" |
+| D - B | the comparator | -0.0240 [-0.0339, -0.0141] | "loss shown" |
+| C - D | our EFIN against our LightGBM T-learner | -0.00247 [-0.0126, 0.00760] | "undecided" |
+
+P1 is "published gain reproduced" against 0.0202 (Liu et al. 2023), the result, and against 0.0167 (Liu et al. 2024). The first study's "published gain contradicted" stands as registered. Of the gap between 0.0167 and our 0.00284, the largest piece is the implementation of EFIN; the comparator piece is negative, since here the neural T-learner ranks above ours; the rest of the protocol, (C - D) - 0.00284, is -0.00531 [-0.0143, 0.00368] (marginal interval). Our EFIN and LightGBM T-learner remain "undecided" against each other, as in the first study. Every output is in [`efin/RESULTS.md`](efin/RESULTS.md), the commands in [`efin/README.md`](efin/README.md).
 
 ## Method
 
@@ -68,6 +81,7 @@ Section 13 lists the limits of the design. In addition:
 
 - The test rows are sealed by convention only: in the code only `go` opens them, but nothing stops another program from reading the downloaded files. The stop checks of Section 2 use whole-file counts and means, test rows included, and the mean printed when a mean check fails is the whole-file value.
 - On Criteo the causal forest is fitted on 1,000,000 of the 8,385,214 training rows and every other model on all of them (Section 6); each Criteo result that involves the forest holds for that fit.
+- In the second registration, B is written from Liu et al. 2024's description of their T-learner, whose architecture and training are not published; A is fitted on a CPU where the authors used 8 GPUs, without their 40-trial search; and the rows come from one split ([`efin/PREREGISTRATION.md`](efin/PREREGISTRATION.md), Section 13).
 - No tolerance is set for floating-point differences between machines (Section 11), and HiGHS, the solver of the three-arm choice, uses its default thread count, so its solve times vary.
 
 Licence of the code: MIT ([`LICENSE`](LICENSE)). The data keep their own terms (Section 2).

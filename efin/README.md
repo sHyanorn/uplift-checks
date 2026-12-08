@@ -50,7 +50,7 @@ The CI job `efin` runs them, after checking the registration's SHA-256 and that 
 
 ## Machine time
 
-Estimated before the fits from 1,000,000 synthetic rows with 4 threads on a shared machine (Section 3): with about 6.0M training rows and 7 to 20 epochs per fit, 27 to 78 machine hours, A 11 to 32 and C 8 to 24 of them. Recorded on Criteo, 6,232,472 training rows and 4 threads (`records/fits.jsonl`, `records/trials.jsonl`, `records/data.jsonl`): A's five final fits 16.2 hours (10 to 19 epochs each), C's 5.1 (7 to 13 epochs), B's search 2.3 and its final fits 0.1, D's search 1.8 and its two sets of final fits (D010) 0.2, the data step 0.07; 25.9 hours in all, without the dry run and the read. Peak memory of a final fit: A 1.42 GiB, B and C 1.49 GiB, D 1.84 GiB; the data step 6.7 GiB and the read 6.17 GiB.
+Estimated before the fits from 1,000,000 synthetic rows with 4 threads on a shared machine (Section 3): with about 6.0M training rows and 7 to 20 epochs per fit, 27 to 78 machine hours, A 11 to 32 and C 8 to 24 of them. Recorded on Criteo with 6,232,472 training rows, each fit and trial with 4 threads (`records/fits.jsonl`, `records/trials.jsonl`): A's five final fits 16.2 hours (10 to 19 epochs each), C's 5.1 (7 to 13 epochs), B's search 2.3 and its final fits 0.1, D's search 1.8 and its two sets of final fits (D010) 0.2, the data step 0.07 (`records/data.jsonl`); 25.9 hours in all, without the dry run and the read. Peak memory of a final fit: A 1.42 GiB, B and C 1.49 GiB, D 1.84 GiB; the data step 6.7 GiB and the read 6.17 GiB (`results/criteo.json`).
 
 ## Known limits of the code
 

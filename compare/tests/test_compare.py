@@ -1,4 +1,5 @@
 import multiprocessing
+import threading
 from importlib.metadata import version
 
 import numpy as np
@@ -120,6 +121,27 @@ def test_processes_give_the_same_replicates(data, monkeypatch):
     monkeypatch.setattr(multiprocessing, "get_all_start_methods", lambda: ["spawn"])
     with pytest.raises(ValueError, match="processes=2 needs the fork start method"):
         run(data, processes=2)
+
+
+def test_concurrent_calls_give_the_results_of_serial_calls():
+    inputs = [example(rows=1000, seed=s) for s in (5, 6)]
+    serial = [run(d, replicates=100) for d in inputs]
+    start, out = threading.Barrier(len(inputs)), [None] * len(inputs)
+
+    def call(i):
+        start.wait()
+        try:
+            out[i] = run(inputs[i], replicates=100)
+        except Exception as error:
+            out[i] = error
+
+    threads = [threading.Thread(target=call, args=(i,)) for i in range(len(inputs))]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert serial[0] != serial[1]
+    assert out == serial
 
 
 def test_v2_star_equals_scikit_uplift(data):

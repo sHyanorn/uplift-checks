@@ -1,10 +1,10 @@
 """Half-sample replicates, standard errors, simultaneous intervals and detectable differences (Section 5.5).
 
 Copied from ranking/src/uplift_ranking/resample.py at 2c8dcb0, without the budget values of H5 and the
-unused `interval` and `separated`, and with `family` from propositions.py. Each model is ranked once on
-the full set of rows. A replicate keeps a subset of the rows in that ranking, and every statistic is
-recomputed on it (including the treated share and the perfect curve of V2*) from cumulative sums over
-the kept rows.
+unused `interval` and `separated`, with `family` from propositions.py, and with each call's models passed
+to its own workers in place of a module variable. Each model is ranked once on the full set of rows. A
+replicate keeps a subset of the rows in that ranking, and every statistic is recomputed on it (including
+the treated share and the perfect curve of V2*) from cumulative sums over the kept rows.
 """
 
 import multiprocessing
@@ -91,35 +91,40 @@ class Ranked:
         return np.array([v3 / area(perfect_k / n, perfect_q), v3, v4, ratio(v3, q[-1]), v6, v9, v10, v11])
 
 
-_models = None
-
-
-def _replicates(job):
+def _replicates(models, job):
     group, unit, start, stop = job
-    out = np.empty((stop - start, len(_models), len(STATISTICS)))
+    out = np.empty((stop - start, len(models), len(STATISTICS)))
     for i, r in enumerate(range(start, stop)):
         rows = replicate_rows(group, unit, r)
-        out[i] = [model.statistics(rows) for model in _models]
+        out[i] = [model.statistics(rows) for model in models]
     return out
+
+
+_worker_models = None
+
+
+def _keep_models(models):
+    global _worker_models
+    _worker_models = models
+
+
+def _worker_replicates(job):
+    return _replicates(_worker_models, job)
 
 
 def replicate_values(models, group, unit, replicates=REPLICATES, processes=1):
     """Array (replicate, model, statistic) for a list of Ranked models on the same rows.
 
-    Workers are forked so that they share the ranked columns with this process; they run numpy
-    only, and every replicate's value is fixed by its index, whatever the number of processes.
+    Workers are forked so that they share the ranked columns with this process; each pool's workers
+    hold that call's models, so calls in other threads do not touch them. They run numpy only, and
+    every replicate's value is fixed by its index, whatever the number of processes.
     """
-    global _models
-    _models = models
     bounds = np.linspace(0, replicates, 4 * processes + 1).astype(int)
     jobs = [(group, unit, a, b) for a, b in zip(bounds[:-1], bounds[1:]) if b > a]
-    try:
-        if processes == 1:
-            return np.concatenate([_replicates(job) for job in jobs])
-        with multiprocessing.get_context("fork").Pool(processes) as pool:
-            return np.concatenate(pool.map(_replicates, jobs))
-    finally:
-        _models = None
+    if processes == 1:
+        return np.concatenate([_replicates(models, job) for job in jobs])
+    with multiprocessing.get_context("fork").Pool(processes, _keep_models, (models,)) as pool:
+        return np.concatenate(pool.map(_worker_replicates, jobs))
 
 
 def point_values(models):

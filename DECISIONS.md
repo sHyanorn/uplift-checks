@@ -75,3 +75,7 @@ Decisions about the code outside the registration. Changes to the registered stu
 - Decision: The `libraries` extra requires scikit-learn below 1.10. Remove the cap when a causalml release supports scikit-learn 1.10.
 - Rationale: causalml 0.18.0 requires only scikit-learn 1.6.0 or later, and it fails on import with scikit-learn 1.10.0 (released 2026-12-09) because `LogisticRegressionCV` no longer accepts `penalty` ([uber/causalml#1107](https://github.com/uber/causalml/issues/1107)). No causalml release after 0.18.0 exists, so installing `uplift-compare[libraries]` failed on import.
 - Alternatives: a newer causalml, which is not released.
+
+## D013 Tag v0.2.1
+- Date: 2026-12-17
+- Decision: Tag v0.2.1 marks the commit that sets `uplift-compare` to 0.2.1. Over 0.2.0 it adds D011, under which concurrent `compare()` calls each keep their own models, and D012, which keeps scikit-learn below 1.10 in the `libraries` extra; a single call gives the values of 0.2.0. `uplift-ranking` stays at 0.1.0, and the second study's read used 0.2.0.

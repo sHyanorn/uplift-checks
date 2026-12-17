@@ -5,7 +5,7 @@ Compares uplift models on one randomised test set with a binary treatment and a 
 ## Install
 
 ```
-pip install "uplift-compare @ git+https://github.com/sHyanorn/uplift-checks@v0.2.0#subdirectory=compare"
+pip install "uplift-compare @ git+https://github.com/sHyanorn/uplift-checks@v0.2.1#subdirectory=compare"
 ```
 
 It needs Python 3.11 or later, numpy 1.23.2 or later and pandas 1.5.0 or later. Install `uplift-compare[libraries]` instead to add the six versions computed by causalml 0.18.0 and scikit-uplift 0.6.0, with scikit-learn below 1.10; causalml 0.18.0 has wheels only for Python 3.11 and 3.12 on Linux x86-64, Windows and arm64 macOS; elsewhere pip builds it from source.

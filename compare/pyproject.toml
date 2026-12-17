@@ -1,6 +1,6 @@
 [project]
 name = "uplift-compare"
-version = "0.2.0"
+version = "0.2.1"
 description = "Paired intervals and detectable differences for uplift models compared on one randomised test set"
 readme = "README.md"
 license = "MIT"

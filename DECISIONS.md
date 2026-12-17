@@ -69,3 +69,9 @@ Decisions about the code outside the registration. Changes to the registered stu
 - Decision: `replicate_values` in `compare/src/uplift_compare/resample.py` passes the ranked models to each replicate directly, and to forked workers through the pool's initializer, in place of a module variable that every call set and cleared. Two calls in different threads, each on 1,000 rows with 100 replicates, gave one wrong standard error and one TypeError; they now give exactly the values of the same calls run one after the other, which a test checks.
 - Rationale: A service that calls `compare()` from several threads needs each call to read only its own data. Workers are still forked, so they share the ranked columns without copying them and the time of the replicates is unchanged.
 - Alternatives: a lock around the replicates, which would run concurrent calls one at a time; the same change under `ranking/`, which the first study's code keeps as it ran.
+
+## D012 The `libraries` extra keeps scikit-learn below 1.10
+- Date: 2026-12-17
+- Decision: The `libraries` extra requires scikit-learn below 1.10. Remove the cap when a causalml release supports scikit-learn 1.10.
+- Rationale: causalml 0.18.0 requires only scikit-learn 1.6.0 or later, and it fails on import with scikit-learn 1.10.0 (released 2026-12-09) because `LogisticRegressionCV` no longer accepts `penalty` ([uber/causalml#1107](https://github.com/uber/causalml/issues/1107)). No causalml release after 0.18.0 exists, so installing `uplift-compare[libraries]` failed on import.
+- Alternatives: a newer causalml, which is not released.

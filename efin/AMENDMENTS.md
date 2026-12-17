@@ -12,3 +12,7 @@ Section 11: "Stops before the read, each reported and resolved by an amendment: 
    - Section 8, "their 9.86M" training rows (`int(0.8 × 12,323,845)` = 9,859,076, twice): 10,176,037, the 80% part of the authors' split of 12,720,047 rows. Section 8's "6.0M training rows here" was estimated from the registered count; this study's part sizes are those of `records/counts.json`.
 
    `labels.KEPT` and the expected values in `tests/test_labels.py` change with them. The design-stage figures of Section 9 are approximations at about 1.7M test rows and are not recomputed.
+
+## 2026-12-17T03:44Z: after the test read
+
+The test read finished at commit `4350897` (read entry 2026-12-08T11:32:13+00:00), with `ranking/` and `compare/` as at `cfbdf13`. [D011](../DECISIONS.md) then changed `compare/` so that each `compare()` call keeps its own models, a fix for concurrent calls that leaves every value of a single call unchanged, as `compare/study_tests` shows. The CI check of Section 10 therefore now compares `cfbdf13` with `4350897`. No registered result or criterion changes.

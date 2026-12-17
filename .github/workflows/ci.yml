@@ -44,7 +44,7 @@ jobs:
       - name: Check that the second registration and the first study's code are unchanged
         run: |
           echo "2c5163f4f4354ce17696039185ae074885ea05b2de50d11b7b1887fcd6065970  efin/PREREGISTRATION.md" | sha256sum -c
-          git diff --exit-code cfbdf13 -- ranking/ compare/
+          git diff --exit-code cfbdf13 4350897 -- ranking/ compare/
       - name: Install uv
         run: pipx install uv==0.11.32
       - name: Install the study's environment

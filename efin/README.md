@@ -46,7 +46,7 @@ authors -m uplift_efin.crossversion write ~/.cache/uplift-checks/KDD23_EFIN outp
 study -m uplift_efin.crossversion check ~/.cache/uplift-checks/KDD23_EFIN outputs.npz
 ```
 
-The CI job `efin` runs them, after checking the registration's SHA-256 and that `ranking/` and `compare/` are as at `cfbdf13`.
+The CI job `efin` runs them, after checking the registration's SHA-256 and that `ranking/` and `compare/` at the read commit `4350897` are as at `cfbdf13`.
 
 ## Machine time
 

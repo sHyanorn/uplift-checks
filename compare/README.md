@@ -1,6 +1,6 @@
 # uplift-compare
 
-Compares uplift models on one randomised test set with a binary treatment and a binary outcome. For each model it computes eight versions of the Qini, uplift and RATE statistics, the ones this repository's study writes itself (V2*, V3, V4, V5, V6, V9, V10 and V11, defined under [Output](#output)). For each version and each pair of models it gives the difference, its standard error from half-sample bootstrap replicates, a 95% interval that holds for all pairs of that version at once (max-|t|), and the smallest difference the test set detects with 80% power in a two-sided 5% test, also at planned test sizes. The code is copied from the study in [`../ranking`](../ranking), and a test requires the two to give equal values. "Section" below means a section of the study's registration, [`ranking/PREREGISTRATION.md`](../ranking/PREREGISTRATION.md).
+Compares uplift models on one randomised test set with a binary treatment and a binary outcome. Every row is taken to have had the same probability of treatment unless `--propensity` gives each row's own. For each model it computes eight versions of the Qini, uplift and RATE statistics, the ones this repository's study writes itself (V2*, V3, V4, V5, V6, V9, V10 and V11, defined under [Output](#output)). For each version and each pair of models it gives the difference, its standard error from half-sample bootstrap replicates, a 95% interval that holds for all pairs of that version at once (max-|t|), and the smallest difference the test set detects with 80% power in a two-sided 5% test, also at planned test sizes. The code is copied from the study in [`../ranking`](../ranking), and a test requires the two to give equal values. "Section" below means a section of the study's registration, [`ranking/PREREGISTRATION.md`](../ranking/PREREGISTRATION.md).
 
 ## Install
 
@@ -39,8 +39,11 @@ The input is a CSV file with a header row and one row per test row:
 | `--model NAME=COL[,COL...]` | the model's predicted uplift (larger means treat first), one column per training seed, seed 0 first; every model has the same number of columns. Values and intervals use the first column; the others only check that each difference keeps its sign |
 | `--mu0`, `--mu1` (optional) | predicted outcome under control and under treatment, from outcome models fitted outside the test set; V6 and V11 use them in AIPW scores, and without them use IPW scores, which need no outcome model |
 | `--group` (optional) | rows with the same label are kept or left out together in each replicate, for example rows with identical features as in the study (Section 5.5); by default every row is its own group |
+| `--propensity` (optional) | each row's probability of treatment, above 0 and below 1, for a test set randomised with different probabilities, such as a coupon test with another treated share in each segment; every version then weights the rows by it ([Output](#output)) |
 
 Other options: `--size N` (a planned test size, counted in groups, which are rows without `--group`; repeatable), `--replicates` (default 2,000), `--seed` (default 0), `--processes` (worker processes, default 1; more than 1 on Linux and macOS only). A bad value stops the command with the column, the row (counted from 0, header excluded) and the value. The command also stops when a half-sample lacks treated rows, control rows or outcomes of 1, since some statistic is then undefined; the test set is too small for this method.
+
+Without `--propensity` the command first tests, for each model, whether the treated share is the same in every decile of its first score column, and stops when it differs, with the model and the shares: a model that ranks rows treated with probability 0.8 above rows treated with probability 0.2 would otherwise be separated from one that scores noise, with no difference in effect between them. The test is a Wald test of equal shares across the deciles whose covariance counts each group as one unit, and it stops at p below 0.005 divided by the number of models ([`DECISIONS.md`](../DECISIONS.md) D014). On simulated data in which every row had the same probability it stopped 3 of 1,120 runs ([`simulation/shares.json`](simulation/shares.json)); a propensity column that holds the treated share in every row gives exactly the results of a run without it.
 
 From Python, `compare()` returns the dict that `--json` prints:
 
@@ -56,25 +59,27 @@ out = compare(pd.read_csv("example.csv"), "w", "y", {"A": ["a0", "a1", "a2"], "B
 
 `values` holds each model's value of each version on its first score column. The versions are those of Section 5.2; `n` is the number of rows, rows are ranked by score with tied rows as one block, and `N_T(k)`, `N_C(k)`, `Y_T(k)`, `Y_C(k)` count treated rows, control rows and their outcomes among the first `k`.
 
-| Version | Definition |
-|---|---|
-| V3 | Qini curve `Q(k) = Y_T(k) - Y_C(k) N_T(k) / N_C(k)` (Radcliffe 2007); statistic `∫ q(φ) - φ q(1) dφ` over [0, 1], `q(φ) = Q(φn) / n` |
-| V2* | V3 divided by V3 of the perfect ranking; equal to scikit-uplift's `qini_auc_score(..., negative_effect=True)` |
-| V4 | V3 with tied rows ordered by a fixed random permutation, `default_rng([20261115, 4, seed]).permutation(n)` |
-| V5 | V3 divided by `q(1)` (Singh) |
-| V6 | RATE with Qini weights, `(1/n) Σ_k (k/n) TOC(k)`; `TOC(k)` is the mean AIPW score of the first `k` rows minus the mean of all, tied rows at their block mean |
-| V9 | uplift curve `U(k) = (Y_T(k) / N_T(k) - Y_C(k) / N_C(k)) k`; statistic as V3 |
-| V10 | treated and control rows ranked separately, `V(p) = R_T(p) / \|T\| - R_C(p) / \|C\|` at p = 1%, ..., 100%; statistic `(1/100) Σ [V(p) - p V(1)]` |
-| V11 | RATE AUTOC, `(1/n) Σ_k TOC(k)` (Yadlowsky et al., α = 1) |
+With `--propensity`, a treated row weighs `ê / e_i` and a control row `(1 - ê) / (1 - e_i)`, with `e_i` the row's probability of treatment and `ê` the treated share of all rows, and every count of rows and sum of outcomes in a definition is weighted (inverse probability weights, scaled to 1 when `e_i = ê`); `k`, `n` and the positions in a ranking still count rows.
 
-AIPW scores are `μ1 - μ0 + W (Y - μ1) / e - (1 - W) (Y - μ0) / (1 - e)` with `e` the treated share; without `--mu0` and `--mu1`, `μ0 = μ1 = 0` and the scores are IPW scores. With the `libraries` extra, `values` also holds V1 (causalml `qini_score`), V2 (scikit-uplift `qini_auc_score`), V7 (causalml `auuc_score`), V8 (scikit-uplift `uplift_auc_score`), V12 and V13 (causalml `rate_score`, `"autoc"` and `"qini"` weighting), as point values; causalml gets the rows in V4's order (Section 5.2).
+| Version | Definition | With `--propensity` |
+|---|---|---|
+| V3 | Qini curve `Q(k) = Y_T(k) - Y_C(k) N_T(k) / N_C(k)` (Radcliffe 2007); statistic `∫ q(φ) - φ q(1) dφ` over [0, 1], `q(φ) = Q(φn) / n` | `N_T`, `N_C`, `Y_T`, `Y_C` weighted |
+| V2* | V3 divided by V3 of the perfect ranking; equal to scikit-uplift's `qini_auc_score(..., negative_effect=True)` | both V3 weighted; the perfect ranking's three blocks (treated rows with outcome 1, rows with outcome 0, control rows with outcome 1) still end at counts of rows |
+| V4 | V3 with tied rows ordered by a fixed random permutation, `default_rng([20261115, 4, seed]).permutation(n)` | as V3 |
+| V5 | V3 divided by `q(1)` (Singh) | as V3 |
+| V6 | RATE with Qini weights, `(1/n) Σ_k (k/n) TOC(k)`; `TOC(k)` is the mean AIPW score of the first `k` rows minus the mean of all, tied rows at their block mean | the AIPW scores weighted as below |
+| V9 | uplift curve `U(k) = (Y_T(k) / N_T(k) - Y_C(k) / N_C(k)) k`; statistic as V3 | as V3 |
+| V10 | treated and control rows ranked separately, `V(p) = R_T(p) / \|T\| - R_C(p) / \|C\|` at p = 1%, ..., 100%; statistic `(1/100) Σ [V(p) - p V(1)]` | the first `p` of an arm hold `p` of its weight; `R_T`, `R_C`, `\|T\|`, `\|C\|` weighted |
+| V11 | RATE AUTOC, `(1/n) Σ_k TOC(k)` (Yadlowsky et al., α = 1) | as V6 |
+
+AIPW scores are `μ1 - μ0 + W (Y - μ1) / e - (1 - W) (Y - μ0) / (1 - e)` with `e` the treated share; without `--mu0` and `--mu1`, `μ0 = μ1 = 0` and the scores are IPW scores. With `--propensity`, both terms are multiplied by the row's weight and `e` is the weighted count of treated rows divided by `n`: on all rows they are the terms with `e_i` in place of `e`, times `ê / e` and `(1 - ê) / (1 - e)`, both near 1. With the `libraries` extra, `values` also holds V1 (causalml `qini_score`), V2 (scikit-uplift `qini_auc_score`), V7 (causalml `auuc_score`), V8 (scikit-uplift `uplift_auc_score`), V12 and V13 (causalml `rate_score`, `"autoc"` and `"qini"` weighting), as point values; causalml gets the rows in V4's order (Section 5.2). These functions take no weights, so the six versions ignore `--propensity`.
 
 `families` holds, for each version, `c` and a record per pair `a`, `b`:
 
 | Field | Meaning |
 |---|---|
 | `difference` | value of `a` minus value of `b` |
-| `se` | standard deviation (ddof 1) of the difference over the replicates. Replicate `r` keeps half of the `G` groups, `default_rng([20261115, 1, seed, r]).choice(G, G // 2, replace=False)`, and recomputes every statistic on them, the treated share included, with the scores fixed (half-sample bootstrap, Section 5.5) |
+| `se` | standard deviation (ddof 1) of the difference over the replicates. Replicate `r` keeps half of the `G` groups, `default_rng([20261115, 1, seed, r]).choice(G, G // 2, replace=False)`, and recomputes every statistic on them, the treated share included, with the scores and row weights fixed (half-sample bootstrap, Section 5.5) |
 | `c` | c*, the 95th percentile over replicates of the largest `\|d*_r - d\| / SE` over the version's pairs; pairs with SE 0 are left out |
 | `low`, `high` | `d - c* SE` and `d + c* SE`: 95% intervals that hold for all pairs of the version at once |
 | `seed values`, `seed rule` | the difference on each score column; the rule holds when every value has the sign of the first. With one column per model it is `null` and not applied |
@@ -84,7 +89,7 @@ AIPW scores are `μ1 - μ0 + W (Y - μ1) / e - (1 - W) (Y - μ0) / (1 - e)` with
 | `MDD_sim` | `(c* + 0.84) SE`: the same within the version's simultaneous intervals |
 | `at sizes` | `MDD` and `MDD_sim` at each planned test size `n'`, counted in groups, scaled by `sqrt(G / n')` |
 
-The top level also gives the number of rows, treated rows and groups, the models, the number of score columns, replicates and seed, whether outcome predictions were given, and the versions of uplift-compare, numpy, pandas and, with the extra, causalml and scikit-uplift.
+The top level also gives the number of rows, treated rows and groups, the models, the number of score columns, replicates and seed, whether outcome predictions and treatment probabilities were given, and the versions of uplift-compare, numpy, pandas and, with the extra, causalml and scikit-uplift.
 
 ## What the intervals cover
 
@@ -93,8 +98,9 @@ They cover the sampling of the test rows with the models fixed: what another tes
 ## Checks
 
 - Equality with the study: [`study_tests/test_study.py`](study_tests/test_study.py) runs `uplift_ranking.results.unit_outputs` and `compare()` on three synthetic cases (heavy ties; no ties with 20% of rows treated; repeated feature rows) and requires equal values of the 14 versions, of c*, the standard errors, intervals, separations and identical pairs of the eight families, and of the median, smallest and largest MDD. CI runs it in the study's locked environment. Four deliberate errors in the copy each made it fail: groups numbered by sorted label instead of first row, another replicate key, pairs taken as b - a, and another key for V4's permutation.
-- Definitions: [`tests/test_definitions.py`](tests/test_definitions.py) checks every statistic, on all rows and on half-samples, against the definitions written row by row.
+- Definitions: [`tests/test_definitions.py`](tests/test_definitions.py) checks every statistic, on all rows and on half-samples, without and with a propensity, against the definitions written row by row.
 - Simulation ([`DECISIONS.md`](../DECISIONS.md) D005, with its bands committed before the runs; results in [`simulation/record.json`](simulation/record.json), from Linux with numpy 2.5.5). Each of 400 synthetic trials has 4,000 rows. (a) With four models that score pure noise and 500 replicates, at least one of the six pairs was separated in 5.25% of the trials under V3 and under V6, within the band of 2.2% to 7.8%; the other versions, which have no band, gave 3.0% (V5) to 7.5% (V11). (b) With four models that score the effect with more or less noise, or a feature unrelated to it, and 200 replicates, the mean standard error divided by the standard deviation of the difference over the trials lay between 0.96 and 1.08 for all 6 pairs under all 8 versions, within the band of 0.85 to 1.15.
+- Treated share ([`DECISIONS.md`](../DECISIONS.md) D014). [`tests/test_compare.py`](tests/test_compare.py) runs a trial of 200,000 rows in two strata treated with probabilities 0.2 and 0.8 at seeds 1 and 2: without a propensity `compare()` stops, and with the true propensity no version separates a model that scores the stratum from one that scores noise. In 1,120 runs with 2 to 8 models, 40 for each number of models on each of four kinds of data in which every row had the same probability of treatment, the test stopped 3 runs at its threshold, 10 at 0.01 and 1 at 0.001 divided by the number of models ([`simulation/shares.py`](simulation/shares.py), results in [`simulation/shares.json`](simulation/shares.json)). The kinds are that trial with probability 0.5 in both strata, and data with the rows, resampling groups, treated shares and tied scores of the study's three test sets.
 
 ## Run time
 
@@ -109,7 +115,7 @@ Measured on Linux (WSL2 on an Intel Core Ultra 7 256V, Python 3.14.6, numpy 2.5.
 | 4,200,000 | 1 | 0.146 | 630 | 16.3 | 4,118 |
 | 4,200,000 | 4 | 0.071 | 319 | 17.6 | 4,118 |
 
-The replicates take over 90% of the time spent in `compare()`. Each replicate does the same work, so the default 2,000 replicates take ten times as long in that part: at 4,200,000 rows about 102 minutes in one process and 50 in four. Worker processes add their own memory to that of the largest process: at 4,200,000 rows with four processes, the memory available to the Linux system fell by at least 5.2 GiB.
+The replicates take over 90% of the time spent in `compare()`. The test of the treated share, added after these runs, takes about 1.4 seconds per model at 4,200,000 rows outside the replicates (on another Linux machine). Each replicate does the same work, so the default 2,000 replicates take ten times as long in that part: at 4,200,000 rows about 102 minutes in one process and 50 in four. Worker processes add their own memory to that of the largest process: at 4,200,000 rows with four processes, the memory available to the Linux system fell by at least 5.2 GiB.
 
 ## Limits
 

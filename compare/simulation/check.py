@@ -4,7 +4,9 @@
     python simulation/check.py summary TRIALS.jsonl RECORD.json
 
 Trial s is rct(4000, 10_000 + s) from uplift_compare.example, with four models of one score column
-each, every row its own group, the trial's true mu0 and mu1, and compare(..., seed=s).
+each, every row its own group, the trial's true mu0 and mu1, and compare(..., seed=s). Each trial gives
+its treated share as the propensity of every row, which gives the values of a run without a propensity
+and skips the share test of D014; that test refuses 4 of the 800 trials by chance.
 """
 
 import json
@@ -37,8 +39,10 @@ def scores(part, s, x, mu0, mu1):
 def trial(job):
     part, s = job
     x, w, y, mu0, mu1 = rct(ROWS, 10_000 + s)
-    data = pd.DataFrame({"w": w, "y": y, "mu0": mu0, "mu1": mu1} | {f"m{j}": v for j, v in enumerate(scores(part, s, x, mu0, mu1))})
-    out = compare(data, "w", "y", {f"m{j}": f"m{j}" for j in range(4)}, "mu0", "mu1", replicates=REPLICATES[part], seed=s)
+    data = pd.DataFrame({"w": w, "y": y, "mu0": mu0, "mu1": mu1, "e": w.mean()}
+                        | {f"m{j}": v for j, v in enumerate(scores(part, s, x, mu0, mu1))})
+    out = compare(data, "w", "y", {f"m{j}": f"m{j}" for j in range(4)}, "mu0", "mu1", replicates=REPLICATES[part], seed=s,
+                  propensity="e")
     record = {"part": part, "trial": s}
     for key in ("separated", "difference", "se"):
         record[key] = {v: [p[key] for p in out["families"][v]["pairs"]] for v in OWN}

@@ -79,3 +79,9 @@ Decisions about the code outside the registration. Changes to the registered stu
 ## D013 Tag v0.2.1
 - Date: 2026-12-17
 - Decision: Tag v0.2.1 marks the commit that sets `uplift-compare` to 0.2.1. Over 0.2.0 it adds D011, under which concurrent `compare()` calls each keep their own models, and D012, which keeps scikit-learn below 1.10 in the `libraries` extra; a single call gives the values of 0.2.0. `uplift-ranking` stays at 0.1.0, and the second study's read used 0.2.0.
+
+## D014 compare() tests that the treated share does not vary with a score, or weights rows by a given propensity
+- Date: 2026-12-18
+- Decision: `compare()` and the command take an optional `propensity` column, each row's probability of treatment, by which the eight own versions weight a treated row by ê / e and a control row by (1 - ê) / (1 - e), ê the treated share; without it, `compare()` stops before the replicates when a Wald test with each resampling group as one unit finds the treated share unequal across the deciles of a model's score at p below 0.005 divided by the number of models.
+- Rationale: The versions took every row's probability of treatment to be the treated share, so on 200,000 rows treated with probability 0.2 or 0.8 by stratum, V2*, V3, V6 and V11 separated a model that scores the stratum from one that scores noise with no difference in effect; the test stops that trial with p = 0, and with the true propensity no version separates the two. In 1,120 simulated runs with 2 to 8 models on data in which every row had the same probability, the test stopped 3, or 0.27% (`compare/simulation/shares.py`, `compare/simulation/shares.json`). Without a propensity the weights are 1, and the study's values do not change.
+- Alternatives: the propensity in V6 and V11 only, which leaves the other own versions wrong; a test that takes rows as independent, which stopped 84% of 300 trials of 4,000 customers with 5 rows each, treated by customer.

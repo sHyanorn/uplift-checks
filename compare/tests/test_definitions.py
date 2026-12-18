@@ -1,7 +1,8 @@
 """The copied statistics against their definitions, written row by row from Section 5 of the registration (O(n^2)).
 
-The definitions are those of ranking/tests/test_metrics.py at 2c8dcb0; here they check the replicate
-code of resample.Ranked directly, on all rows and on half-samples.
+The definitions are those of ranking/tests/test_metrics.py at 2c8dcb0, with each row's weight from a given
+propensity (1 without one) in every count and sum; here they check the replicate code of resample.Ranked
+directly, on all rows and on half-samples.
 """
 
 import numpy as np
@@ -31,49 +32,53 @@ def slow_blocks(score):
     return [[i for i in range(len(score)) if score[i] == v] for v in sorted(set(score.tolist()), reverse=True)]
 
 
-def slow_counts(rows, w, y):
-    n_t = sum(w[i] for i in rows)
-    y_t = sum(y[i] for i in rows if w[i] == 1)
-    y_c = sum(y[i] for i in rows if w[i] == 0)
-    return n_t, len(rows) - n_t, y_t, y_c
+def slow_counts(rows, w, y, weight):
+    n_t = sum(weight[i] for i in rows if w[i] == 1)
+    n_c = sum(weight[i] for i in rows if w[i] == 0)
+    y_t = sum(weight[i] * y[i] for i in rows if w[i] == 1)
+    y_c = sum(weight[i] * y[i] for i in rows if w[i] == 0)
+    return n_t, n_c, y_t, y_c
 
 
-def slow_q(rows, w, y):
-    n_t, n_c, y_t, y_c = slow_counts(rows, w, y)
+def slow_q(rows, w, y, weight):
+    n_t, n_c, y_t, y_c = slow_counts(rows, w, y, weight)
     return y_t - (y_c * n_t / n_c if n_c else 0.0)
 
 
-def slow_u(rows, w, y):
-    n_t, n_c, y_t, y_c = slow_counts(rows, w, y)
+def slow_u(rows, w, y, weight):
+    n_t, n_c, y_t, y_c = slow_counts(rows, w, y, weight)
     return ((y_t / n_t if n_t else 0.0) - (y_c / n_c if n_c else 0.0)) * len(rows)
 
 
-def slow_area(blocks, curve, w, y):
+def slow_area(blocks, curve, w, y, weight):
     """Curve at block ends, joined linearly; integral of c(phi) - phi c(1) by the trapezoid rule over every row."""
     n = sum(len(b) for b in blocks)
     at = {0: 0.0}
     for b in range(len(blocks)):
         top = [i for block in blocks[: b + 1] for i in block]
-        at[len(top)] = curve(top, w, y) / n
+        at[len(top)] = curve(top, w, y, weight) / n
     ends = sorted(at)
     c = [np.interp(k, ends, [at[e] for e in ends]) for k in range(n + 1)]
     return sum((c[k - 1] + c[k]) / 2 for k in range(1, n + 1)) / n - c[n] / 2
 
 
-def slow_separate(score, w, y):
+def slow_separate(score, w, y, weight):
+    """V10: the top p of an arm hold p of its weight (of its rows, with weights 1)."""
     v = np.zeros(100)
     for arm, sign in ((1, 1), (0, -1)):
         rows = [i for i in range(len(w)) if w[i] == arm]
         blocks = [[rows[j] for j in b] for b in slow_blocks(score[rows])]
+        total = sum(weight[i] for i in rows)
         for p in range(1, 101):
-            cut, taken, responders = p * len(rows) / 100, 0, 0.0
+            cut, taken, responders = p * total / 100, 0, 0.0
             for b in blocks:
-                part = min(len(b), cut - taken)
+                size = sum(weight[i] for i in b)
+                part = min(size, cut - taken)
                 if part <= 0:
                     break
-                responders += part / len(b) * sum(y[i] for i in b)
+                responders += part / size * sum(weight[i] * y[i] for i in b)
                 taken += part
-            v[p - 1] += sign * responders / len(rows)
+            v[p - 1] += sign * responders / total
     return sum(v[p - 1] - p / 100 * v[99] for p in range(1, 101)) / 100
 
 
@@ -86,30 +91,35 @@ def slow_toc(score, gamma):
     return [sum(ranked[:k]) / k - np.mean(gamma) for k in range(1, n + 1)]
 
 
-def slow_values(score, w, y, mu0, mu1, perm):
-    """V2*, V3, V4, V5, V6, V9, V10, V11 from their definitions; `perm` orders V4's ties."""
+def slow_values(score, w, y, mu0, mu1, perm, weight=None):
+    """V2*, V3, V4, V5, V6, V9, V10, V11 from their definitions; `perm` orders V4's ties, `weight` weights rows."""
     n = len(w)
-    e = w.mean()
-    gamma = mu1 - mu0 + w * (y - mu1) / e - (1 - w) * (y - mu0) / (1 - e)
+    weight = np.ones(n) if weight is None else weight
+    e = np.sum(weight * w) / n
+    gamma = mu1 - mu0 + weight * w * (y - mu1) / e - weight * (1 - w) * (y - mu0) / (1 - e)
     blocks = slow_blocks(score)
-    v3 = slow_area(blocks, slow_q, w, y)
-    perfect = slow_area(slow_blocks((y * w - y * (1 - w)).astype(float)), slow_q, w, y)
-    q1 = slow_q(range(n), w, y) / n
+    v3 = slow_area(blocks, slow_q, w, y, weight)
+    perfect = slow_area(slow_blocks((y * w - y * (1 - w)).astype(float)), slow_q, w, y, weight)
+    q1 = slow_q(range(n), w, y, weight) / n
     position = np.argsort(perm)
-    v4 = slow_area([[i] for i in sorted(range(n), key=lambda i: (-score[i], position[i]))], slow_q, w, y)
+    v4 = slow_area([[i] for i in sorted(range(n), key=lambda i: (-score[i], position[i]))], slow_q, w, y, weight)
     toc = slow_toc(score, gamma)
     v6 = sum(k / n * toc[k - 1] for k in range(1, n + 1)) / n
-    return np.array([v3 / perfect, v3, v4, v3 / q1 if q1 else 0.0, v6, slow_area(blocks, slow_u, w, y),
-                     slow_separate(score, w, y), sum(toc) / n])
+    return np.array([v3 / perfect, v3, v4, v3 / q1 if q1 else 0.0, v6,
+                     slow_area(blocks, slow_u, w, y, weight), slow_separate(score, w, y, weight), sum(toc) / n])
 
 
+@pytest.mark.parametrize("propensity", [False, True])
 @pytest.mark.parametrize("seed", range(4))
 @pytest.mark.parametrize("levels", [1, 3, 12, None])
-def test_statistics_follow_the_definitions(seed, levels):
+def test_statistics_follow_the_definitions(seed, levels, propensity):
     w, y, mu0, mu1, score = sample(240, seed, levels, treated=0.3 + 0.1 * seed)
     perm = np.random.default_rng([20261115, 4, seed]).permutation(len(w))
-    ranked = resample.Ranked(score, w, y, mu0, mu1, perm)
-    np.testing.assert_allclose(resample.point_values([ranked])[0], slow_values(score, w, y, mu0, mu1, perm),
+    e = np.random.default_rng(seed + 2000).uniform(0.1, 0.9, len(w)) if propensity else None
+    # a treated row weighs share / e, a control row (1 - share) / (1 - e)
+    weight = None if e is None else np.where(w == 1, w.mean() / e, (1 - w.mean()) / (1 - e))
+    ranked = resample.Ranked(score, w, y, mu0, mu1, perm, e)
+    np.testing.assert_allclose(resample.point_values([ranked])[0], slow_values(score, w, y, mu0, mu1, perm, weight),
                                rtol=1e-10, atol=1e-12)
     group = np.arange(len(w)) // 2  # pairs of rows drawn together
     for r in range(2):
@@ -118,7 +128,8 @@ def test_statistics_follow_the_definitions(seed, levels):
         index = np.full(len(w), -1)
         index[kept] = np.arange(len(kept))
         sub_perm = index[perm][index[perm] >= 0]
-        expected = slow_values(score[kept], w[kept], y[kept], mu0[kept], mu1[kept], sub_perm)
+        part = None if weight is None else weight[kept]
+        expected = slow_values(score[kept], w[kept], y[kept], mu0[kept], mu1[kept], sub_perm, part)
         np.testing.assert_allclose(ranked.statistics(rows), expected, rtol=1e-10, atol=1e-12)
 
 

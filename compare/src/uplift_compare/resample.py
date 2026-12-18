@@ -1,12 +1,15 @@
 """Half-sample replicates, standard errors, simultaneous intervals and detectable differences (Section 5.5).
 
 Copied from ranking/src/uplift_ranking/resample.py at 2c8dcb0, without the budget values of H5 and the
-unused `interval` and `separated`, with `family` from propositions.py, and with each call's models passed
-to its own workers in place of a module variable. Each model is ranked once on the full set of rows. A
-replicate keeps a subset of the rows in that ranking, and every statistic is recomputed on it (including
-the treated share and the perfect curve of V2*) from cumulative sums over the kept rows.
+unused `interval` and `separated`, with `family` from propositions.py, with each call's models passed
+to its own workers in place of a module variable, with row weights from a propensity when one is given,
+and with the test of the treated share that compare() runs before the replicates (`share_test`). Each
+model is ranked once on the full set of rows. A replicate keeps a subset of the rows in that ranking,
+and every statistic is recomputed on it (including the treated share and the perfect curve of V2*) from
+cumulative sums over the kept rows.
 """
 
+import math
 import multiprocessing
 
 import numpy as np
@@ -33,35 +36,52 @@ def kept_ends(kept, ends):
 
 
 class Ranked:
-    """One model's score on a fixed set of rows, ranked once for evaluation on any subset of them."""
+    """One model's score on a fixed set of rows, ranked once for evaluation on any subset of them.
 
-    def __init__(self, score, w, y, mu0, mu1, perm):
+    With `propensity`, each row's probability of treatment e, every count of rows and sum of outcomes is weighted:
+    a treated row by s / e and a control row by (1 - s) / (1 - e), s the treated share of all rows. Positions in
+    the ranking still count rows.
+    """
+
+    def __init__(self, score, w, y, mu0, mu1, perm, propensity=None):
         w, y = w.astype(float), y.astype(float)
+        self.weighted = propensity is not None
+        weight = np.where(w == 1, w.mean() / propensity, (1 - w.mean()) / (1 - propensity)) if self.weighted else 1.0
         self.order, self.ends = tie_blocks(score)
-        columns = np.stack([w, w * y, (1 - w) * y, mu1 - mu0, w * (y - mu1), (1 - w) * (y - mu0)])
+        # N_T, Y_T, Y_C, the AIPW terms and, with weights, N_C, which is k - N_T without them
+        columns = [weight * w, weight * w * y, weight * (1 - w) * y, mu1 - mu0, weight * w * (y - mu1),
+                   weight * (1 - w) * (y - mu0)] + ([weight * (1 - w)] if self.weighted else [])
+        columns = np.stack(columns)
         self.columns = columns[:, self.order]
         self.order4 = permuted_order(score, perm)
-        self.columns4 = columns[:3, self.order4]
+        self.columns4 = columns[[0, 1, 2, 6] if self.weighted else [0, 1, 2]][:, self.order4]
+        self.responders = (w * y).astype(bool), ((1 - w) * y).astype(bool)
         self.arms = []
         for arm in (1, 0):
             rows = np.flatnonzero(w == arm)
             order, ends = tie_blocks(score[rows])
-            self.arms.append((rows[order], ends, y[rows[order]]))
+            rows = rows[order]
+            if self.weighted:
+                self.arms.append((rows, ends, weight[rows] * y[rows], weight[rows]))
+            else:
+                self.arms.append((rows, ends, y[rows], None))
 
     def statistics(self, rows):
         """The values of STATISTICS on the rows where `rows` (boolean, file order) is True."""
         kept = np.flatnonzero(rows[self.order])
         at = kept_ends(kept, self.ends)
-        n_t, y_t, y_c, s_a, s_b, s_c = np.cumsum(self.columns[:, kept], axis=1)[:, at]
+        sums = np.cumsum(self.columns[:, kept], axis=1)[:, at]
+        n_t, y_t, y_c, s_a, s_b, s_c = sums[:6]
         k = at + 1.0
         n, treated = k[-1], n_t[-1]
-        n_c, e = k - n_t, treated / n
+        n_c, e = sums[6] if self.weighted else k - n_t, treated / n
 
         q = (y_t - y_c * ratio(n_t, n_c)) / n
         v3 = area(k / n, q)
-        responders_t, responders_c = y_t[-1], y_c[-1]
+        # The perfect ranking: treated responders first, control responders last; its ends count rows.
+        responders_t, responders_c = (np.count_nonzero(rows & r) for r in self.responders)
         perfect_k = np.array([responders_t, n - responders_c, n])
-        perfect_q = np.array([responders_t, responders_t, responders_t - responders_c * ratio(treated, n - treated)]) / n
+        perfect_q = np.array([y_t[-1], y_t[-1], y_t[-1] - y_c[-1] * ratio(treated, n_c[-1])]) / n
         v9 = area(k / n, (ratio(y_t, n_t) - ratio(y_c, n_c)) * k / n)
 
         # Tie blocks at their mean gamma, summed row by row in closed form: block b holds rows
@@ -76,16 +96,19 @@ class Ranked:
         v11 = np.sum(size * mean + (g_before - before * mean) * harmonic - size * g_all) / n
 
         kept4 = np.flatnonzero(rows[self.order4])
-        n_t4, y_t4, y_c4 = np.cumsum(self.columns4[:, kept4], axis=1)
+        sums4 = np.cumsum(self.columns4[:, kept4], axis=1)
+        n_t4, y_t4, y_c4 = sums4[:3]
         k4 = np.arange(1.0, len(kept4) + 1)
-        v4 = area(k4 / n, (y_t4 - y_c4 * ratio(n_t4, k4 - n_t4)) / n)
+        v4 = area(k4 / n, (y_t4 - y_c4 * ratio(n_t4, sums4[3] if self.weighted else k4 - n_t4)) / n)
 
         v = np.zeros(100)
-        for (arm_rows, ends, y_arm), sign in zip(self.arms, (1.0, -1.0)):
+        for (arm_rows, ends, y_arm, weight), sign in zip(self.arms, (1.0, -1.0)):
             kept_arm = np.flatnonzero(rows[arm_rows])
             last = kept_ends(kept_arm, ends)
             responders = np.cumsum(y_arm[kept_arm])[last]
-            v += sign * ratio(np.interp(PERCENT * len(kept_arm), np.r_[0, last + 1], np.r_[0.0, responders]), len(kept_arm))
+            # rows, or their weight, up to each block end
+            size = np.r_[0.0, last + 1.0 if weight is None else np.cumsum(weight[kept_arm])[last]]
+            v += sign * ratio(np.interp(PERCENT * size[-1], size, np.r_[0.0, responders]), size[-1])
         v10 = np.mean(v - PERCENT * v[-1])
 
         return np.array([v3 / area(perfect_k / n, perfect_q), v3, v4, ratio(v3, q[-1]), v6, v9, v10, v11])
@@ -171,6 +194,45 @@ def family(point, replicates, seeds):
     direction = np.where(rule & (low > 0), 1, np.where(rule & (high < 0), -1, 0))
     return {"c": c, "se": se, "low": low, "high": high, "seed_rule": rule, "separated": direction,
             "identical": identical(point, se)}
+
+
+def chi_square_tail(x, df):
+    """P(X > x) for X chi-square with `df` degrees of freedom, a whole number of at least 1."""
+    if x <= 0:
+        return 1.0
+    p = math.erfc(math.sqrt(x / 2)) if df % 2 else math.exp(-x / 2)
+    for j in range(2 - df % 2, df, 2):
+        p += math.exp(j / 2 * math.log(x / 2) - x / 2 - math.lgamma(j / 2 + 1))
+    return p
+
+
+def share_test(score, w, group):
+    """The treated share in each decile of the score, largest scores first, and the p-value of a test that they are equal.
+
+    A tie block falls in the decile of its first row; deciles left empty by ties are dropped. Wald test of
+    equal shares, chi-square with one degree of freedom fewer than deciles, whose covariance takes the
+    resampling groups as independent units (cluster-robust), so that the rows of a group may share their
+    treatment."""
+    n = len(w)
+    order, ends = tie_blocks(score)
+    first = np.r_[0, ends[:-1] + 1]
+    decile = np.empty(n, dtype=np.int64)
+    decile[order] = np.repeat(10 * first // n, ends + 1 - first)
+    used = np.bincount(decile, minlength=10) > 0
+    decile, d = (np.cumsum(used) - 1)[decile], int(used.sum())
+    rows = np.bincount(decile, minlength=d)
+    shares = np.bincount(decile, weights=w, minlength=d) / rows
+    if d == 1:
+        return shares, 1.0
+    r = w - w.mean()
+    outer = np.empty((d, d))  # sum over groups of t t', t the group's sums of r in each decile
+    for j in range(d):
+        t = np.bincount(group, weights=np.where(decile == j, r, 0.0))
+        outer[:, j] = np.bincount(decile, weights=r * t[group], minlength=d)
+    centre = np.eye(d) - np.outer(rows / n, np.ones(d))  # each group's sums less its total times the decile shares
+    cov, diff = centre @ outer @ centre.T, centre @ np.bincount(decile, weights=r, minlength=d)
+    x = diff[:-1] @ np.linalg.lstsq(cov[:-1, :-1], diff[:-1], rcond=None)[0]
+    return shares, chi_square_tail(x, d - 1)
 
 
 def mdd(se, c=None):

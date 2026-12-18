@@ -19,8 +19,10 @@ def test_v2_star_known_answers_and_scikit_uplift():
     rng = np.random.default_rng(15)
     columns = {"constant": np.zeros(len(w)), "perfect": (y * w - y * (1 - w)).astype(float),
                "random": rng.normal(size=len(w)), "feature": x[:, 1].astype(float), "ties": np.round(x[:, 1], 1).astype(float)}
-    frame = pd.DataFrame({"treatment": w, "visit": y, **columns})
-    out = compare(frame, "treatment", "visit", {name: name for name in columns}, replicates=20)
+    # The perfect score is built from the treatment, so the treated share varies with it; a propensity equal to the
+    # treated share in every row lets compare() run, with the values it gives without one.
+    frame = pd.DataFrame({"treatment": w, "visit": y, "share": w.mean(), **columns})
+    out = compare(frame, "treatment", "visit", {name: name for name in columns}, replicates=20, propensity="share")
     values = out["values"]["V2*"]
     assert abs(values["constant"]) <= 1e-12 and abs(values["perfect"] - 1) <= 1e-12
     for name, score in columns.items():

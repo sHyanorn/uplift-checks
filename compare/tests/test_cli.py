@@ -1,6 +1,7 @@
 import json
 import multiprocessing
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -45,6 +46,23 @@ def test_errors(path, capsys, args, message):
     with pytest.raises(SystemExit) as stop:
         cli.main([str(path), "--treatment", "w", "--outcome", "y", *args])
     assert stop.value.code == 2 and message in capsys.readouterr().err
+
+
+def test_propensity(path, tmp_path, capsys):
+    data = pd.read_csv(path)
+    p = np.where(data["a0"] > data["a0"].median(), 0.7, 0.3)
+    file = tmp_path / "propensity.csv"
+    data.assign(p=p, w=(np.random.default_rng(1).random(len(data)) < p).astype(int)).to_csv(file, index=False)
+    with pytest.raises(SystemExit) as stop:
+        cli.main([str(file), *ARGS])
+    assert stop.value.code == 2 and "the treated share differs between deciles of model A's score" in capsys.readouterr().err
+    cli.main([str(file), *ARGS, "--propensity", "p", "--json"])
+    printed = json.loads(capsys.readouterr().out)
+    models = {m: [f"{m.lower()}{s}" for s in range(3)] for m in "ABC"}
+    assert printed == compare(pd.read_csv(file), "w", "y", models, "mu0", "mu1", sizes=[100_000], replicates=20, seed=3,
+                              propensity="p")
+    cli.main([str(file), *ARGS, "--propensity", "p"])
+    assert capsys.readouterr().out.splitlines()[0].endswith("; rows weighted by their probability of treatment")
 
 
 def test_missing_file(tmp_path, capsys):

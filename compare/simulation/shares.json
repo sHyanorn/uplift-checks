@@ -1,0 +1,101 @@
+{
+ "software": {
+  "uplift-compare": "0.2.1",
+  "numpy": "2.5.5",
+  "pandas": "3.1.2",
+  "python": "3.13.18"
+ },
+ "runs": 1120,
+ "level": 0.005,
+ "refused, by level and kind": {
+  "0.01": {
+   "probe": 3,
+   "criteo": 1,
+   "lazada": 2,
+   "hillstrom": 4
+  },
+  "0.005": {
+   "probe": 1,
+   "criteo": 1,
+   "lazada": 1,
+   "hillstrom": 0
+  },
+  "0.001": {
+   "probe": 1,
+   "criteo": 0,
+   "lazada": 0,
+   "hillstrom": 0
+  }
+ },
+ "share refused, by level": {
+  "0.01": 0.008928571428571428,
+  "0.005": 0.0026785714285714286,
+  "0.001": 0.0008928571428571428
+ },
+ "stratified probe, k p by seed": {
+  "1": 0.0,
+  "2": 0.0
+ },
+ "runs with k p below 0.01": [
+  {
+   "kind": "probe",
+   "models": 2,
+   "run": 12,
+   "k p": 0.0053634105288460215
+  },
+  {
+   "kind": "probe",
+   "models": 7,
+   "run": 36,
+   "k p": 0.007552773741711698
+  },
+  {
+   "kind": "probe",
+   "models": 8,
+   "run": 21,
+   "k p": 0.0009864049812606487
+  },
+  {
+   "kind": "criteo",
+   "models": 7,
+   "run": 36,
+   "k p": 0.004475573610926144
+  },
+  {
+   "kind": "lazada",
+   "models": 6,
+   "run": 19,
+   "k p": 0.0025031731285141408
+  },
+  {
+   "kind": "lazada",
+   "models": 8,
+   "run": 26,
+   "k p": 0.008085991760391483
+  },
+  {
+   "kind": "hillstrom",
+   "models": 3,
+   "run": 24,
+   "k p": 0.007231530074764996
+  },
+  {
+   "kind": "hillstrom",
+   "models": 4,
+   "run": 22,
+   "k p": 0.006257125260418294
+  },
+  {
+   "kind": "hillstrom",
+   "models": 6,
+   "run": 11,
+   "k p": 0.009277823625651611
+  },
+  {
+   "kind": "hillstrom",
+   "models": 6,
+   "run": 32,
+   "k p": 0.008373520793465792
+  }
+ ]
+}

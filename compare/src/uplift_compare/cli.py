@@ -26,6 +26,8 @@ def parser():
     p.add_argument("--mu0", metavar="COLUMN", help="predicted outcome under control (with --mu1)")
     p.add_argument("--mu1", metavar="COLUMN", help="predicted outcome under treatment (with --mu0)")
     p.add_argument("--group", metavar="COLUMN", help="resampling-group labels; default: each row its own group")
+    p.add_argument("--propensity", metavar="COLUMN",
+                   help="each row's probability of treatment; default: the same for every row, which is checked")
     p.add_argument("--size", action="append", type=int, default=[], metavar="N",
                    help="a planned test size in groups (rows, without --group) for the detectable differences; repeatable")
     p.add_argument("--replicates", type=int, default=REPLICATES, help=f"half-sample replicates (default {REPLICATES})")
@@ -42,7 +44,8 @@ def number(x):
 def table(out):
     lines = [f"{out['rows']} rows, {out['treated']} treated, {out['groups']} resampling groups, "
              f"{out['replicates']} replicates, seed {out['seed']}; V6 and V11 use "
-             + ("AIPW scores" if out["outcome predictions"] else "IPW scores (no mu0, mu1)"), ""]
+             + ("AIPW scores" if out["outcome predictions"] else "IPW scores (no mu0, mu1)")
+             + ("; rows weighted by their probability of treatment" if out["treatment probabilities"] else ""), ""]
     versions = list(out["values"])
     width = max(len(m) for m in out["models"] + ["model"])
     lines.append(f"{'model':<{width}} " + " ".join(f"{v:>10}" for v in versions))
@@ -71,7 +74,7 @@ def main(argv=None):
     if len(models) < len(args.model):
         p.error("a model name is given twice")
     needed = [args.treatment, args.outcome, *(c for _, cs in args.model for c in cs)]
-    needed += [c for c in (args.mu0, args.mu1, args.group) if c is not None]
+    needed += [c for c in (args.mu0, args.mu1, args.group, args.propensity) if c is not None]
     if not os.path.isfile(args.data):
         p.error(f"{args.data} is not a file")
     header = pd.read_csv(args.data, nrows=0).columns
@@ -81,7 +84,7 @@ def main(argv=None):
     data = pd.read_csv(args.data, usecols=list(dict.fromkeys(needed)))
     try:
         out = compare(data, args.treatment, args.outcome, models, args.mu0, args.mu1, args.group, args.size,
-                      args.replicates, args.seed, args.processes)
+                      args.replicates, args.seed, args.processes, args.propensity)
     except ValueError as error:
         p.error(str(error))
     print(json.dumps(out, indent=1) if args.json else table(out))

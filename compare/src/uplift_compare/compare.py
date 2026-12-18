@@ -19,6 +19,7 @@ except ModuleNotFoundError as error:  # the `libraries` extra is not installed
     libraries = None
 
 REPLICATES = resample.REPLICATES
+SHARE_LEVEL = 0.005  # of the share test, over all models of a call (DECISIONS.md D014)
 
 
 def _column(data, name, role):
@@ -52,6 +53,15 @@ def _finite(data, name, role):
     return x
 
 
+def _probability(data, name):
+    values = _column(data, name, "propensity")
+    x = pd.to_numeric(values, errors="coerce").to_numpy(dtype=float)
+    bad = ~((x > 0) & (x < 1))
+    if bad.any():
+        _first_bad(values, bad, "propensity", name, "a number above 0 and below 1")
+    return x
+
+
 def _groups(data, name):
     """Resampling groups numbered by their first row, as the study numbers groups of identical rows."""
     if name is None:
@@ -70,7 +80,7 @@ def _whole(value, name, least):
 
 
 def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, sizes=(), replicates=REPLICATES,
-            seed=0, processes=1):
+            seed=0, processes=1, propensity=None):
     """Compare uplift models on one randomised test set.
 
     `data`: a pandas DataFrame, one row per test row. `treatment`, `outcome`: names of 0/1 columns.
@@ -80,7 +90,10 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
     optional column of resampling-group labels (rows that must be drawn together); by default every
     row is its own group. `sizes`: planned test sizes for the detectable differences, counted in groups
 (rows, when every row is its own group). `seed` takes the
-    unit's place in the study's random keys. `processes` > 1 forks workers (Linux and macOS).
+    unit's place in the study's random keys. `processes` > 1 forks workers (Linux and macOS). `propensity`:
+    optional column of each row's probability of treatment, which weights the rows in the eight own versions. Without
+    it every row is taken to have had the same probability, and compare() stops when the treated share differs
+    between the deciles of a model's score (`resample.share_test`, p below SHARE_LEVEL over the number of models).
     """
     names = list(models)
     if len(names) < 2:
@@ -109,14 +122,23 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
         m0 = m1 = np.zeros(len(w))
     else:
         m0, m1 = _finite(data, mu0, "mu0"), _finite(data, mu1, "mu1")
+    e = None if propensity is None else _probability(data, propensity)
     groups = _groups(data, group)
     n_groups = int(groups.max()) + 1
     if n_groups < 2:
         raise ValueError(f"at least two resampling groups are needed; got {n_groups}")
+    level = SHARE_LEVEL / len(names)
+    for m in names if e is None else []:
+        shares, p = resample.share_test(scores[m][0], w, groups)
+        if p < level:
+            raise ValueError(f"the treated share differs between deciles of model {m}'s score (p = {p:.2g} < {level:.2g}): "
+                             f"{', '.join(f'{x:.3f}' for x in shares)} from the highest scores to the lowest; every version "
+                             "assumes that each row had the same probability of treatment, so give each row's probability "
+                             "as the propensity column")
 
     k = counts[names[0]]
     perm = np.random.default_rng([20261115, 4, seed]).permutation(len(w))
-    ranked = lambda s: (resample.Ranked(scores[m][s], w, y, m0, m1, perm) for m in names)
+    ranked = lambda s: (resample.Ranked(scores[m][s], w, y, m0, m1, perm, e) for m in names)
     seed0 = list(ranked(0))
     point = resample.point_values(seed0)
     try:
@@ -133,6 +155,7 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
     software = {"uplift-compare": version("uplift-compare"), "numpy": np.__version__, "pandas": pd.__version__}
     out = {"rows": len(w), "treated": int(w.sum()), "groups": n_groups, "models": names, "seed columns": k,
            "replicates": replicates, "seed": seed, "outcome predictions": mu0 is not None,
+           "treatment probabilities": e is not None,
            "software": software | (libraries.VERSIONS if libraries else {}),
            "values": {v: {m: float(point[a, s]) for a, m in enumerate(names)} for s, v in enumerate(OWN)}}
     if libraries:

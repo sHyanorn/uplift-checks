@@ -6,7 +6,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from uplift_compare import compare
+from uplift_compare import compare, resample
 from uplift_compare.example import example, rct
 from uplift_compare.metrics import OWN
 
@@ -144,6 +144,69 @@ def test_concurrent_calls_give_the_results_of_serial_calls():
     assert out == serial
 
 
+def stratified(n, shares, seed):
+    """A trial in two strata of rows treated with probabilities `shares`, with the same effect everywhere.
+
+    Model A scores the stratum and model B noise, so neither ranks the effect and every version's true
+    difference between them is 0. Column e holds each row's probability of treatment."""
+    rng = np.random.default_rng(seed)
+    s = rng.integers(0, 2, n)
+    e = np.where(s == 1, shares[1], shares[0])
+    w = (rng.random(n) < e).astype(int)
+    base = 0.05 + 0.10 * s
+    y = (rng.random(n) < base + 0.02 * w).astype(int)
+    return pd.DataFrame({"w": w, "y": y, "a": s + 0.01 * rng.random(n), "b": rng.random(n), "e": e,
+                         "mu0": base, "mu1": base + 0.02})
+
+
+@pytest.mark.parametrize("seed", [1, 2])
+def test_a_treated_share_that_varies_with_a_score_stops_the_comparison(seed):
+    data = stratified(200_000, (0.2, 0.8), seed)
+    with pytest.raises(ValueError, match=r"the treated share differs between deciles of model A's score \(p = 0 < [\d.e-]+\): "
+                                         r"(0\.[78]\d\d, ){5}(0\.[12]\d\d, ){4}0\.[12]\d\d from the highest scores to the lowest"):
+        compare(data, "w", "y", {"A": "a", "B": "b"}, replicates=20)
+
+
+@pytest.mark.parametrize("seed", [1, 2])
+def test_one_treated_share_gives_the_results_of_its_propensity(seed):
+    data = stratified(200_000, (0.5, 0.5), seed)
+    default = compare(data, "w", "y", {"A": "a", "B": "b"}, replicates=20)
+    given = compare(data.assign(e=data["w"].mean()), "w", "y", {"A": "a", "B": "b"}, replicates=20, propensity="e")
+    assert not default.pop("treatment probabilities") and given.pop("treatment probabilities")
+    assert default == given
+
+
+def test_a_propensity_equal_to_the_treated_share_changes_nothing(data):
+    data = data.assign(g=np.arange(len(data)) // 2, p=data["w"].mean())
+    default, given = run(data, group="g"), run(data, group="g", propensity="p")
+    assert {k: v for k, v in default.items() if k != "treatment probabilities"} == \
+           {k: v for k, v in given.items() if k != "treatment probabilities"}
+
+
+@pytest.mark.parametrize("seed", [1, 2])
+@pytest.mark.parametrize("mu", [None, "mu"])
+def test_the_true_propensity_separates_no_version(seed, mu):
+    data = stratified(200_000, (0.2, 0.8), seed)
+    out = compare(data, "w", "y", {"A": "a", "B": "b"}, mu0=mu and "mu0", mu1=mu and "mu1", replicates=50, propensity="e")
+    assert out["treatment probabilities"]
+    assert {v: f["pairs"][0]["separated"] for v, f in out["families"].items()} == {v: 0 for v in OWN}
+
+
+@pytest.mark.parametrize("x, df, p", [(3.8414588206941285, 1, 0.05), (5.991464547107983, 2, 0.05), (18.466826952903173, 4, 0.001),
+                                      (21.665994333461928, 9, 0.01), (60.0, 7, 1.5095553022989154e-10), (0.5, 3, 0.9188914116546758)])
+def test_the_chi_square_tail(x, df, p):
+    assert resample.chi_square_tail(x, df) == pytest.approx(p, rel=1e-12)  # values of scipy.stats.chi2
+
+
+def test_the_rows_of_a_group_count_once_in_the_share_test():
+    data = stratified(4000, (0.45, 0.55), 3)
+    score, w = data["a"].to_numpy(), data["w"].to_numpy()
+    shares, p = resample.share_test(score, w, np.arange(4000))
+    twice = resample.share_test(np.r_[score, score], np.r_[w, w], np.r_[np.arange(4000), np.arange(4000)])
+    assert np.array_equal(twice[0], shares) and twice[1] == pytest.approx(p, rel=1e-9)
+    assert 0 < resample.share_test(np.r_[score, score], np.r_[w, w], np.arange(8000))[1] < p / 1e6 < 1e-12  # rows apart
+
+
 def test_v2_star_equals_scikit_uplift(data):
     sklift = pytest.importorskip("sklift.metrics")
     out = run(data)
@@ -174,6 +237,10 @@ def bad(data, column, value, row=5):
     (lambda d: (bad(d, "a0", None), {}), "score of model A: column 'a0' has value None at row 5; expected a finite number"),
     (lambda d: (bad(d, "mu1", np.nan), {}), "mu1 column 'mu1' has value nan at row 5"),
     (lambda d: (d, {"mu1": None}), "give both mu0 and mu1, or neither"),
+    (lambda d: (bad(d.assign(p=0.5), "p", 1.0), {"propensity": "p"}),
+     "propensity column 'p' has value 1.0 at row 5; expected a number above 0 and below 1"),
+    (lambda d: (bad(d.assign(p=0.5), "p", "half"), {"propensity": "p"}), "propensity column 'p' has value 'half' at row 5"),
+    (lambda d: (d, {"propensity": "zz"}), "propensity column 'zz' is not in the data"),
     (lambda d: (bad(d.assign(g=np.arange(len(d)) // 3), "g", None), {"group": "g"}), "group column 'g' has value None at row 5"),
     (lambda d: (d.assign(g=1), {"group": "g"}), "at least two resampling groups are needed; got 1"),
     (lambda d: (d, {"models": {"A": MODELS["A"]}}), "compare needs at least two models; got 1"),

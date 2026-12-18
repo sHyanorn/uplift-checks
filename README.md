@@ -73,7 +73,7 @@ pip install "uplift-compare @ git+https://github.com/sHyanorn/uplift-checks@v0.2
 uplift-compare your-test-set.csv --treatment w --outcome y --model A=a0,a1 --model B=b0,b1 --size 1000000
 ```
 
-The package was added on 2026-12-05, after the three test reads, and enters no registered result. Its code is copied from `ranking/src/uplift_ranking`, which is unchanged, and a CI test requires the two to give equal values ([`compare/README.md`](compare/README.md), [`DECISIONS.md`](DECISIONS.md)).
+The package was added on 2026-12-05, after the three test reads of the first study, and enters none of that study's results; the second study computes its registered statistics with version 0.2.0 ([`efin/PREREGISTRATION.md`](efin/PREREGISTRATION.md), Section 6). Its code is copied from `ranking/src/uplift_ranking`, which is unchanged, and a CI test requires the two to give equal values ([`compare/README.md`](compare/README.md), [`DECISIONS.md`](DECISIONS.md)).
 
 ## Limits
 

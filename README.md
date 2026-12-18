@@ -6,6 +6,8 @@ All three datasets have been read. With Criteo's `visit` outcome (U1), H2 separa
 
 A second registration, [`efin/PREREGISTRATION.md`](efin/PREREGISTRATION.md), committed before any of its fits, ran EFIN from its authors' released code. EFIN's gain over a neural T-learner, 0.0125 [0.00495, 0.0201], is "published gain reproduced" against 0.0202, published with that code, and 0.0167: the gain is shown and lies within both test sets' sampling error of each published figure (Section 7 of `efin/PREREGISTRATION.md`). Our EFIN at the authors' configuration ranks below theirs by 0.0390 [0.0314, 0.0466].
 
+Write-up of both studies: the technical report [How Many Uplift Model Differences Can a Randomised Test Set Detect? A Pre-Registered Check on Criteo, Lazada and Hillstrom](ranking/report.pdf), not peer-reviewed.
+
 ## What it is
 
 The study asks (Section 1):

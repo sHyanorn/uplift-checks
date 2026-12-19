@@ -96,3 +96,16 @@ jobs:
           uv pip install --resolution ${{ matrix.resolution }} -e ".${{ matrix.extra }}" pytest==9.2.0
       - name: Test
         run: uv run --no-sync pytest -q
+
+  compare-lint:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: compare
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install uv
+        run: pipx install uv==0.11.32
+      - name: Lint
+        run: uvx ruff@0.16.9 check

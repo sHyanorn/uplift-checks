@@ -11,6 +11,7 @@ and every statistic is recomputed on it (including the treated share and the per
 cumulative sums over the kept rows.
 """
 
+import itertools
 import math
 import multiprocessing
 import shutil
@@ -213,7 +214,7 @@ def replicate_values(models, group, unit, replicates=REPLICATES, processes=1):
     replicate's value is fixed by its index, whatever the number of processes.
     """
     bounds = np.linspace(0, replicates, 4 * processes + 1).astype(int)
-    jobs = [(group, unit, a, b) for a, b in zip(bounds[:-1], bounds[1:]) if b > a]
+    jobs = [(group, unit, a, b) for a, b in itertools.pairwise(bounds) if b > a]
     if processes == 1:
         return np.concatenate([_replicates(models, job) for job in jobs])
     directory = tempfile.mkdtemp(prefix="uplift-compare-")

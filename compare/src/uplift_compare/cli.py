@@ -69,8 +69,8 @@ def table(out):
         lines += pairs(f"{v}: simultaneous 95% intervals over {len(f['pairs'])} pairs", f)
     if "top" in out:
         t = out["top"]
-        lines += ["", f"Value per row of treating each model's top share of rows, from the scores of V6 and V11, less "
-                  f"{t['cost']:g} per treated row", ""]
+        lines += ["", (f"Value per row of treating each model's top share of rows, from the scores of V6 and V11, less "
+                       f"{t['cost']:g} per treated row"), ""]
         lines.append(f"{'model':<{width}} " + " ".join(f"{s:>10g}" for s in t["shares"]))
         for m in out["models"]:
             lines.append(f"{m:<{width}} " + " ".join(f"{number(x):>10}" for x in t["values"][m]))

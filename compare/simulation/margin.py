@@ -95,7 +95,7 @@ def summary(path, out):
         "families": {},
     }
     for name, at in columns.items():
-        differences = lambda v: np.array([v[..., a, c] - v[..., b, c] for c in at for a, b in PAIRS]).T
+        differences = lambda v, at=at: np.array([v[..., a, c] - v[..., b, c] for c in at for a, b in PAIRS]).T
         true, by_part = differences(parts.mean(axis=0)), differences(parts)
         low, high, difference, se = (np.array([r[name][key] for r in trials]) for key in ("low", "high", "difference", "se"))
         covered = (low <= true) & (true <= high)

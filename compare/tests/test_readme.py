@@ -2,6 +2,7 @@
 
 import re
 import shlex
+import subprocess
 import sys
 from pathlib import Path
 
@@ -14,7 +15,7 @@ README = (Path(__file__).resolve().parents[1] / "README.md").read_text("utf-8")
 
 def blocks(text):
     """The text of each fenced block, by its position after the block before."""
-    return re.findall(r"```\w*\n(.*?)```", text, re.S)
+    return re.findall(r"```\w*\n(.*?)```", text, re.DOTALL)
 
 
 def command(line, capsys):
@@ -31,7 +32,7 @@ def command(line, capsys):
 def shown_in(block, out, end=False):
     """Each run of lines between the `...` lines of `block` is in `out` as it stands: the first from the first line of
     `out` (or with `end`, the last up to its last line), each later one from the line that begins as it does."""
-    parts = [part.splitlines() for part in re.split(r"^\.\.\.\n", block, flags=re.M)]
+    parts = [part.splitlines() for part in re.split(r"^\.\.\.\n", block, flags=re.MULTILINE)]
     if end:
         assert out[-len(parts[-1]):] == parts[-1]
         return
@@ -62,6 +63,6 @@ def test_the_real_valued_section_prints_its_block(run_here, capsys):
     section = README.split("\n## Real-valued outcomes\n")[1].split("\n## ")[0]
     command(blocks(README.split("\n## Run\n")[1])[0].splitlines()[0], capsys)
     script, output = blocks(section)
-    exec(script, {})
+    subprocess.run([sys.executable, "-c", script], check=True)
     margin = re.search(r"Then `(uplift-compare [^`]*)` prints", section)[1]
     shown_in(output, command(margin, capsys))

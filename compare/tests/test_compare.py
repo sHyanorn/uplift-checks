@@ -6,6 +6,7 @@ import tempfile
 import textwrap
 import threading
 import warnings
+from concurrent.futures import ThreadPoolExecutor
 from importlib.metadata import version
 
 import numpy as np
@@ -29,7 +30,7 @@ def run(data, models=MODELS, **kwargs):
 
 
 def many(n_models, k, rows=1000, seed=4):
-    x, w, y, mu0, mu1 = rct(rows, seed)
+    _, w, y, mu0, mu1 = rct(rows, seed)
     rng = np.random.default_rng(seed)
     data = {"w": w, "y": y, "mu0": mu0, "mu1": mu1}
     for m in range(n_models):
@@ -214,7 +215,7 @@ def test_a_script_given_on_stdin_stops_before_starting_workers(tmp_path):
     if "forkserver" not in multiprocessing.get_all_start_methods():
         pytest.skip("no forkserver start method on this platform")
     script = SCRIPT.format(guard='if __name__ == "__main__":')
-    run = subprocess.run([sys.executable, "-"], input=script, text=True, capture_output=True, cwd=tmp_path, timeout=120)
+    run = subprocess.run([sys.executable, "-"], input=script, text=True, capture_output=True, cwd=tmp_path, timeout=120, check=False)
     last = run.stderr.strip().splitlines()[-1]
     assert run.returncode == 1 and last == ("ValueError: processes=2 starts workers from a fork server, which imports "
                                             "the calling script from its file, and '<stdin>' is not a file; run the "
@@ -227,7 +228,7 @@ def test_an_unguarded_script_stops_with_a_runtime_error(tmp_path):
         pytest.skip("no forkserver start method on this platform")
     path = tmp_path / "unguarded.py"
     path.write_text(textwrap.dedent(SCRIPT.format(guard="if True:")))
-    run = subprocess.run([sys.executable, str(path)], text=True, capture_output=True, cwd=tmp_path, timeout=120)
+    run = subprocess.run([sys.executable, str(path)], text=True, capture_output=True, cwd=tmp_path, timeout=120, check=False)
     errors = [line for line in run.stderr.splitlines() if re.match(r"[\w.]+(Error|Pool): ", line)]  # not warnings
     assert run.returncode == 1 and errors[-1].startswith("RuntimeError: the worker processes did not start"), errors
 
@@ -238,7 +239,7 @@ def test_a_script_whose_top_level_fails_in_the_fork_server_is_named_as_the_cause
         pytest.skip("no forkserver start method on this platform")
     path = tmp_path / "after.py"
     path.write_text(textwrap.dedent(SCRIPT.format(guard='if __name__ == "__main__":')) + 'print(out["rows"])\n')
-    run = subprocess.run([sys.executable, str(path)], text=True, capture_output=True, cwd=tmp_path, timeout=120)
+    run = subprocess.run([sys.executable, str(path)], text=True, capture_output=True, cwd=tmp_path, timeout=120, check=False)
     errors = [line for line in run.stderr.splitlines() if re.match(r"[\w.]+(Error|Pool): ", line)]
     assert run.returncode == 1 and errors[-1] == (
         "RuntimeError: the worker processes did not start; the usual cause is the calling script's top level, which the "
@@ -249,20 +250,14 @@ def test_a_script_whose_top_level_fails_in_the_fork_server_is_named_as_the_cause
 def test_concurrent_calls_give_the_results_of_serial_calls():
     inputs = [example(rows=1000, seed=s) for s in (5, 6)]
     serial = [run(d, replicates=100) for d in inputs]
-    start, out = threading.Barrier(len(inputs)), [None] * len(inputs)
+    start = threading.Barrier(len(inputs))
 
-    def call(i):
+    def call(frame):
         start.wait()
-        try:
-            out[i] = run(inputs[i], replicates=100)
-        except Exception as error:
-            out[i] = error
+        return run(frame, replicates=100)
 
-    threads = [threading.Thread(target=call, args=(i,)) for i in range(len(inputs))]
-    for t in threads:
-        t.start()
-    for t in threads:
-        t.join()
+    with ThreadPoolExecutor(len(inputs)) as pool:
+        out = list(pool.map(call, inputs))
     assert serial[0] != serial[1]
     assert out == serial
 
@@ -535,20 +530,14 @@ def test_calls_in_threads_with_worker_processes_give_the_results_of_serial_calls
     monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
     inputs = [example(rows=rows, seed=s) for rows, s in ((1200, 5), (1800, 6), (1200, 7))]
     serial = [call(d) for d in inputs]
-    start, out = threading.Barrier(len(inputs)), [None] * len(inputs)
+    start = threading.Barrier(len(inputs))
 
-    def run_one(i):
+    def run_one(frame):
         start.wait()
-        try:
-            out[i] = call(inputs[i], processes=2)
-        except Exception as error:
-            out[i] = error
+        return call(frame, processes=2)
 
-    threads = [threading.Thread(target=run_one, args=(i,)) for i in range(len(inputs))]
-    for t in threads:
-        t.start()
-    for t in threads:
-        t.join()
+    with ThreadPoolExecutor(len(inputs)) as pool:
+        out = list(pool.map(run_one, inputs))
     assert out == serial
     assert list(tmp_path.glob("uplift-compare-*")) == []
 
@@ -571,7 +560,7 @@ def test_groups_propensity_ties_and_top_shares_give_serial_results_bit_for_bit()
     d["e"] = np.where(d["c0"] > 0, 0.45, 0.55)
     d["t"] = np.round(d["b0"], 2)
     models = {"A": "a0", "B": "t", "C": "c0"}
-    kw = dict(group="g", propensity="e", replicates=30, top=[0.05, 0.37, 1], cost=0.01)
+    kw = {"group": "g", "propensity": "e", "replicates": 30, "top": [0.05, 0.37, 1], "cost": 0.01}
     assert compare(d, "w", "y", models, "mu0", "mu1", processes=3, **kw) == compare(d, "w", "y", models, "mu0", "mu1", **kw)
 
 

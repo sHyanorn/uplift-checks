@@ -1,4 +1,7 @@
 import multiprocessing
+import subprocess
+import sys
+import textwrap
 import threading
 import warnings
 from importlib.metadata import version
@@ -191,6 +194,29 @@ def test_processes_do_not_fork_a_process_with_threads(data):
         thread.join()
     assert [str(w.message) for w in caught if w.category is DeprecationWarning and "fork" in str(w.message)] == []
     assert out == run(data)
+
+
+SCRIPT = """
+import pandas as pd
+from uplift_compare import compare
+from uplift_compare.example import example
+{guard}
+    out = compare(example(rows=600, seed=1), "w", "y", {{"A": "a0", "B": "b0"}}, "mu0", "mu1", replicates=8,
+                  processes=2)
+    print("done")
+"""
+
+
+def test_a_script_given_on_stdin_stops_before_starting_workers(tmp_path):
+    """The fork server imports the calling script from its file; a script read from stdin has none."""
+    if "forkserver" not in multiprocessing.get_all_start_methods():
+        pytest.skip("no forkserver start method on this platform")
+    script = SCRIPT.format(guard='if __name__ == "__main__":')
+    run = subprocess.run([sys.executable, "-"], input=script, text=True, capture_output=True, cwd=tmp_path, timeout=120)
+    last = run.stderr.strip().splitlines()[-1]
+    assert run.returncode == 1 and last == ("ValueError: processes=2 starts workers from a fork server, which imports "
+                                            "the calling script from its file, and '<stdin>' is not a file; run the "
+                                            "script from a file or use processes=1"), last
 
 
 def test_concurrent_calls_give_the_results_of_serial_calls():

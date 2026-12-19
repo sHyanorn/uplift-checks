@@ -5,6 +5,8 @@ on request, the same for the value of treating each model's top share of rows (H
 import itertools
 import math
 import multiprocessing
+import os
+import sys
 from importlib import metadata
 
 import numpy as np
@@ -133,6 +135,11 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
     cost = float(cost)
     if processes > 1 and "forkserver" not in multiprocessing.get_all_start_methods():
         raise ValueError(f"processes={processes} needs the forkserver start method, which this platform lacks; use 1")
+    main = sys.modules["__main__"]
+    script = getattr(main, "__file__", None)
+    if processes > 1 and getattr(main, "__spec__", None) is None and script is not None and not os.path.isfile(script):
+        raise ValueError(f"processes={processes} starts workers from a fork server, which imports the calling script "
+                         f"from its file, and {script!r} is not a file; run the script from a file or use processes=1")
 
     w = _binary(data, treatment, "treatment")
     if w.min() == w.max():

@@ -1,4 +1,5 @@
 import multiprocessing
+import re
 import subprocess
 import sys
 import tempfile
@@ -227,8 +228,8 @@ def test_an_unguarded_script_stops_with_a_runtime_error(tmp_path):
     path = tmp_path / "unguarded.py"
     path.write_text(textwrap.dedent(SCRIPT.format(guard="if True:")))
     run = subprocess.run([sys.executable, str(path)], text=True, capture_output=True, cwd=tmp_path, timeout=120)
-    last = run.stderr.strip().splitlines()[-1]
-    assert run.returncode == 1 and last.startswith("RuntimeError: the worker processes did not start"), last
+    errors = [line for line in run.stderr.splitlines() if re.match(r"[\w.]+(Error|Pool): ", line)]  # not warnings
+    assert run.returncode == 1 and errors[-1].startswith("RuntimeError: the worker processes did not start"), errors
 
 
 def test_concurrent_calls_give_the_results_of_serial_calls():

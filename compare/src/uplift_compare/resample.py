@@ -14,6 +14,8 @@ import math
 import multiprocessing
 import shutil
 import tempfile
+from concurrent.futures import ProcessPoolExecutor
+from concurrent.futures.process import BrokenProcessPool
 from pathlib import Path
 
 import numpy as np
@@ -213,9 +215,9 @@ def replicate_values(models, group, unit, replicates=REPLICATES, processes=1):
         group = _save(group, directory, "group")
         jobs = [(group, *job[1:]) for job in jobs]
         try:
-            with multiprocessing.get_context("forkserver").Pool(processes, _keep_models, (saved,)) as pool:
-                return np.concatenate(pool.map(_worker_replicates, jobs))
-        except (EOFError, ConnectionError) as error:  # the fork server stopped
+            with ProcessPoolExecutor(processes, multiprocessing.get_context("forkserver"), _keep_models, (saved,)) as pool:
+                return np.concatenate(list(pool.map(_worker_replicates, jobs)))
+        except (EOFError, ConnectionError, BrokenProcessPool) as error:  # the fork server or a worker stopped
             raise RuntimeError('the worker processes did not start; the usual cause is a script that calls compare() '
                                'with processes above 1 outside `if __name__ == "__main__":`') from error
     finally:

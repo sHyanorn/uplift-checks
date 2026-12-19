@@ -397,6 +397,38 @@ def test_v2_star_equals_scikit_uplift(data):
         assert out["values"]["V2"][m] == library
 
 
+def margins(data, seed=0):
+    """`data` with a real-valued outcome in y: 0 without a purchase, lognormal with one, less 1 on a treated purchase."""
+    return data.assign(y=data["y"] * (np.random.default_rng(seed).lognormal(0.5, 1.0, len(data)) - data["w"]))
+
+
+REAL = [v for v in OWN if v not in ("V2*", "V5")]
+REASONS = {"V2*": "its perfect ranking needs an outcome of 0 or 1",
+           "V5": "it divides by q(1), which such an outcome can put near or below 0"}
+
+
+def test_a_real_valued_outcome_leaves_out_v2_star_and_v5_with_their_reasons(data):
+    out = run(margins(data))
+    assert list(out["values"])[:len(REAL)] == list(out["families"]) == REAL
+    assert {v: out["left out"][v] for v in REASONS} == REASONS
+    assert "left out" not in run(data)
+
+
+@pytest.mark.parametrize("version", ["V2*", "V5"])
+def test_naming_a_version_left_out_of_a_real_valued_outcome_stops(data, version):
+    with pytest.raises(ValueError) as error:
+        run(margins(data), version=version)
+    assert str(error.value) == (f"version {version} is not defined for outcome column 'y', which has values other than "
+                                f"0 and 1: {REASONS[version]}")
+
+
+def test_a_named_version_of_a_real_valued_outcome_gives_its_values_and_family(data):
+    every, named = run(margins(data)), run(margins(data), version="V6")
+    assert named == {k: v for k, v in every.items() if k != "left out"} | {
+        "values": {"V6": every["values"]["V6"]}, "families": {"V6": every["families"]["V6"]},
+        "software": {k: every["software"][k] for k in ("uplift-compare", "numpy", "pandas")}}
+
+
 def bad(data, column, value, row=5):
     data = data.copy()
     data[column] = data[column].astype(object)
@@ -412,6 +444,12 @@ def bad(data, column, value, row=5):
     (lambda d: (d.assign(y=0), {}), "outcome column 'y' has only the value 0; both outcomes are needed"),
     (lambda d: (d.assign(y=d["y"].where(d.index != 5)), {}), "outcome column 'y' has value nan at row 5; expected 0 or 1"),
     (lambda d: (d.assign(y=(d.index < 1).astype(int)), {}), "a half-sample of 750 of the 1500 groups lacks treated rows"),
+    (lambda d: (bad(margins(d), "y", np.nan), {}), "outcome column 'y' has value nan at row 5; expected a finite number"),
+    (lambda d: (bad(margins(d), "y", np.inf), {}), "outcome column 'y' has value inf at row 5; expected a finite number"),
+    (lambda d: (bad(margins(d), "y", "x"), {}), "outcome column 'y' has value 'x' at row 5; expected a finite number"),
+    (lambda d: (d.assign(y=2.5), {}), "outcome column 'y' has only the value 2.5; two values are needed"),
+    (lambda d: (margins(d).assign(g=d["w"], e=0.5), {"group": "g", "propensity": "e"}),
+     "a half-sample of 1 of the 2 groups lacks treated rows or control rows, so"),
     (lambda d: (d.assign(g=d["w"], e=0.5), {"group": "g", "propensity": "e"}), "a half-sample of 1 of the 2 groups lacks treated rows"),
     (lambda d: (bad(d, "b1", np.inf), {}), "score of model B: column 'b1' has value inf at row 5; expected a finite number"),
     (lambda d: (bad(d, "a0", None), {}), "score of model A: column 'a0' has value None at row 5; expected a finite number"),

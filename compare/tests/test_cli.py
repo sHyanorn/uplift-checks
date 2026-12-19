@@ -98,6 +98,26 @@ def test_propensity(path, tmp_path, capsys):
     assert capsys.readouterr().out.splitlines()[0].endswith("; rows weighted by their probability of treatment")
 
 
+def test_real_valued_outcome(path, tmp_path, capsys):
+    data = pd.read_csv(path)
+    file = tmp_path / "margin.csv"
+    data.assign(y=data["y"] * (np.random.default_rng(2).lognormal(0.5, 1.0, len(data)) - data["w"])).to_csv(file, index=False)
+    cli.main([str(file), *ARGS, "--json"])
+    printed = json.loads(capsys.readouterr().out)
+    models = {m: [f"{m.lower()}{s}" for s in range(3)] for m in "ABC"}
+    assert printed == compare(pd.read_csv(file), "w", "y", models, "mu0", "mu1", sizes=[100_000], replicates=20, seed=3)
+    cli.main([str(file), *ARGS])
+    out = capsys.readouterr().out
+    assert out.splitlines()[1].startswith(
+        "Outcome with values other than 0 and 1, so left out: V2* (its perfect ranking needs an outcome of 0 or 1); "
+        "V5 (it divides by q(1), which such an outcome can put near or below 0)")
+    assert "\nV2*: " not in out and "\nV5: " not in out and "\nV6: simultaneous 95% intervals over 3 pairs" in out
+    with pytest.raises(SystemExit) as stop:
+        cli.main([str(file), *ARGS, "--version", "V5"])
+    assert stop.value.code == 2 and ("version V5 is not defined for outcome column 'y', which has values other than 0 and 1: "
+                                     "it divides by q(1)") in capsys.readouterr().err
+
+
 def test_missing_file(tmp_path, capsys):
     with pytest.raises(SystemExit):
         cli.main([str(tmp_path / "none.csv"), "--treatment", "w", "--outcome", "y", "--model", "A=a0", "--model", "B=b0"])

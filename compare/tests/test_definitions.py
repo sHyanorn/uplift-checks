@@ -10,9 +10,10 @@ import tempfile
 from pathlib import Path
 
 import numpy as np
+import pandas as pd
 import pytest
 
-from uplift_compare import resample
+from uplift_compare import compare, resample
 from uplift_compare.example import rct
 
 TOP = (0.1, 0.35, 1.0)  # shares of the rows whose values follow the statistics
@@ -25,12 +26,15 @@ def tied(values, rng, levels, noise=0.0):
     return np.searchsorted(edges, s).astype(np.float64) / levels
 
 
-def sample(n, seed, levels, treated=0.5):
-    """A trial and a score with about `levels` distinct values (None: no ties)."""
+def sample(n, seed, levels, treated=0.5, real=False):
+    """A trial and a score with about `levels` distinct values (None: no ties). With `real`, the outcome is a margin
+    with its predictions: 0 without a purchase, lognormal with one, less 1 on a treated purchase, so some are below 0."""
     x, w, y, mu0, mu1 = rct(n, seed, treated=treated)
     rng = np.random.default_rng(seed + 1000)
     tau = mu1 - mu0
     score = tau + 0.05 * rng.normal(size=n) if levels is None else tied(tau, rng, levels, noise=0.05)
+    if real:  # the lognormal's mean is e
+        y, mu0, mu1 = y * (np.random.default_rng([seed, 5]).lognormal(0.5, 1.0, n) - w), np.e * mu0, (np.e - 1) * mu1
     return w, y, mu0, mu1, score
 
 
@@ -124,8 +128,9 @@ def slow_top(score, gamma, share):
 
 def slow_values(score, w, y, mu0, mu1, perm, weight=None, shares=()):
     """V2*, V3, V4, V5, V6, V9, V10, V11 and the values of the top `shares` from their definitions; `perm` orders V4's
-    ties, `weight` weights rows."""
+    ties, `weight` weights rows. V2* and V5 are NaN for an outcome with values other than 0 and 1 (DECISIONS.md D020)."""
     n = len(w)
+    binary = set(np.unique(y)) <= {0, 1}
     weight = np.ones(n) if weight is None else weight
     e = np.sum(weight * w) / n
     gamma = mu1 - mu0 + weight * w * (y - mu1) / e - weight * (1 - w) * (y - mu0) / (1 - e)
@@ -137,16 +142,17 @@ def slow_values(score, w, y, mu0, mu1, perm, weight=None, shares=()):
     v4 = slow_area([[i] for i in sorted(range(n), key=lambda i: (-score[i], position[i]))], slow_q, w, y, weight)
     toc = slow_toc(score, gamma)
     v6 = sum(k / n * toc[k - 1] for k in range(1, n + 1)) / n
-    return np.array([v3 / perfect, v3, v4, v3 / q1 if q1 else 0.0, v6,
+    return np.array([v3 / perfect if binary else np.nan, v3, v4, (v3 / q1 if q1 else 0.0) if binary else np.nan, v6,
                      slow_area(blocks, slow_u, w, y, weight), slow_separate(score, w, y, weight), sum(toc) / n,
                      *(slow_top(score, gamma, k) for k in shares)])
 
 
+@pytest.mark.parametrize("real", [False, True])
 @pytest.mark.parametrize("propensity", [False, True])
 @pytest.mark.parametrize("seed", range(4))
 @pytest.mark.parametrize("levels", [1, 3, 12, None])
-def test_statistics_follow_the_definitions(seed, levels, propensity):
-    w, y, mu0, mu1, score = sample(240, seed, levels, treated=0.3 + 0.1 * seed)
+def test_statistics_follow_the_definitions(seed, levels, propensity, real):
+    w, y, mu0, mu1, score = sample(240, seed, levels, treated=0.3 + 0.1 * seed, real=real)
     perm = np.random.default_rng([20261115, 4, seed]).permutation(len(w))
     e = np.random.default_rng(seed + 2000).uniform(0.1, 0.9, len(w)) if propensity else None
     # a treated row weighs share / e, a control row (1 - share) / (1 - e)
@@ -164,6 +170,75 @@ def test_statistics_follow_the_definitions(seed, levels, propensity):
         part = None if weight is None else weight[kept]
         expected = slow_values(score[kept], w[kept], y[kept], mu0[kept], mu1[kept], sub_perm, part, TOP)
         np.testing.assert_allclose(ranked.statistics(rows), expected, rtol=1e-10, atol=1e-12)
+
+
+REAL = ("V3", "V4", "V6", "V9", "V10", "V11")  # the own versions of a real-valued outcome (D020)
+
+
+def real_valued(n=300, seed=11):
+    """Three models' scores, with many ties, a few and none, on one trial with a real-valued outcome."""
+    w, y, mu0, mu1, a = sample(n, seed, 12, real=True)
+    b, c = sample(n, seed, 3)[4], sample(n, seed, None)[4]
+    return pd.DataFrame({"w": w, "y": y, "mu0": mu0, "mu1": mu1, "a": a, "b": b, "c": c})
+
+
+def test_compare_follows_the_definitions_on_a_real_valued_outcome():
+    data = real_valued()
+    out = compare(data, "w", "y", {m: m for m in "abc"}, "mu0", "mu1", replicates=20, seed=11, top=TOP)
+    assert list(out["values"])[:len(REAL)] == list(out["families"]) == list(REAL)
+    assert list(out["left out"])[:2] == ["V2*", "V5"]
+    perm = np.random.default_rng([20261115, 4, 11]).permutation(len(data))
+    w, y, mu0, mu1 = (data[c].to_numpy() for c in ("w", "y", "mu0", "mu1"))
+    for m in "abc":
+        expected = slow_values(data[m].to_numpy(), w, y, mu0, mu1, perm, shares=TOP)
+        got = [out["values"][v][m] for v in REAL] + out["top"]["values"][m]
+        reported = [resample.STATISTICS.index(v) for v in REAL] + list(range(8, 8 + len(TOP)))
+        np.testing.assert_allclose(got, expected[reported], rtol=1e-12, atol=1e-12)
+
+
+def interpolated(curve):
+    """The curve with its NaN points on straight lines between their neighbours, as pandas' interpolate() puts them."""
+    k = np.arange(len(curve))
+    return np.interp(k, k[~np.isnan(curve)], curve[~np.isnan(curve)])
+
+
+def slow_causalml(score, w, y, perm):
+    """V1, V7, V12 and V13 as causalml 0.18.0 computes them, written out: qini_score and auuc_score with normalize=True
+    and rate_score with "autoc" and "qini" weighting, the rows in V4's ranking. A curve point whose arm counts make 0 / 0
+    is interpolated (V1, V7) or is the overall uplift (V12, V13)."""
+    n = len(w)
+    ate = y[w == 1].mean() - y[w == 0].mean()
+    position = np.argsort(perm)
+    order = sorted(range(n), key=lambda i: (-score[i], position[i]))
+    w, y = w[order].astype(float), y[order]
+    k = np.arange(1, n + 1)
+    n_t, y_t, y_c = np.cumsum(w), np.cumsum(y * w), np.cumsum(y * (1 - w))
+    n_c = k - n_t
+    with np.errstate(divide="ignore", invalid="ignore"):
+        qini = interpolated(np.r_[0.0, y_t - y_c * n_t / n_c])
+        lift = interpolated(np.r_[0.0, y_t / n_t - y_c / n_c])
+        toc = np.r_[0.0, np.where((n_t == 0) | (n_c == 0), ate, y_t / n_t - y_c / n_c) - ate]
+    qini = qini / abs(qini[-1])
+    gain = lift * np.r_[0, k]
+    gain = gain / abs(gain[-1])
+    q = np.linspace(0, 1, n + 1)
+    mid, toc_mid = (q[:-1] + q[1:]) / 2, (toc[:-1] + toc[1:]) / 2
+    rate = lambda weights: np.average(toc_mid, weights=weights / weights.sum())
+    return {"V1": (qini.sum() - np.linspace(qini[0], qini[-1], n + 1).sum()) / (n + 1), "V7": gain.sum() / (n + 1),
+            "V12": rate(1 / mid), "V13": rate(mid)}
+
+
+def test_library_versions_follow_their_definitions_on_a_real_valued_outcome():
+    pytest.importorskip("causalml.metrics")
+    pytest.importorskip("sklift.metrics")
+    data = real_valued()
+    out = compare(data, "w", "y", {m: m for m in "abc"}, replicates=20, seed=11)
+    assert list(out["values"]) == [*REAL, "V1", "V7", "V12", "V13"] and list(out["left out"]) == ["V2*", "V5", "V2", "V8"]
+    perm = np.random.default_rng([20261115, 4, 11]).permutation(len(data))
+    for m in "abc":
+        expected = slow_causalml(data[m].to_numpy(), data["w"].to_numpy(), data["y"].to_numpy(), perm)
+        for v, value in expected.items():
+            assert out["values"][v][m] == pytest.approx(value, rel=1e-12, abs=1e-12), (m, v)
 
 
 def test_first_rows_of_one_arm_use_the_zero_ratio():

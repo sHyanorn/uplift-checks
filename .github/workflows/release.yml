@@ -1,0 +1,84 @@
+name: release
+# On a version tag: builds uplift-compare from compare/ once, checks both files and runs the README's
+# example on the installed wheel, uploads the files to PyPI with Trusted Publishing, and only then
+# creates the GitHub release with the same files and the version's section of compare/CHANGELOG.md.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The version in compare/pyproject.toml is the tag's
+        run: grep -qx "version = \"${GITHUB_REF_NAME#v}\"" compare/pyproject.toml
+      - name: The release notes are the dated section of compare/CHANGELOG.md for the tag's version
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          grep -qx "## \[$version\] - [0-9]\{4\}-[0-9]\{2\}-[0-9]\{2\}" compare/CHANGELOG.md || { echo "compare/CHANGELOG.md has no dated section for version $version" >&2; exit 1; }
+          mkdir notes
+          awk -v h="## [$version] - " 'index($0, h) == 1 { f = 1; next } f && /^## \[/ { exit } f' compare/CHANGELOG.md > notes/notes.md
+      - name: Install uv
+        run: pipx install uv==0.11.32
+      - name: Build the sdist and the wheel
+        run: |
+          uv build compare --out-dir dist
+          uvx twine@7.0.0 check --strict dist/*
+      - name: Install the wheel in a clean environment and run the README's example
+        run: |
+          cd "$RUNNER_TEMP"
+          uv venv --python 3.14 example
+          uv pip install --python example/bin/python "$GITHUB_WORKSPACE"/dist/*.whl
+          example/bin/python -m uplift_compare.example example.csv
+          example/bin/uplift-compare example.csv --treatment w --outcome y --model A=a0,a1,a2 --model B=b0,b1,b2 --model C=c0,c1,c2 --mu0 mu0 --mu1 mu1 --size 1000000
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist
+          path: dist/
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: notes
+          path: notes/
+
+  # PyPI trusts this workflow in the environment `pypi`, so no token is stored.
+  pypi:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+
+  release:
+    needs: pypi
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist/
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: notes
+          path: notes/
+      - name: Create the release page with the sdist and the wheel
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --title "$GITHUB_REF_NAME" --notes-file notes/notes.md

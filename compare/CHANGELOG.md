@@ -6,7 +6,7 @@ Notable changes to `uplift-compare`, in the form of [Keep a Changelog](https://k
 
 ### Added
 
-- The value of treating each model's top share of rows, less a cost per treated row in units of the outcome (`top` and `cost` in `compare()`, `--top` and `--cost` in the command): the budget value of the study's H5 from the scores of V6 and V11, with one family of simultaneous intervals over every pair of models at every share. Without `top` the output is unchanged (DECISIONS.md D017)
+- The value of treating each model's top share of rows, less a cost per treated row in units of the outcome (`top` and `cost` in `compare()`, `--top` and `--cost` in the command): the budget value of the study's H5 from the scores of V6 and V11, with one family of simultaneous intervals over every pair of models at every share. Without `top` the output is unchanged. In 1,000 simulated trials with three models at three shares, the intervals covered all nine true differences in 94.6% of the trials (DECISIONS.md D017)
 - An optional version to report, named before the run (`version` in `compare()`, `--version` in the command): one of the eight own versions, whose values and family are then the only ones in the output, without the six versions of the `libraries` extra. Without it the output is unchanged. In the 400 trials of D005 (a), where four models score noise, some pair was separated under at least one of the eight versions in 10.5% of the trials, against 3.0% to 7.5% under each version alone (DECISIONS.md D016)
 
 ### Changed

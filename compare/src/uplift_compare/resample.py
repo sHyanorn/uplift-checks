@@ -12,6 +12,9 @@ cumulative sums over the kept rows.
 
 import math
 import multiprocessing
+import shutil
+import tempfile
+from pathlib import Path
 
 import numpy as np
 
@@ -132,29 +135,67 @@ def _replicates(models, job):
 _worker_models = None
 
 
-def _keep_models(models):
+def _save(value, directory, name):
+    """`value` with each array in it, also inside dicts, lists and tuples, written to a .npy file in `directory`
+    and replaced by the file's path."""
+    if isinstance(value, np.ndarray):
+        path = Path(directory, f"{name}.npy")
+        np.save(path, value)
+        return path
+    if isinstance(value, dict):
+        return {key: _save(v, directory, f"{name}-{key}") for key, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return type(value)(_save(v, directory, f"{name}-{i}") for i, v in enumerate(value))
+    return value
+
+
+def _load(value):
+    """The inverse of _save, each array mapped read-only from its file."""
+    if isinstance(value, Path):
+        return np.load(value, mmap_mode="r")
+    if isinstance(value, dict):
+        return {key: _load(v) for key, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return type(value)(_load(v) for v in value)
+    return value
+
+
+def _keep_models(saved):
     global _worker_models
-    _worker_models = models
+    _worker_models = []
+    for attributes in saved:
+        model = Ranked.__new__(Ranked)
+        vars(model).update(_load(attributes))
+        _worker_models.append(model)
 
 
 def _worker_replicates(job):
-    return _replicates(_worker_models, job)
+    return _replicates(_worker_models, _load(job))
 
 
 def replicate_values(models, group, unit, replicates=REPLICATES, processes=1):
     """Array (replicate, model, statistic) for a list of Ranked models on the same rows.
 
     Workers start from a fork server, a process without threads, since a fork of the calling process
-    can deadlock when it has threads (Python 3.12 and later warn of it) and on macOS. Each pool's
-    workers receive a copy of that call's models, so calls in other threads do not touch them. They
-    run numpy only, and every replicate's value is fixed by its index, whatever the number of processes.
+    can deadlock when it has threads (Python 3.12 and later warn of it) and on macOS. The models' arrays
+    and the groups are written to .npy files in a temporary directory of this call, which each worker
+    maps read-only, so the workers share their pages and calls in other threads do not touch them; the
+    directory is removed when the call ends, also when a worker fails. Workers run numpy only, and every
+    replicate's value is fixed by its index, whatever the number of processes.
     """
     bounds = np.linspace(0, replicates, 4 * processes + 1).astype(int)
     jobs = [(group, unit, a, b) for a, b in zip(bounds[:-1], bounds[1:]) if b > a]
     if processes == 1:
         return np.concatenate([_replicates(models, job) for job in jobs])
-    with multiprocessing.get_context("forkserver").Pool(processes, _keep_models, (models,)) as pool:
-        return np.concatenate(pool.map(_worker_replicates, jobs))
+    directory = tempfile.mkdtemp(prefix="uplift-compare-")
+    try:
+        saved = [_save(vars(model), directory, f"model{m}") for m, model in enumerate(models)]
+        group = _save(group, directory, "group")
+        jobs = [(group, *job[1:]) for job in jobs]
+        with multiprocessing.get_context("forkserver").Pool(processes, _keep_models, (saved,)) as pool:
+            return np.concatenate(pool.map(_worker_replicates, jobs))
+    finally:
+        shutil.rmtree(directory)
 
 
 def point_values(models):

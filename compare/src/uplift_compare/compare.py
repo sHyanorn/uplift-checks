@@ -99,7 +99,8 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
     row is its own group. `sizes`: planned test sizes for the detectable differences, counted in groups
 (rows, when every row is its own group). `seed` takes the
     unit's place in the study's random keys. `processes` > 1 starts workers from a fork server (Linux and macOS),
-    which imports the calling script, so a script calls compare() under `if __name__ == "__main__":`. `propensity`:
+    which imports the calling script, so a script calls compare() under `if __name__ == "__main__":`; the
+    workers map the ranked scores from files in a temporary directory of the call. `propensity`:
     optional column of each row's probability of treatment, which weights the rows in the eight own versions; the
     library versions, which take no weights, are then left out. Without it every row is taken to have had the same
     probability, and compare() stops when the treated share differs between the deciles of a model's score

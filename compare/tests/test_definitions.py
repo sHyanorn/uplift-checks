@@ -5,6 +5,10 @@ propensity (1 without one) in every count and sum; here they check the replicate
 directly, on all rows and on half-samples.
 """
 
+import multiprocessing
+import tempfile
+from pathlib import Path
+
 import numpy as np
 import pytest
 
@@ -219,10 +223,51 @@ def test_detectable_differences():
     assert resample.at_size(0.028, groups=100, n=400) == 0.014
 
 
-def test_parallel_replicates_equal_serial_ones():
+@pytest.mark.parametrize("weighted", [False, True])
+def test_parallel_replicates_equal_serial_ones(weighted):
     if "forkserver" not in resample.multiprocessing.get_all_start_methods():
         pytest.skip("no forkserver start method on this platform")
     x, w, y, mu0, mu1 = rct(1500, 2)
-    models = [resample.Ranked(mu1 - mu0 + 0.1 * x[:, k], w, y, mu0, mu1, np.arange(1500)) for k in range(2)]
+    e = 0.3 + 0.4 * (x[:, 1] > 0) if weighted else None
+    models = [resample.Ranked(mu1 - mu0 + 0.1 * x[:, k], w, y, mu0, mu1, np.arange(1500), e, TOP) for k in range(2)]
     serial = resample.replicate_values(models, np.arange(1500), unit=1, replicates=12)
     assert np.array_equal(serial, resample.replicate_values(models, np.arange(1500), unit=1, replicates=12, processes=3))
+
+
+def arrays(value):
+    """Every array in a model's attributes, also inside lists and tuples."""
+    if isinstance(value, np.ndarray):
+        return [value]
+    if isinstance(value, (dict, list, tuple)):
+        return [a for v in (value.values() if isinstance(value, dict) else value) for a in arrays(v)]
+    return []
+
+
+def worker_arrays():
+    return [(type(a), a.filename) for model in resample._worker_models for a in arrays(vars(model))]
+
+
+@pytest.mark.parametrize("weighted", [False, True])
+def test_workers_map_the_models_arrays_from_files(tmp_path, weighted):
+    if "forkserver" not in multiprocessing.get_all_start_methods():
+        pytest.skip("no forkserver start method on this platform")
+    x, w, y, mu0, mu1 = rct(500, 2)
+    model = resample.Ranked(mu1 - mu0, w, y, mu0, mu1, np.arange(500), np.full(500, w.mean()) if weighted else None, TOP)
+    saved = [resample._save(vars(model), tmp_path, "model0")]
+    with multiprocessing.get_context("forkserver").Pool(1, resample._keep_models, (saved,)) as pool:
+        mapped = pool.apply(worker_arrays)
+    assert len(mapped) == len(arrays(vars(model))) == (14 if weighted else 12)
+    assert all(kind is np.memmap and Path(name).parent == tmp_path for kind, name in mapped)
+
+
+def test_the_temporary_directory_is_removed_also_when_a_worker_fails(monkeypatch, tmp_path):
+    if "forkserver" not in multiprocessing.get_all_start_methods():
+        pytest.skip("no forkserver start method on this platform")
+    made, mkdtemp = [], tempfile.mkdtemp
+    monkeypatch.setattr(tempfile, "mkdtemp", lambda **kw: made.append(mkdtemp(dir=tmp_path, **kw)) or made[-1])
+    x, w, y, mu0, mu1 = rct(500, 2)
+    models = [resample.Ranked(mu1 - mu0, w, y, mu0, mu1, np.arange(500))]
+    resample.replicate_values(models, np.arange(500), unit=1, replicates=4, processes=2)
+    with pytest.raises(IndexError):  # groups of type float index the chosen groups in the workers only
+        resample.replicate_values(models, np.arange(500.0), unit=1, replicates=4, processes=2)
+    assert len(made) == 2 and list(tmp_path.iterdir()) == []

@@ -179,11 +179,6 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
                          "or outcomes of 1, so a statistic is undefined on it; the test set is too small")
     del seed0
     seeds = np.array([point] + [resample.point_values(ranked(s)) for s in range(1, k)])
-    # At share 1 every model treats every row, so the values differ only by the order of summation: they take the first
-    # model's, and the pairs are identical.
-    full = [len(OWN) + c for c, share in enumerate(top) if share == 1]
-    for x in (point, replicated, seeds):
-        x[..., full] = x[..., :1, full]
 
     software = {"uplift-compare": metadata.version("uplift-compare"), "numpy": np.__version__, "pandas": pd.__version__}
     library_versions = libraries and e is None and version is None  # they take no weights; a named version stands alone

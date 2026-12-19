@@ -92,9 +92,11 @@ def test_top_shares_equal_the_studys_budget_values(case):
                           **mu)["top"]
             assert top["shares"] == list(resample.BUDGETS)
             for a, m in enumerate(P.MODELS):
-                assert top["values"][m] == [point[a, results.column(f"{scores_kind} {k}")] - cost * k for k in resample.BUDGETS]
+                expected = [point[a, results.column(f"{scores_kind} {k}")] - cost * k for k in resample.BUDGETS]
+                assert top["values"][m] == pytest.approx(expected, rel=1e-12, abs=0)  # summed in another order
             against = {(p["b"], p["share"]): p for p in top["pairs"] if p["a"] == "S"}  # S - D; the study gives D - S
             for item in study["H5"]:
                 p, expected = against[(item["model"], item["k"])], item[scores_kind]
-                assert -p["difference"] == expected["value"]
-                assert P.marginal_interval(-p["difference"], p["se"]) == (expected["low"], expected["high"])
+                assert -p["difference"] == pytest.approx(expected["value"], rel=1e-12, abs=0)
+                assert P.marginal_interval(-p["difference"], p["se"]) == pytest.approx((expected["low"], expected["high"]),
+                                                                                    rel=1e-12, abs=0)

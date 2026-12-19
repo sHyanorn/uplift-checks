@@ -117,10 +117,29 @@ class Ranked:
             v += sign * ratio(np.interp(PERCENT * size[-1], size, np.r_[0.0, responders]), size[-1])
         v10 = np.mean(v - PERCENT * v[-1])
 
-        # H5: (1/n) times the sum of the scores of V6 and V11 over the first share x n rows, a tie block at the cut in
-        # proportion
-        top = np.interp(self.top * n, np.r_[0, k], np.r_[0.0, g]) / n
-        return np.array([v3 / area(perfect_k / total, perfect_q), v3, v4, ratio(v3, q[-1]), v6, v9, v10, v11, *top])
+        # H5: (1/n) times the sum of the scores of V6 and V11 over the first share x n rows, the row or tie block at the
+        # cut in proportion. Each row's weight in the share times its score is summed in the order of the rows in the
+        # data, so models that treat the same rows have equal values.
+        return np.array([v3 / area(perfect_k / total, perfect_q), v3, v4, ratio(v3, q[-1]), v6, v9, v10, v11,
+                         *self._top_values(kept, at)])
+
+    def _top_values(self, kept, at):
+        if not len(self.top):
+            return []
+        in_data = np.zeros(len(self.order))  # a value per row in the order of the data, 0 for rows not kept
+        rows = self.order[kept]
+        n_t, s_a, s_b, s_c = self.columns[np.ix_([0, 3, 4, 5], kept)]
+        in_data[rows] = n_t
+        n = len(kept)
+        e = in_data.sum() / n
+        gamma = s_a + s_b / e - s_c / (1 - e)
+        size = np.diff(at, prepend=-1)  # rows per tie block
+        before = at + 1.0 - size
+        values = []
+        for share in self.top:
+            in_data[rows] = np.repeat(np.clip((share * n - before) / size, 0, 1), size) * gamma
+            values.append(in_data.sum() / n)
+        return values
 
 
 def _replicates(models, job):

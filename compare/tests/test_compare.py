@@ -151,6 +151,22 @@ def test_top_shares_give_each_models_value_and_one_family_over_pairs_and_shares(
     assert alone["pairs"][0]["se"] == top["pairs"][0]["se"] and alone["c"] <= top["c"]
 
 
+def capped(seed, rows=3000):
+    d = example(rows=rows, seed=seed)
+    d["capped"] = np.minimum(d["a0"], d["a0"].quantile(0.9))  # a0 with its top tenth tied at the cap
+    return d
+
+
+@pytest.mark.parametrize("seed", [0, 3])
+def test_two_models_that_treat_the_same_rows_at_a_share_below_one_are_identical(seed):
+    """At share 0.3 A and Acap put the same rows above the cut in every half-sample (Acap only ties A's top tenth), so
+    their values are equal, as all models' values are at share 1, and the pair does not enter c*."""
+    out = compare(capped(seed), "w", "y", {"A": "a0", "Acap": "capped", "C": "c0"}, "mu0", "mu1", replicates=200,
+                  top=[0.1, 0.3])["top"]
+    p = next(p for p in out["pairs"] if (p["a"], p["b"], p["share"]) == ("A", "Acap", 0.3))
+    assert p["identical"], (p["difference"], p["se"], out["c"])
+
+
 def test_processes_give_the_same_replicates(data, monkeypatch):
     if "forkserver" in multiprocessing.get_all_start_methods():
         assert run(data, processes=2) == run(data)

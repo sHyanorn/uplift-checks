@@ -1,0 +1,64 @@
+# Changelog
+
+Notable changes to `uplift-compare`, in the form of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/). A tag `vX.Y.Z` of this repository holds version X.Y.Z of the package, and its release page takes its notes from the version's section of this file.
+
+## [Unreleased]
+
+## [0.3.0] - DATE
+
+Changes since 0.2.1. `compare()` now stops on test sets it accepted before, so the minor version changes.
+
+### Added
+
+- The package on PyPI: a release uploads the sdist and the wheel that its GitHub release page carries, so `pip install uplift-compare` installs it (this release)
+- An optional propensity column, each row's probability of treatment (`propensity` in `compare()`, `--propensity` in the command), for a test set randomised with different probabilities. The eight own versions weight a treated row by ê / e and a control row by (1 - ê) / (1 - e), with e the row's probability and ê the treated share, and the three blocks of V2*'s perfect ranking are as wide as their weight. The six versions of the `libraries` extra, whose functions take no weights, are then left out of the output with the versions of causalml and scikit-uplift. A column that holds the treated share in every row gives exactly the values of a run without one. The output's `treatment probabilities` says whether it was given (bcb36d3, e750ae7; DECISIONS.md D014)
+
+### Changed
+
+- Breaking: without a propensity, `compare()` and the command first test, for each model, whether the treated share is the same in every decile of its first score column, and stop with the model and the shares when it differs. Before, every row was taken to have had the same probability of treatment, so on 200,000 rows treated with probability 0.2 or 0.8 by stratum, with no difference in effect, seven of the eight own versions separated a model that scores the stratum from one that scores noise. The test is a Wald test with each resampling group as one unit, a tie block counted in the decile of its middle row, referred to Hotelling's F with the number of groups, at p below 0.005 divided by the number of models; on simulated data in which every row had the same probability it stopped 10 of 1,680 runs (bcb36d3, e750ae7; D014)
+- Breaking: without a propensity, `compare()` stops and asks for the propensity column when there are fewer resampling groups than deciles of a score, since the test then cannot be run (e750ae7; D014)
+
+The study's values do not change: without a propensity the weights are 1, and the test of `compare/study_tests` still requires equal values. Outside the package, the tag adds the technical report of both studies, `ranking/report.pdf` (e0ef53d); nothing else under `ranking/` changed, and both registrations are unchanged.
+
+## [0.2.1] - 2026-12-17
+
+Fixes `uplift-compare` for services that call `compare()` from several threads at once, and for installs of the `libraries` extra since scikit-learn 1.10.0. Before this release, two overlapping calls could return a wrong standard error or raise TypeError, and `uplift-compare[libraries]` failed on import with scikit-learn 1.10.0. Install with `pip install "uplift-compare @ git+https://github.com/sHyanorn/uplift-checks@v0.2.1#subdirectory=compare"`; see `compare/README.md`.
+
+### Added
+
+- `compare/README.md` gives the run time of `compare()` at three test sizes, with the records in `compare/timing/`.
+
+### Changed
+
+- `uplift-compare` is at version 0.2.1, and `uplift-ranking` stays at 0.1.0 (D013).
+
+### Fixed
+
+- Each `compare()` call keeps its own models, in one process and in forked workers. A test checks that two calls in different threads give exactly the values of the same calls run one after the other (DECISIONS.md D011).
+- The `libraries` extra requires scikit-learn below 1.10, because causalml 0.18.0 cannot be imported with 1.10.0 (uber/causalml#1107). The cap will be removed when a causalml release supports scikit-learn 1.10 (D012).
+
+Nothing under `ranking/` changed from v0.2.0. On the three synthetic cases of `compare/study_tests`, which CI runs, `compare()` gives exactly the values of the study's code, as 0.2.0 did, so a single call gives the values of 0.2.0. The release also holds `efin/`, a second registered study added after v0.2.0. Its test read used `uplift-compare` 0.2.0, and CI checks that `ranking/` and `compare/` at the read commit `4350897` are as at `cfbdf13` (`efin/AMENDMENTS.md`). The first registration is unchanged (SHA-256 e223e6ca8688b3caec522d1911c3f0d8b2a9e50c47cde675be0f27e89838b6b1), and CI checks that SHA-256.
+
+## [0.2.0] - 2026-12-05
+
+Adds `uplift-compare` in `compare/`, a package that runs the study's comparison on any randomised test set with a binary treatment and a binary outcome: for each of the eight versions the study computes itself (V2*, V3, V4, V5, V6, V9, V10 and V11), every pairwise difference between models with a 95% interval that holds for all pairs at once, and the smallest detectable difference at the test's size and at planned sizes. Install with `pip install "uplift-compare @ git+https://github.com/sHyanorn/uplift-checks@v0.2.0#subdirectory=compare"`; see `compare/README.md`.
+
+### Added
+
+- Its code is copied from `ranking/src/uplift_ranking`; CI requires the two to give equal values on three synthetic cases (DECISIONS.md D001).
+- It needs Python 3.11 or later, numpy and pandas; the `libraries` extra adds causalml 0.18.0 and scikit-uplift 0.6.0 (D003).
+- Simulation checks of its intervals: see `compare/README.md` and D005.
+
+Nothing under `ranking/` changed from v0.1.0, and the registration is unchanged at this tag (commit 9e8678d, SHA-256 e223e6ca8688b3caec522d1911c3f0d8b2a9e50c47cde675be0f27e89838b6b1); CI checks that SHA-256. `uplift-ranking` stays at version 0.1.0 (D004).
+
+## [0.1.0] - 2026-12-05
+
+The pre-registered study as read; the tag holds no `uplift-compare`, which 0.2.0 adds. The test rows of each dataset were read once: Lazada and Hillstrom on 2026-11-24, Criteo on 2026-12-03 (`ranking/records/reads.jsonl`). `README.md` gives the main label of H1 to H5 on each unit, and `ranking/RESULTS.md` every label with its statistic.
+
+The registration, `ranking/PREREGISTRATION.md`, is unchanged at this tag since its commit 9e8678d (SHA-256 e223e6ca8688b3caec522d1911c3f0d8b2a9e50c47cde675be0f27e89838b6b1). Changes made after it are amendments 1 to 12 in `ranking/AMENDMENTS.md`.
+
+[Unreleased]: https://github.com/sHyanorn/uplift-checks/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/sHyanorn/uplift-checks/compare/v0.2.1...v0.3.0
+[0.2.1]: https://github.com/sHyanorn/uplift-checks/compare/v0.2.0...v0.2.1
+[0.2.0]: https://github.com/sHyanorn/uplift-checks/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/sHyanorn/uplift-checks/releases/tag/v0.1.0

@@ -10,7 +10,7 @@ pip install uplift-compare
 
 The code on `main` that is not yet released installs with `pip install "uplift-compare @ git+https://github.com/sHyanorn/uplift-checks#subdirectory=compare"`.
 
-It needs Python 3.11 or later, numpy 1.23.2 or later and pandas 1.5.0 or later. Install `uplift-compare[libraries]` instead to add the six versions computed by causalml 0.18.0 and scikit-uplift 0.6.0, with scikit-learn below 1.10; causalml 0.18.0 has wheels only for Python 3.11 and 3.12 on Linux x86-64, Windows and arm64 macOS; elsewhere pip builds it from source.
+It needs Python 3.11 or later, numpy 1.23.2 or later and pandas 1.5.0 or later. Install `uplift-compare[libraries]` instead to add the six versions computed by causalml 0.18.0 and scikit-uplift 0.6.0 to 0.7.1 (three releases with the same V2 and V8), with scikit-learn below 1.10; causalml 0.18.0 has wheels only for Python 3.11 and 3.12 on Linux x86-64, Windows and arm64 macOS; elsewhere pip builds it from source.
 
 ## Run
 

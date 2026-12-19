@@ -9,6 +9,10 @@ Notable changes to `uplift-compare`, in the form of [Keep a Changelog](https://k
 - The value of treating each model's top share of rows, less a cost per treated row in units of the outcome (`top` and `cost` in `compare()`, `--top` and `--cost` in the command): the budget value of the study's H5 from the scores of V6 and V11, with one family of simultaneous intervals over every pair of models at every share. Without `top` the output is unchanged (DECISIONS.md D017)
 - An optional version to report, named before the run (`version` in `compare()`, `--version` in the command): one of the eight own versions, whose values and family are then the only ones in the output, without the six versions of the `libraries` extra. Without it the output is unchanged. In the 400 trials of D005 (a), where four models score noise, some pair was separated under at least one of the eight versions in 10.5% of the trials, against 3.0% to 7.5% under each version alone (DECISIONS.md D016)
 
+### Changed
+
+- The `libraries` extra allows scikit-uplift 0.6.0 to 0.7.1, where it required 0.6.0, so that it installs next to the current release. V2 and V8 have the same values under both on the data of the tests (D018)
+
 ## [0.3.0] - 2026-12-19
 
 Changes since 0.2.1. `compare()` now stops on test sets it accepted before, so the minor version changes.

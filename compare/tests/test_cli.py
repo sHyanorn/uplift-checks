@@ -1,5 +1,6 @@
 import json
 import multiprocessing
+from importlib.metadata import version
 
 import numpy as np
 import pandas as pd
@@ -36,20 +37,26 @@ def test_table(path, capsys):
     assert "MDD at 100,000" in out and "\nA - B " in out
 
 
-def test_version(path, capsys):
-    cli.main([str(path), *ARGS, "--version", "V6", "--json"])
+def test_primary(path, capsys):
+    cli.main([str(path), *ARGS, "--primary", "V6", "--json"])
     printed = json.loads(capsys.readouterr().out)
     models = {m: [f"{m.lower()}{s}" for s in range(3)] for m in "ABC"}
     assert printed == compare(pd.read_csv(path), "w", "y", models, "mu0", "mu1", sizes=[100_000], replicates=20, seed=3,
-                              version="V6")
-    cli.main([str(path), *ARGS, "--version", "V6"])
+                              primary="V6")
+    cli.main([str(path), *ARGS, "--primary", "V6"])
     out = capsys.readouterr().out
     assert "\nV6: simultaneous 95% intervals over 3 pairs, c* = " in out and out.count("simultaneous") == 1
     with pytest.raises(SystemExit) as stop:
-        cli.main([str(path), *ARGS, "--version", "V7"])
+        cli.main([str(path), *ARGS, "--primary", "V7"])
     error = capsys.readouterr().err
     assert stop.value.code == 2 and "invalid choice: 'V7'" in error
     assert all(v in error.split("choose from")[1] for v in OWN)
+
+
+def test_version(capsys):
+    with pytest.raises(SystemExit) as stop:
+        cli.main(["--version"])
+    assert stop.value.code == 0 and capsys.readouterr().out == f"uplift-compare {version('uplift-compare')}\n"
 
 
 def test_top_shares(path, capsys):
@@ -117,7 +124,7 @@ def test_real_valued_outcome(path, tmp_path, capsys):
         "or 1); V5 (it divides by q(1), which such an outcome can put near or below 0)")
     assert "\nV2*: " not in out and "\nV5: " not in out and "\nV6: simultaneous 95% intervals over 3 pairs" in out
     with pytest.raises(SystemExit) as stop:
-        cli.main([str(file), *ARGS, "--version", "V5"])
+        cli.main([str(file), *ARGS, "--primary", "V5"])
     assert stop.value.code == 2 and (f"version V5 is not defined for outcome column 'y', which has values other than 0 and 1 "
                                      f"{first}: it divides by q(1)") in capsys.readouterr().err
 
@@ -126,13 +133,13 @@ def test_a_stray_value_shows_with_a_named_version(path, tmp_path, capsys):
     data = pd.read_csv(path)
     file = tmp_path / "stray.csv"
     data.assign(y=data["y"].where(data.index != 17, 2)).to_csv(file, index=False)
-    cli.main([str(file), *ARGS, "--version", "V6"])
+    cli.main([str(file), *ARGS, "--primary", "V6"])
     lines = capsys.readouterr().out.splitlines()
     assert lines[1] == ("Outcome with values other than 0 and 1 (the first is 2 at row 17), so left out: V2* (its perfect "
                         "ranking needs an outcome of 0 or 1); V5 (it divides by q(1), which such an outcome can put near "
                         "or below 0)")
     assert lines[3].split() == ["model", "V6"]
-    cli.main([str(file), *ARGS, "--version", "V6", "--json"])
+    cli.main([str(file), *ARGS, "--primary", "V6", "--json"])
     printed = json.loads(capsys.readouterr().out)
     assert printed["first value other than 0 and 1"] == {"row": 17, "value": 2.0}
     assert list(printed["left out"]) == ["V2*", "V5"] and list(printed["values"]) == ["V6"]

@@ -122,14 +122,14 @@ def test_without_outcome_predictions_v6_and_v11_use_ipw_scores(data):
 
 
 def test_a_named_version_gives_only_its_values_and_family(data):
-    every, named = own(run(data)), run(data, version="V6")
+    every, named = own(run(data)), run(data, primary="V6")
     assert named == every | {"values": {"V6": every["values"]["V6"]}, "families": {"V6": every["families"]["V6"]}}
 
 
 def test_an_unknown_version_names_the_versions(data):
     with pytest.raises(ValueError) as error:
-        run(data, version="V7")
-    assert str(error.value) == "version must be one of V2*, V3, V4, V5, V6, V9, V10, V11; got 'V7'"
+        run(data, primary="V7")
+    assert str(error.value) == "primary must be one of V2*, V3, V4, V5, V6, V9, V10, V11; got 'V7'"
 
 
 def test_top_shares_give_each_models_value_and_one_family_over_pairs_and_shares(data):
@@ -152,7 +152,7 @@ def test_top_shares_give_each_models_value_and_one_family_over_pairs_and_shares(
     assert (free["pairs"], free["c"]) == (top["pairs"], top["c"])
     for m in MODELS:
         assert free["values"][m] == pytest.approx([v + 0.02 * k for v, k in zip(top["values"][m], top["shares"])], abs=1e-15)
-    alone = run(data, top=[0.1], version="V6")["top"]  # c* holds for every pair at every share at once
+    alone = run(data, top=[0.1], primary="V6")["top"]  # c* holds for every pair at every share at once
     assert alone["pairs"][0]["se"] == top["pairs"][0]["se"] and alone["c"] <= top["c"]
 
 
@@ -424,14 +424,14 @@ def test_a_real_valued_outcome_leaves_out_v2_star_and_v5_with_their_reasons(data
 @pytest.mark.parametrize("version", ["V2*", "V5"])
 def test_naming_a_version_left_out_of_a_real_valued_outcome_stops(data, version):
     with pytest.raises(ValueError) as error:
-        run(margins(data), version=version)
+        run(margins(data), primary=version)
     first = first_other(margins(data)["y"])
     assert str(error.value) == (f"version {version} is not defined for outcome column 'y', which has values other than "
                                 f"0 and 1 (the first is {first['value']!r} at row {first['row']}): {REASONS[version]}")
 
 
 def test_a_named_version_of_a_real_valued_outcome_gives_its_values_and_family(data):
-    every, named = run(margins(data)), run(margins(data), version="V6")
+    every, named = run(margins(data)), run(margins(data), primary="V6")
     assert named == every | {
         "values": {"V6": every["values"]["V6"]}, "families": {"V6": every["families"]["V6"]},
         "software": {k: every["software"][k] for k in ("uplift-compare", "numpy", "pandas")}, "left out": REASONS}

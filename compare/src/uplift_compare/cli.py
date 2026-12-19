@@ -3,6 +3,7 @@
 import argparse
 import json
 import os
+from importlib import metadata
 
 import pandas as pd
 
@@ -30,7 +31,7 @@ def parser():
     p.add_argument("--group", metavar="COLUMN", help="resampling-group labels; default: each row its own group")
     p.add_argument("--propensity", metavar="COLUMN",
                    help="each row's probability of treatment; default: the same for every row, which is checked")
-    p.add_argument("--version", choices=OWN,
+    p.add_argument("--primary", choices=OWN,
                    help="report only this version, named before the results are seen; default: all eight, or for a "
                         "real-valued outcome the six other than V2* and V5")
     p.add_argument("--top", action="append", type=float, default=[], metavar="SHARE",
@@ -43,6 +44,7 @@ def parser():
     p.add_argument("--seed", type=int, default=0, help="the unit's place in the random keys (default 0)")
     p.add_argument("--processes", type=int, default=1, help="worker processes, Linux and macOS only (default 1)")
     p.add_argument("--json", action="store_true", help="print the full result as JSON")
+    p.add_argument("--version", action="version", version=f"%(prog)s {metadata.version('uplift-compare')}")
     return p
 
 
@@ -108,7 +110,7 @@ def main(argv=None):
     data = pd.read_csv(args.data, usecols=list(dict.fromkeys(needed)))
     try:
         out = compare(data, args.treatment, args.outcome, models, args.mu0, args.mu1, args.group, args.size,
-                      args.replicates, args.seed, args.processes, args.propensity, args.version, args.top, args.cost)
+                      args.replicates, args.seed, args.processes, args.propensity, args.primary, args.top, args.cost)
     except ValueError as error:
         p.error(str(error))
     print(json.dumps(out, indent=1) if args.json else table(out))

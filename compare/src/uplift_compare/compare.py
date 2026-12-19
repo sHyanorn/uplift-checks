@@ -115,7 +115,7 @@ def _share(value):
 
 
 def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, sizes=(), replicates=REPLICATES,
-            seed=0, processes=1, propensity=None, version=None, top=(), cost=0):
+            seed=0, processes=1, propensity=None, primary=None, top=(), cost=0):
     """Compare uplift models on one randomised test set.
 
     `data`: a pandas DataFrame, one row per test row. `treatment`: name of a 0/1 column. `outcome`: name of a 0/1
@@ -136,7 +136,7 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
     library versions, which take no weights, are then left out. Without it every row is taken to have had the same
     probability, and compare() stops when the treated share differs between the deciles of a model's score
     (`resample.share_test`, p below SHARE_LEVEL over the number of models) or there are fewer groups than deciles.
-    `version`: optional name of one of the eight own versions, chosen before the results are seen; the output then
+    `primary`: optional name of one of the eight own versions, chosen before the results are seen; the output then
     holds only its values and its family. `top`: optional shares of the rows, above 0 and at most 1; for each, every
     model's value of treating that share of the rows with its highest scores, per row of the test set and less `cost`
     for each treated row (in units of the outcome), and the family of every pair at every share.
@@ -152,8 +152,8 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
         raise ValueError(f"every model needs the same number of score columns, at least one; got {counts}")
     if (mu0 is None) != (mu1 is None):
         raise ValueError("give both mu0 and mu1, or neither")
-    if version is not None and version not in OWN:
-        raise ValueError(f"version must be one of {', '.join(OWN)}; got {version!r}")
+    if primary is not None and primary not in OWN:
+        raise ValueError(f"primary must be one of {', '.join(OWN)}; got {primary!r}")
     replicates, seed, processes = _whole(replicates, "replicates", 2), _whole(seed, "seed", 0), _whole(processes, "processes", 1)
     sizes = [_whole(s, "a planned test size", 1) for s in sizes]
     if np.ndim(top) != 1:
@@ -181,9 +181,9 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
         raise ValueError(f"outcome column {outcome!r} has only the value {y[0]}; "
                          + ("both outcomes are needed" if binary else "two values are needed"))
     left_out = {} if binary else LEFT_OUT
-    if version in left_out:
-        raise ValueError(f"version {version} is not defined for outcome column {outcome!r}, which has values other than "
-                         f"0 and 1 ({_first_other(first)}): {left_out[version]}")
+    if primary in left_out:
+        raise ValueError(f"version {primary} is not defined for outcome column {outcome!r}, which has values other than "
+                         f"0 and 1 ({_first_other(first)}): {left_out[primary]}")
     own = [v for v in OWN if v not in left_out]
     scores = {m: [_finite(data, c, f"score of model {m}:") for c in columns[m]] for m in names}
     if mu0 is None:
@@ -228,13 +228,13 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
     seeds = np.array([point] + [resample.point_values(ranked(s)) for s in range(1, k)])
 
     software = {"uplift-compare": metadata.version("uplift-compare"), "numpy": np.__version__, "pandas": pd.__version__}
-    library_versions = libraries and e is None and version is None  # they take no weights; a named version stands alone
+    library_versions = libraries and e is None and primary is None  # they take no weights; a named version stands alone
     out = {"rows": len(w), "treated": int(w.sum()), "groups": n_groups, "models": names, "seed columns": k,
            "replicates": replicates, "seed": seed, "outcome predictions": mu0 is not None,
            "treatment probabilities": e is not None,
            "software": software | (libraries.VERSIONS if library_versions else {}),
            "values": {v: {m: float(point[a, s]) for a, m in enumerate(names)} for s, v in enumerate(OWN)
-                      if v in own and version in (None, v)}}
+                      if v in own and primary in (None, v)}}
     library = [v for v in LIBRARY if v not in left_out]
     if library_versions:
         lib = {m: libraries.library_versions(scores[m][0], w, y, perm, library) for m in names}
@@ -263,7 +263,7 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
                                        "MDD_sim": float(resample.at_size(mdd_sim, n_groups, n))} for n in sizes]})
         return {"c": f["c"], "pairs": rows}
 
-    out["families"] = {v: family([s]) for s, v in enumerate(OWN) if v in own and version in (None, v)}
+    out["families"] = {v: family([s]) for s, v in enumerate(OWN) if v in own and primary in (None, v)}
     if top:
         shares = family(range(len(OWN), len(OWN) + len(top)))
         out["top"] = {"shares": top, "cost": cost,

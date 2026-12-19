@@ -4,7 +4,7 @@ Notable changes to `uplift-compare`, in the form of [Keep a Changelog](https://k
 
 ## [Unreleased]
 
-## [0.3.0] - DATE
+## [0.3.0] - 2026-12-19
 
 Changes since 0.2.1. `compare()` now stops on test sets it accepted before, so the minor version changes.
 

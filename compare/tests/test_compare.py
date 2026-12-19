@@ -439,3 +439,8 @@ def test_bad_input_names_the_column_and_value(data, change, message):
     models = kwargs.pop("models", MODELS)
     with pytest.raises(ValueError, match=message.replace("(", r"\(").replace(")", r"\)")):
         run(frame, models, **kwargs)
+
+
+def test_top_takes_a_list_of_shares(data):
+    with pytest.raises(TypeError, match=r"top takes a list of shares, such as \[0.1\]; got 0.1"):
+        run(data, top=0.1)

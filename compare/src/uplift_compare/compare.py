@@ -128,6 +128,8 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
         raise ValueError(f"version must be one of {', '.join(OWN)}; got {version!r}")
     replicates, seed, processes = _whole(replicates, "replicates", 2), _whole(seed, "seed", 0), _whole(processes, "processes", 1)
     sizes = [_whole(s, "a planned test size", 1) for s in sizes]
+    if np.ndim(top) != 1:
+        raise TypeError(f"top takes a list of shares, such as [0.1]; got {top!r}")
     top = [_share(k) for k in top]
     if isinstance(cost, bool) or not 0 <= cost < math.inf:
         raise ValueError(f"cost must be a finite number of at least 0; got {cost!r}")

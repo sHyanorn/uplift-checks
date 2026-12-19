@@ -273,3 +273,30 @@ def test_the_temporary_directory_is_removed_also_when_a_worker_fails(monkeypatch
         resample.replicate_values(models, np.arange(500.0), unit=1, replicates=4, processes=2)
     assert len([d for d in made if Path(d).name.startswith("uplift-compare-")]) == 2
     assert list(tmp_path.glob("uplift-compare-*")) == []
+
+
+def worker_view():
+    out = []
+    for model in resample._worker_models:
+        for key, value in sorted(vars(model).items()):
+            items = value if isinstance(value, list) else [value]
+            for i, item in enumerate(items):
+                for j, a in enumerate(item if isinstance(item, tuple) else (item,)):
+                    out.append((key, i, j, None if a is None else (a.dtype.str, a.shape, a.tobytes())
+                                if isinstance(a, np.ndarray) else repr(a)))
+    return out
+
+
+@pytest.mark.parametrize("weighted", [False, True])
+def test_workers_see_the_parents_arrays_with_their_dtypes_and_shapes(tmp_path, monkeypatch, weighted):
+    if "forkserver" not in multiprocessing.get_all_start_methods():
+        pytest.skip("no forkserver start method on this platform")
+    x, w, y, mu0, mu1 = rct(900, 2)
+    e = np.where(x[:, 1] > 0, 0.4, 0.6) if weighted else None
+    scores = (np.round(mu1 - mu0, 2), mu1 - mu0 + 0.1 * x[:, 0])  # the first with heavy ties
+    models = [resample.Ranked(s, w, y, mu0, mu1, np.arange(900), e, (0.25, 1.0)) for s in scores]
+    monkeypatch.setattr(resample, "_worker_models", models)
+    expected = worker_view()
+    saved = [resample._save(vars(m), tmp_path, f"model{i}") for i, m in enumerate(models)]
+    with multiprocessing.get_context("forkserver").Pool(1, resample._keep_models, (saved,)) as pool:
+        assert pool.apply(worker_view) == expected

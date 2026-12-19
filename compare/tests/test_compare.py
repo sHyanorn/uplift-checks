@@ -1,6 +1,7 @@
 import multiprocessing
 import subprocess
 import sys
+import tempfile
 import textwrap
 import threading
 import warnings
@@ -444,3 +445,72 @@ def test_bad_input_names_the_column_and_value(data, change, message):
 def test_top_takes_a_list_of_shares(data):
     with pytest.raises(TypeError, match=r"top takes a list of shares, such as \[0.1\]; got 0.1"):
         run(data, top=0.1)
+
+
+def call(data, **kwargs):
+    return compare(data, "w", "y", {"A": ["a0", "a1"], "B": ["b0", "b1"], "C": ["c0", "c1"]}, "mu0", "mu1",
+                   replicates=40, top=[0.1, 0.5, 1], **kwargs)
+
+
+def test_calls_in_threads_with_worker_processes_give_the_results_of_serial_calls(tmp_path, monkeypatch):
+    if "forkserver" not in multiprocessing.get_all_start_methods():
+        pytest.skip("no forkserver start method on this platform")
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
+    inputs = [example(rows=rows, seed=s) for rows, s in ((1200, 5), (1800, 6), (1200, 7))]
+    serial = [call(d) for d in inputs]
+    start, out = threading.Barrier(len(inputs)), [None] * len(inputs)
+
+    def run_one(i):
+        start.wait()
+        try:
+            out[i] = call(inputs[i], processes=2)
+        except Exception as error:
+            out[i] = error
+
+    threads = [threading.Thread(target=run_one, args=(i,)) for i in range(len(inputs))]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert out == serial
+    assert list(tmp_path.glob("uplift-compare-*")) == []
+
+
+def test_calls_one_after_another_with_the_fork_server_running_give_serial_results(tmp_path, monkeypatch):
+    if "forkserver" not in multiprocessing.get_all_start_methods():
+        pytest.skip("no forkserver start method on this platform")
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
+    a, b = example(rows=1500, seed=8), example(rows=1500, seed=9)  # same shapes, other values
+    first, second, again = call(a, processes=3), call(b, processes=3), call(a, processes=2)
+    assert (first, second, again) == (call(a), call(b), call(a))
+    assert list(tmp_path.glob("uplift-compare-*")) == []
+
+
+def test_groups_propensity_ties_and_top_shares_give_serial_results_bit_for_bit():
+    if "forkserver" not in multiprocessing.get_all_start_methods():
+        pytest.skip("no forkserver start method on this platform")
+    d = example(rows=2000, seed=11)
+    d["g"] = np.arange(2000) // 3
+    d["e"] = np.where(d["c0"] > 0, 0.45, 0.55)
+    d["t"] = np.round(d["b0"], 2)
+    models = {"A": "a0", "B": "t", "C": "c0"}
+    kw = dict(group="g", propensity="e", replicates=30, top=[0.05, 0.37, 1], cost=0.01)
+    assert compare(d, "w", "y", models, "mu0", "mu1", processes=3, **kw) == compare(d, "w", "y", models, "mu0", "mu1", **kw)
+
+
+def test_the_directory_is_removed_when_writing_the_files_fails(tmp_path, monkeypatch):
+    if "forkserver" not in multiprocessing.get_all_start_methods():
+        pytest.skip("no forkserver start method on this platform")
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
+    save, calls = np.save, []
+
+    def failing(*args, **kwargs):
+        calls.append(args[0])
+        if len(calls) == 3:
+            raise OSError(28, "No space left on device")
+        return save(*args, **kwargs)
+
+    monkeypatch.setattr(np, "save", failing)
+    with pytest.raises(OSError):
+        call(example(rows=600, seed=1), processes=2)
+    assert len(calls) == 3 and list(tmp_path.glob("uplift-compare-*")) == []

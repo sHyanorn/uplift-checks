@@ -71,11 +71,11 @@ The steps of each dataset's run, how an interrupted read is rerun, how the regis
 [`compare/`](compare) holds `uplift-compare`, a package that runs this study's comparison on any randomised test set with a binary treatment and a binary outcome, given each row's probability of treatment when that probability differs between rows. For each of the eight versions the study computes itself (V2*, V3, V4, V5, V6, V9, V10 and V11), it gives every pairwise difference between models with a 95% interval that holds for all pairs at once, and the smallest difference the test set detects with 80% power, at its own size and at planned sizes. causalml 0.18.0 gives each model's Qini, AUUC and RATE a separate half-sample interval (`return_ci=True`), and the R package grf's `rank_average_treatment_effect` gives a paired standard error for two rules; neither gives intervals over all pairs of several models or detectable differences.
 
 ```
-pip install uplift-compare
+pip install "uplift-compare @ git+https://github.com/sHyanorn/uplift-checks#subdirectory=compare"
 uplift-compare your-test-set.csv --treatment w --outcome y --model A=a0,a1 --model B=b0,b1 --size 1000000
 ```
 
-The code on `main` that is not yet released installs with `pip install "uplift-compare @ git+https://github.com/sHyanorn/uplift-checks#subdirectory=compare"`.
+The package is not on PyPI yet, so this installs main.
 
 The package was added on 2026-12-05, after the three test reads of the first study, and enters none of that study's results; the second study computes its registered statistics with version 0.2.0 ([`efin/PREREGISTRATION.md`](efin/PREREGISTRATION.md), Section 6). Its code is copied from `ranking/src/uplift_ranking`, which is unchanged, and a CI test requires the two to give equal values ([`compare/README.md`](compare/README.md), [`DECISIONS.md`](DECISIONS.md)).
 

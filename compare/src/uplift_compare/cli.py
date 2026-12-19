@@ -31,7 +31,8 @@ def parser():
     p.add_argument("--propensity", metavar="COLUMN",
                    help="each row's probability of treatment; default: the same for every row, which is checked")
     p.add_argument("--version", choices=OWN,
-                   help="report only this version, named before the results are seen; default: all eight")
+                   help="report only this version, named before the results are seen; default: all eight, or for a "
+                        "real-valued outcome the six other than V2* and V5")
     p.add_argument("--top", action="append", type=float, default=[], metavar="SHARE",
                    help="a share of the rows, above 0 and at most 1: the value of treating each model's top SHARE; repeatable")
     p.add_argument("--cost", type=float, default=0.0, metavar="C",

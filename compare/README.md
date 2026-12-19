@@ -81,7 +81,7 @@ out = compare(pd.read_csv("example.csv"), "w", "y", {"A": ["a0", "a1", "a2"], "B
               mu0="mu0", mu1="mu1", sizes=[1_000_000])
 ```
 
-With `processes` above 1, the worker processes start from a fork server, which imports the script that runs `compare()`; a script therefore calls it under `if __name__ == "__main__":`, or Python stops with a RuntimeError that says so. The fork server runs the script's top level once more when it starts, so the guard covers all of the script's work, such as reading data, as well as the call of `compare()`. A script read from standard input has no file to import, and `compare()` stops with a ValueError before any worker starts.
+With `processes` above 1, the worker processes start from a fork server, which imports the script that runs `compare()`; a script therefore calls it under `if __name__ == "__main__":`, or Python stops with a RuntimeError that says so. The script's top level runs again in the fork server when it starts or, on Python versions whose fork server does not import the script (3.11.18 and 3.12.3 among those tried), in each worker as it starts, so the guard covers all of the script's work, such as reading data, as well as the call of `compare()`. A script read from standard input has no file to import, and `compare()` stops with a ValueError before any worker starts.
 
 ## Output
 

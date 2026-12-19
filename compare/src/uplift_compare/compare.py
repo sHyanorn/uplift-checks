@@ -3,7 +3,7 @@ error, simultaneous 95% interval, seed rule and detectable differences (registra
 
 import itertools
 import multiprocessing
-from importlib.metadata import version
+from importlib import metadata
 
 import numpy as np
 import pandas as pd
@@ -80,7 +80,7 @@ def _whole(value, name, least):
 
 
 def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, sizes=(), replicates=REPLICATES,
-            seed=0, processes=1, propensity=None):
+            seed=0, processes=1, propensity=None, version=None):
     """Compare uplift models on one randomised test set.
 
     `data`: a pandas DataFrame, one row per test row. `treatment`, `outcome`: names of 0/1 columns.
@@ -95,6 +95,8 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
     library versions, which take no weights, are then left out. Without it every row is taken to have had the same
     probability, and compare() stops when the treated share differs between the deciles of a model's score
     (`resample.share_test`, p below SHARE_LEVEL over the number of models) or there are fewer groups than deciles.
+    `version`: optional name of one of the eight own versions, chosen before the results are seen; the output then
+    holds only its values and its family.
     """
     names = list(models)
     if len(names) < 2:
@@ -107,6 +109,8 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
         raise ValueError(f"every model needs the same number of score columns, at least one; got {counts}")
     if (mu0 is None) != (mu1 is None):
         raise ValueError("give both mu0 and mu1, or neither")
+    if version is not None and version not in OWN:
+        raise ValueError(f"version must be one of {', '.join(OWN)}; got {version!r}")
     replicates, seed, processes = _whole(replicates, "replicates", 2), _whole(seed, "seed", 0), _whole(processes, "processes", 1)
     sizes = [_whole(s, "a planned test size", 1) for s in sizes]
     if processes > 1 and "fork" not in multiprocessing.get_all_start_methods():
@@ -158,13 +162,14 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
     del seed0
     seeds = np.array([point] + [resample.point_values(ranked(s)) for s in range(1, k)])
 
-    software = {"uplift-compare": version("uplift-compare"), "numpy": np.__version__, "pandas": pd.__version__}
-    library_versions = libraries and e is None  # the library functions take no weights
+    software = {"uplift-compare": metadata.version("uplift-compare"), "numpy": np.__version__, "pandas": pd.__version__}
+    library_versions = libraries and e is None and version is None  # they take no weights; a named version stands alone
     out = {"rows": len(w), "treated": int(w.sum()), "groups": n_groups, "models": names, "seed columns": k,
            "replicates": replicates, "seed": seed, "outcome predictions": mu0 is not None,
            "treatment probabilities": e is not None,
            "software": software | (libraries.VERSIONS if library_versions else {}),
-           "values": {v: {m: float(point[a, s]) for a, m in enumerate(names)} for s, v in enumerate(OWN)}}
+           "values": {v: {m: float(point[a, s]) for a, m in enumerate(names)} for s, v in enumerate(OWN)
+                      if version in (None, v)}}
     if library_versions:
         lib = {m: libraries.library_versions(scores[m][0], w, y, perm) for m in names}
         out["values"] |= {v: {m: lib[m][v] for m in names} for v in LIBRARY}
@@ -173,6 +178,8 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
     i, j = [a for a, _ in pairs], [b for _, b in pairs]
     out["families"] = {}
     for s, v in enumerate(OWN):
+        if version not in (None, v):
+            continue
         d, by_seed = point[i, s] - point[j, s], seeds[:, i, s] - seeds[:, j, s]
         f = resample.family(d, replicated[:, i, s] - replicated[:, j, s], by_seed)
         rows = []

@@ -7,6 +7,7 @@ import os
 import pandas as pd
 
 from .compare import REPLICATES, compare
+from .metrics import OWN
 
 
 def model(text):
@@ -28,6 +29,8 @@ def parser():
     p.add_argument("--group", metavar="COLUMN", help="resampling-group labels; default: each row its own group")
     p.add_argument("--propensity", metavar="COLUMN",
                    help="each row's probability of treatment; default: the same for every row, which is checked")
+    p.add_argument("--version", choices=OWN,
+                   help="report only this version, named before the results are seen; default: all eight")
     p.add_argument("--size", action="append", type=int, default=[], metavar="N",
                    help="a planned test size in groups (rows, without --group) for the detectable differences; repeatable")
     p.add_argument("--replicates", type=int, default=REPLICATES, help=f"half-sample replicates (default {REPLICATES})")
@@ -51,7 +54,7 @@ def table(out):
     lines.append(f"{'model':<{width}} " + " ".join(f"{v:>10}" for v in versions))
     for m in out["models"]:
         lines.append(f"{m:<{width}} " + " ".join(f"{number(out['values'][v][m]):>10}" for v in versions))
-    sizes = [s["size"] for s in out["families"]["V3"]["pairs"][0]["at sizes"]]
+    sizes = [s["size"] for s in next(iter(out["families"].values()))["pairs"][0]["at sizes"]]
     head = ["pair", "difference", "SE", "low", "high", "separated", "seed rule", "MDD", "MDD_sim"]
     head += [f"MDD at {n:,}" for n in sizes]
     for v, f in out["families"].items():
@@ -84,7 +87,7 @@ def main(argv=None):
     data = pd.read_csv(args.data, usecols=list(dict.fromkeys(needed)))
     try:
         out = compare(data, args.treatment, args.outcome, models, args.mu0, args.mu1, args.group, args.size,
-                      args.replicates, args.seed, args.processes, args.propensity)
+                      args.replicates, args.seed, args.processes, args.propensity, args.version)
     except ValueError as error:
         p.error(str(error))
     print(json.dumps(out, indent=1) if args.json else table(out))

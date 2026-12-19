@@ -115,6 +115,17 @@ def test_without_outcome_predictions_v6_and_v11_use_ipw_scores(data):
     assert without["values"]["V6"] != run(data)["values"]["V6"]
 
 
+def test_a_named_version_gives_only_its_values_and_family(data):
+    every, named = own(run(data)), run(data, version="V6")
+    assert named == every | {"values": {"V6": every["values"]["V6"]}, "families": {"V6": every["families"]["V6"]}}
+
+
+def test_an_unknown_version_names_the_versions(data):
+    with pytest.raises(ValueError) as error:
+        run(data, version="V7")
+    assert str(error.value) == "version must be one of V2*, V3, V4, V5, V6, V9, V10, V11; got 'V7'"
+
+
 def test_processes_give_the_same_replicates(data, monkeypatch):
     if "fork" in multiprocessing.get_all_start_methods():
         assert run(data, processes=2) == run(data)

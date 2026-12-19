@@ -6,6 +6,7 @@ import pandas as pd
 import pytest
 
 from uplift_compare import cli, compare, example
+from uplift_compare.metrics import OWN
 
 ARGS = ["--treatment", "w", "--outcome", "y", "--model", "A=a0,a1,a2", "--model", "B=b0,b1,b2", "--model", "C=c0,c1,c2",
         "--mu0", "mu0", "--mu1", "mu1", "--size", "100000", "--replicates", "20", "--seed", "3"]
@@ -33,6 +34,22 @@ def test_table(path, capsys):
     for v in ("V2*", "V3", "V4", "V5", "V6", "V9", "V10", "V11"):
         assert f"\n{v}: simultaneous 95% intervals over 3 pairs, c* = " in out
     assert "MDD at 100,000" in out and "\nA - B " in out
+
+
+def test_version(path, capsys):
+    cli.main([str(path), *ARGS, "--version", "V6", "--json"])
+    printed = json.loads(capsys.readouterr().out)
+    models = {m: [f"{m.lower()}{s}" for s in range(3)] for m in "ABC"}
+    assert printed == compare(pd.read_csv(path), "w", "y", models, "mu0", "mu1", sizes=[100_000], replicates=20, seed=3,
+                              version="V6")
+    cli.main([str(path), *ARGS, "--version", "V6"])
+    out = capsys.readouterr().out
+    assert "\nV6: simultaneous 95% intervals over 3 pairs, c* = " in out and out.count("simultaneous") == 1
+    with pytest.raises(SystemExit) as stop:
+        cli.main([str(path), *ARGS, "--version", "V7"])
+    error = capsys.readouterr().err
+    assert stop.value.code == 2 and "invalid choice: 'V7'" in error
+    assert all(v in error.split("choose from")[1] for v in OWN)
 
 
 @pytest.mark.parametrize("args, message", [

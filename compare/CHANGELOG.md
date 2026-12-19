@@ -4,6 +4,10 @@ Notable changes to `uplift-compare`, in the form of [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+### Added
+
+- An optional version to report, named before the run (`version` in `compare()`, `--version` in the command): one of the eight own versions, whose values and family are then the only ones in the output, without the six versions of the `libraries` extra. Without it the output is unchanged (DECISIONS.md D016)
+
 ## [0.3.0] - 2026-12-19
 
 Changes since 0.2.1. `compare()` now stops on test sets it accepted before, so the minor version changes.

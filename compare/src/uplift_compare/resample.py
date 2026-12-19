@@ -1,9 +1,10 @@
 """Half-sample replicates, standard errors, simultaneous intervals and detectable differences (Section 5.5).
 
-Copied from ranking/src/uplift_ranking/resample.py at 2c8dcb0, without the budget values of H5 and the
-unused `interval` and `separated`, with `family` from propositions.py, with each call's models passed
-to its own workers in place of a module variable, with row weights from a propensity when one is given,
-and with the test of the treated share that compare() runs before the replicates (`share_test`). Each
+Copied from ranking/src/uplift_ranking/resample.py at 2c8dcb0, with the budget values of H5 at the shares
+given (`top`) from the scores of V6 and V11 only, without the unused `interval` and `separated`, with
+`family` from propositions.py, with each call's models passed to its own workers in place of a module
+variable, with row weights from a propensity when one is given, and with the test of the treated share
+that compare() runs before the replicates (`share_test`). Each
 model is ranked once on the full set of rows. A replicate keeps a subset of the rows in that ranking,
 and every statistic is recomputed on it (including the treated share and the perfect curve of V2*) from
 cumulative sums over the kept rows.
@@ -40,11 +41,12 @@ class Ranked:
 
     With `propensity`, each row's probability of treatment e, every count of rows and sum of outcomes is weighted:
     a treated row by s / e and a control row by (1 - s) / (1 - e), s the treated share of all rows. Positions in
-    the ranking still count rows.
+    the ranking still count rows. `top`: shares of the rows whose value of being treated first follows STATISTICS.
     """
 
-    def __init__(self, score, w, y, mu0, mu1, perm, propensity=None):
+    def __init__(self, score, w, y, mu0, mu1, perm, propensity=None, top=()):
         w, y = w.astype(float), y.astype(float)
+        self.top = np.array(top, dtype=float)
         self.weighted = propensity is not None
         weight = np.where(w == 1, w.mean() / propensity, (1 - w.mean()) / (1 - propensity)) if self.weighted else 1.0
         self.order, self.ends = tie_blocks(score)
@@ -66,7 +68,7 @@ class Ranked:
                 self.arms.append((rows, ends, y[rows], None))
 
     def statistics(self, rows):
-        """The values of STATISTICS on the rows where `rows` (boolean, file order) is True."""
+        """The values of STATISTICS, then of the `top` shares, on the rows where `rows` (boolean, file order) is True."""
         kept = np.flatnonzero(rows[self.order])
         at = kept_ends(kept, self.ends)
         sums = np.cumsum(self.columns[:, kept], axis=1)[:, at]
@@ -111,12 +113,15 @@ class Ranked:
             v += sign * ratio(np.interp(PERCENT * size[-1], size, np.r_[0.0, responders]), size[-1])
         v10 = np.mean(v - PERCENT * v[-1])
 
-        return np.array([v3 / area(perfect_k / total, perfect_q), v3, v4, ratio(v3, q[-1]), v6, v9, v10, v11])
+        # H5: (1/n) times the sum of the scores of V6 and V11 over the first share x n rows, a tie block at the cut in
+        # proportion
+        top = np.interp(self.top * n, np.r_[0, k], np.r_[0.0, g]) / n
+        return np.array([v3 / area(perfect_k / total, perfect_q), v3, v4, ratio(v3, q[-1]), v6, v9, v10, v11, *top])
 
 
 def _replicates(models, job):
     group, unit, start, stop = job
-    out = np.empty((stop - start, len(models), len(STATISTICS)))
+    out = np.empty((stop - start, len(models), len(STATISTICS) + len(models[0].top)))
     for i, r in enumerate(range(start, stop)):
         rows = replicate_rows(group, unit, r)
         out[i] = [model.statistics(rows) for model in models]

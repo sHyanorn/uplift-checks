@@ -11,6 +11,8 @@ import pytest
 from uplift_compare import resample
 from uplift_compare.example import rct
 
+TOP = (0.1, 0.35, 1.0)  # shares of the rows whose values follow the statistics
+
 
 def tied(values, rng, levels, noise=0.0):
     """A score from values plus noise, rounded to about `levels` distinct values (heavy ties)."""
@@ -104,8 +106,21 @@ def slow_toc(score, gamma):
     return [sum(ranked[:k]) / k - np.mean(gamma) for k in range(1, n + 1)]
 
 
-def slow_values(score, w, y, mu0, mu1, perm, weight=None):
-    """V2*, V3, V4, V5, V6, V9, V10, V11 from their definitions; `perm` orders V4's ties, `weight` weights rows."""
+def slow_top(score, gamma, share):
+    """H5: (1/n) times the sum of gamma over the first share x n rows, a tie block at the cut in proportion."""
+    cut, taken, total = share * len(score), 0, 0.0
+    for b in slow_blocks(score):
+        part = min(len(b), cut - taken)
+        if part <= 0:
+            break
+        total += part / len(b) * sum(gamma[i] for i in b)
+        taken += part
+    return total / len(score)
+
+
+def slow_values(score, w, y, mu0, mu1, perm, weight=None, shares=()):
+    """V2*, V3, V4, V5, V6, V9, V10, V11 and the values of the top `shares` from their definitions; `perm` orders V4's
+    ties, `weight` weights rows."""
     n = len(w)
     weight = np.ones(n) if weight is None else weight
     e = np.sum(weight * w) / n
@@ -119,7 +134,8 @@ def slow_values(score, w, y, mu0, mu1, perm, weight=None):
     toc = slow_toc(score, gamma)
     v6 = sum(k / n * toc[k - 1] for k in range(1, n + 1)) / n
     return np.array([v3 / perfect, v3, v4, v3 / q1 if q1 else 0.0, v6,
-                     slow_area(blocks, slow_u, w, y, weight), slow_separate(score, w, y, weight), sum(toc) / n])
+                     slow_area(blocks, slow_u, w, y, weight), slow_separate(score, w, y, weight), sum(toc) / n,
+                     *(slow_top(score, gamma, k) for k in shares)])
 
 
 @pytest.mark.parametrize("propensity", [False, True])
@@ -131,8 +147,8 @@ def test_statistics_follow_the_definitions(seed, levels, propensity):
     e = np.random.default_rng(seed + 2000).uniform(0.1, 0.9, len(w)) if propensity else None
     # a treated row weighs share / e, a control row (1 - share) / (1 - e)
     weight = None if e is None else np.where(w == 1, w.mean() / e, (1 - w.mean()) / (1 - e))
-    ranked = resample.Ranked(score, w, y, mu0, mu1, perm, e)
-    np.testing.assert_allclose(resample.point_values([ranked])[0], slow_values(score, w, y, mu0, mu1, perm, weight),
+    ranked = resample.Ranked(score, w, y, mu0, mu1, perm, e, TOP)
+    np.testing.assert_allclose(resample.point_values([ranked])[0], slow_values(score, w, y, mu0, mu1, perm, weight, TOP),
                                rtol=1e-10, atol=1e-12)
     group = np.arange(len(w)) // 2  # pairs of rows drawn together
     for r in range(2):
@@ -142,7 +158,7 @@ def test_statistics_follow_the_definitions(seed, levels, propensity):
         index[kept] = np.arange(len(kept))
         sub_perm = index[perm][index[perm] >= 0]
         part = None if weight is None else weight[kept]
-        expected = slow_values(score[kept], w[kept], y[kept], mu0[kept], mu1[kept], sub_perm, part)
+        expected = slow_values(score[kept], w[kept], y[kept], mu0[kept], mu1[kept], sub_perm, part, TOP)
         np.testing.assert_allclose(ranked.statistics(rows), expected, rtol=1e-10, atol=1e-12)
 
 

@@ -52,12 +52,28 @@ def test_version(path, capsys):
     assert all(v in error.split("choose from")[1] for v in OWN)
 
 
+def test_top_shares(path, capsys):
+    top = ["--top", "0.1", "--top", "0.5", "--cost", "0.01"]
+    cli.main([str(path), *ARGS, *top, "--json"])
+    printed = json.loads(capsys.readouterr().out)
+    models = {m: [f"{m.lower()}{s}" for s in range(3)] for m in "ABC"}
+    assert printed == compare(pd.read_csv(path), "w", "y", models, "mu0", "mu1", sizes=[100_000], replicates=20, seed=3,
+                              top=[0.1, 0.5], cost=0.01)
+    cli.main([str(path), *ARGS, *top])
+    out = capsys.readouterr().out
+    assert ("\nValue per row of treating each model's top share of rows, from the scores of V6 and V11, less 0.01 per "
+            "treated row\n") in out
+    assert "\nTop shares: simultaneous 95% intervals over 6 differences, c* = " in out and "\nA - B    0.5 " in out
+
+
 @pytest.mark.parametrize("args, message", [
     (["--model", "A=a0", "--model", "B=zz"], "has no column 'zz'"),
     (["--model", "A=a0", "--model", "A=b0"], "a model name is given twice"),
     (["--model", "A=a0,", "--model", "B=b0"], "expected NAME=COLUMN"),
     (["--model", "A=a0", "--model", "B=b0", "--mu0", "mu0"], "give both mu0 and mu1, or neither"),
     (["--model", "A=a0", "--model", "B=b0", "--group", "w"], "the rows in 2 resampling groups, too few to test"),
+    (["--model", "A=a0", "--model", "B=b0", "--top", "0"], "a top share must be above 0 and at most 1; got 0.0"),
+    (["--model", "A=a0", "--model", "B=b0", "--cost", "0.5"], "cost 0.5 needs at least one top share to apply to"),
 ])
 def test_errors(path, capsys, args, message):
     with pytest.raises(SystemExit) as stop:

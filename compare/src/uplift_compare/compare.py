@@ -1,7 +1,9 @@
 """compare(): the own versions of each model and, per version, every paired difference with its standard
-error, simultaneous 95% interval, seed rule and detectable differences (registration Sections 5.2 and 5.5)."""
+error, simultaneous 95% interval, seed rule and detectable differences (registration Sections 5.2 and 5.5);
+on request, the same for the value of treating each model's top share of rows (H5 of Section 8)."""
 
 import itertools
+import math
 import multiprocessing
 from importlib import metadata
 
@@ -79,8 +81,14 @@ def _whole(value, name, least):
     return int(value)
 
 
+def _share(value):
+    if isinstance(value, bool) or not 0 < value <= 1:
+        raise ValueError(f"a top share must be above 0 and at most 1; got {value!r}")
+    return float(value)
+
+
 def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, sizes=(), replicates=REPLICATES,
-            seed=0, processes=1, propensity=None, version=None):
+            seed=0, processes=1, propensity=None, version=None, top=(), cost=0):
     """Compare uplift models on one randomised test set.
 
     `data`: a pandas DataFrame, one row per test row. `treatment`, `outcome`: names of 0/1 columns.
@@ -96,7 +104,9 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
     probability, and compare() stops when the treated share differs between the deciles of a model's score
     (`resample.share_test`, p below SHARE_LEVEL over the number of models) or there are fewer groups than deciles.
     `version`: optional name of one of the eight own versions, chosen before the results are seen; the output then
-    holds only its values and its family.
+    holds only its values and its family. `top`: optional shares of the rows, above 0 and at most 1; for each, every
+    model's value of treating that share of the rows with its highest scores, per row of the test set and less `cost`
+    for each treated row (in units of the outcome), and the family of every pair at every share.
     """
     names = list(models)
     if len(names) < 2:
@@ -113,6 +123,12 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
         raise ValueError(f"version must be one of {', '.join(OWN)}; got {version!r}")
     replicates, seed, processes = _whole(replicates, "replicates", 2), _whole(seed, "seed", 0), _whole(processes, "processes", 1)
     sizes = [_whole(s, "a planned test size", 1) for s in sizes]
+    top = [_share(k) for k in top]
+    if isinstance(cost, bool) or not 0 <= cost < math.inf:
+        raise ValueError(f"cost must be a finite number of at least 0; got {cost!r}")
+    if cost and not top:
+        raise ValueError(f"cost {cost!r} needs at least one top share to apply to")
+    cost = float(cost)
     if processes > 1 and "fork" not in multiprocessing.get_all_start_methods():
         raise ValueError(f"processes={processes} needs the fork start method, which this platform lacks; use 1")
 
@@ -148,7 +164,7 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
 
     k = counts[names[0]]
     perm = np.random.default_rng([20261115, 4, seed]).permutation(len(w))
-    ranked = lambda s: (resample.Ranked(scores[m][s], w, y, m0, m1, perm, e) for m in names)
+    ranked = lambda s: (resample.Ranked(scores[m][s], w, y, m0, m1, perm, e, top) for m in names)
     seed0 = list(ranked(0))
     point = resample.point_values(seed0)
     try:
@@ -161,6 +177,11 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
                          "or outcomes of 1, so a statistic is undefined on it; the test set is too small")
     del seed0
     seeds = np.array([point] + [resample.point_values(ranked(s)) for s in range(1, k)])
+    # At share 1 every model treats every row, so the values differ only by the order of summation: they take the first
+    # model's, and the pairs are identical.
+    full = [len(OWN) + c for c, share in enumerate(top) if share == 1]
+    for x in (point, replicated, seeds):
+        x[..., full] = x[..., :1, full]
 
     software = {"uplift-compare": metadata.version("uplift-compare"), "numpy": np.__version__, "pandas": pd.__version__}
     library_versions = libraries and e is None and version is None  # they take no weights; a named version stands alone
@@ -176,14 +197,14 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
 
     pairs = list(itertools.combinations(range(len(names)), 2))
     i, j = [a for a, _ in pairs], [b for _, b in pairs]
-    out["families"] = {}
-    for s, v in enumerate(OWN):
-        if version not in (None, v):
-            continue
-        d, by_seed = point[i, s] - point[j, s], seeds[:, i, s] - seeds[:, j, s]
-        f = resample.family(d, replicated[:, i, s] - replicated[:, j, s], by_seed)
+
+    def family(statistics):
+        """c* and a record per pair, every pair for the first of `statistics`, then for the next, and so on."""
+        difference = lambda x: np.concatenate([x[..., i, s] - x[..., j, s] for s in statistics], axis=-1)
+        d, by_seed = difference(point), difference(seeds)
+        f = resample.family(d, difference(replicated), by_seed)
         rows = []
-        for p, (a, b) in enumerate(pairs):
+        for p, (a, b) in enumerate(pairs * len(statistics)):
             mdd, mdd_sim = resample.mdd(f["se"][p]), resample.mdd(f["se"][p], f["c"])
             rows.append({"a": names[a], "b": names[b], "difference": float(d[p]), "se": float(f["se"][p]),
                          "low": float(f["low"][p]), "high": float(f["high"][p]), "separated": int(f["separated"][p]),
@@ -192,5 +213,15 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
                          "MDD": float(mdd), "MDD_sim": float(mdd_sim),
                          "at sizes": [{"size": n, "MDD": float(resample.at_size(mdd, n_groups, n)),
                                        "MDD_sim": float(resample.at_size(mdd_sim, n_groups, n))} for n in sizes]})
-        out["families"][v] = {"c": f["c"], "pairs": rows}
+        return {"c": f["c"], "pairs": rows}
+
+    out["families"] = {v: family([s]) for s, v in enumerate(OWN) if version in (None, v)}
+    if top:
+        shares = family(range(len(OWN), len(OWN) + len(top)))
+        out["top"] = {"shares": top, "cost": cost,
+                      "values": {m: [float(point[a, len(OWN) + c] - cost * share) for c, share in enumerate(top)]
+                                 for a, m in enumerate(names)},
+                      "c": shares["c"],
+                      "pairs": [{"a": r["a"], "b": r["b"], "share": top[p // len(pairs)]} | r
+                                for p, r in enumerate(shares["pairs"])]}
     return out

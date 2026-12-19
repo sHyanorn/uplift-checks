@@ -31,6 +31,10 @@ def parser():
                    help="each row's probability of treatment; default: the same for every row, which is checked")
     p.add_argument("--version", choices=OWN,
                    help="report only this version, named before the results are seen; default: all eight")
+    p.add_argument("--top", action="append", type=float, default=[], metavar="SHARE",
+                   help="a share of the rows, above 0 and at most 1: the value of treating each model's top SHARE; repeatable")
+    p.add_argument("--cost", type=float, default=0.0, metavar="C",
+                   help="the cost of treating a row, in units of the outcome, taken off the values of --top (default 0)")
     p.add_argument("--size", action="append", type=int, default=[], metavar="N",
                    help="a planned test size in groups (rows, without --group) for the detectable differences; repeatable")
     p.add_argument("--replicates", type=int, default=REPLICATES, help=f"half-sample replicates (default {REPLICATES})")
@@ -54,20 +58,32 @@ def table(out):
     lines.append(f"{'model':<{width}} " + " ".join(f"{v:>10}" for v in versions))
     for m in out["models"]:
         lines.append(f"{m:<{width}} " + " ".join(f"{number(out['values'][v][m]):>10}" for v in versions))
-    sizes = [s["size"] for s in next(iter(out["families"].values()))["pairs"][0]["at sizes"]]
-    head = ["pair", "difference", "SE", "low", "high", "separated", "seed rule", "MDD", "MDD_sim"]
-    head += [f"MDD at {n:,}" for n in sizes]
     for v, f in out["families"].items():
-        rows = [head]
-        for p in f["pairs"]:
-            seeds = {None: "n/a", True: "holds", False: "fails"}[p["seed rule"]]
-            mark = "identical" if p["identical"] else {1: "a > b", -1: "a < b", 0: "no"}[p["separated"]]
-            rows.append([f"{p['a']} - {p['b']}", *(number(p[x]) for x in ("difference", "se", "low", "high")), mark,
-                         seeds, number(p["MDD"]), number(p["MDD_sim"]), *(number(s["MDD"]) for s in p["at sizes"])])
-        widths = [max(len(r[c]) for r in rows) for c in range(len(head))]
-        lines += ["", f"{v}: simultaneous 95% intervals over {len(f['pairs'])} pairs, c* = {f['c']:.3f}"]
-        lines += ["  ".join(c.rjust(wd) if k else c.ljust(wd) for k, (c, wd) in enumerate(zip(r, widths))) for r in rows]
+        lines += pairs(f"{v}: simultaneous 95% intervals over {len(f['pairs'])} pairs", f)
+    if "top" in out:
+        t = out["top"]
+        lines += ["", f"Value per row of treating each model's top share of rows, from the scores of V6 and V11, less "
+                  f"{t['cost']:g} per treated row", ""]
+        lines.append(f"{'model':<{width}} " + " ".join(f"{s:>10g}" for s in t["shares"]))
+        for m in out["models"]:
+            lines.append(f"{m:<{width}} " + " ".join(f"{number(x):>10}" for x in t["values"][m]))
+        lines += pairs(f"Top shares: simultaneous 95% intervals over {len(t['pairs'])} differences", t, share=True)
     return "\n".join(lines)
+
+
+def pairs(title, f, share=False):
+    head = ["pair", *(["share"] if share else []), "difference", "SE", "low", "high", "separated", "seed rule", "MDD",
+            "MDD_sim", *(f"MDD at {s['size']:,}" for s in f["pairs"][0]["at sizes"])]
+    rows = [head]
+    for p in f["pairs"]:
+        seeds = {None: "n/a", True: "holds", False: "fails"}[p["seed rule"]]
+        mark = "identical" if p["identical"] else {1: "a > b", -1: "a < b", 0: "no"}[p["separated"]]
+        rows.append([f"{p['a']} - {p['b']}", *([f"{p['share']:g}"] if share else []),
+                     *(number(p[x]) for x in ("difference", "se", "low", "high")), mark,
+                     seeds, number(p["MDD"]), number(p["MDD_sim"]), *(number(s["MDD"]) for s in p["at sizes"])])
+    widths = [max(len(r[c]) for r in rows) for c in range(len(head))]
+    return ["", f"{title}, c* = {f['c']:.3f}"] + [
+        "  ".join(c.rjust(wd) if k else c.ljust(wd) for k, (c, wd) in enumerate(zip(r, widths))) for r in rows]
 
 
 def main(argv=None):
@@ -87,7 +103,7 @@ def main(argv=None):
     data = pd.read_csv(args.data, usecols=list(dict.fromkeys(needed)))
     try:
         out = compare(data, args.treatment, args.outcome, models, args.mu0, args.mu1, args.group, args.size,
-                      args.replicates, args.seed, args.processes, args.propensity, args.version)
+                      args.replicates, args.seed, args.processes, args.propensity, args.version, args.top, args.cost)
     except ValueError as error:
         p.error(str(error))
     print(json.dumps(out, indent=1) if args.json else table(out))

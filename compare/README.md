@@ -1,6 +1,6 @@
 # uplift-compare
 
-Compares uplift models on one randomised test set with a binary treatment and a binary outcome. Every row is taken to have had the same probability of treatment unless `--propensity` gives each row's own. For each model it computes eight versions of the Qini, uplift and RATE statistics, the ones this repository's study writes itself (V2*, V3, V4, V5, V6, V9, V10 and V11, defined under [Output](https://github.com/sHyanorn/uplift-checks/blob/main/compare/README.md#output)). For each version and each pair of models it gives the difference, its standard error from half-sample bootstrap replicates, a 95% interval that holds for all pairs of that version at once (max-|t|), and the smallest difference the test set detects with 80% power in a two-sided 5% test, also at planned test sizes. The code is copied from the study in [`ranking/`](https://github.com/sHyanorn/uplift-checks/tree/main/ranking), and a test requires the two to give equal values. "Section" below means a section of the study's registration, [`ranking/PREREGISTRATION.md`](https://github.com/sHyanorn/uplift-checks/blob/main/ranking/PREREGISTRATION.md).
+Compares uplift models on one randomised test set with a binary treatment and a binary outcome. Every row is taken to have had the same probability of treatment unless `--propensity` gives each row's own. For each model it computes eight versions of the Qini, uplift and RATE statistics, the ones this repository's study writes itself (V2*, V3, V4, V5, V6, V9, V10 and V11, defined under [Output](https://github.com/sHyanorn/uplift-checks/blob/main/compare/README.md#output)). For each version and each pair of models it gives the difference, its standard error from half-sample bootstrap replicates, a 95% interval that holds for all pairs of that version at once (max-|t|), and the smallest difference the test set detects with 80% power in a two-sided 5% test, also at planned test sizes. On request it also gives each model's value of treating the share of rows it scores highest, less a cost per treated row, with intervals for every pair at every share. The code is copied from the study in [`ranking/`](https://github.com/sHyanorn/uplift-checks/tree/main/ranking), and a test requires the two to give equal values. "Section" below means a section of the study's registration, [`ranking/PREREGISTRATION.md`](https://github.com/sHyanorn/uplift-checks/blob/main/ranking/PREREGISTRATION.md).
 
 ## Install
 
@@ -43,11 +43,33 @@ The input is a CSV file with a header row and one row per test row:
 | `--group` (optional) | rows with the same label are kept or left out together in each replicate, for example rows with identical features as in the study (Section 5.5); by default every row is its own group |
 | `--propensity` (optional) | each row's probability of treatment, above 0 and below 1, for a test set randomised with different probabilities, such as a coupon test with another treated share in each segment; the eight own versions then weight the rows by it, and the six library versions are left out ([Output](https://github.com/sHyanorn/uplift-checks/blob/main/compare/README.md#output)) |
 
-Other options: `--size N` (a planned test size, counted in groups, which are rows without `--group`; repeatable), `--replicates` (default 2,000), `--seed` (default 0), `--processes` (worker processes, default 1; more than 1 on Linux and macOS only), `--version` (described below). A bad value stops the command with the column, the row (counted from 0, header excluded) and the value. The command also stops when a half-sample lacks treated rows, control rows or outcomes of 1, since some statistic is then undefined; the test set is too small for this method.
+Other options: `--size N` (a planned test size, counted in groups, which are rows without `--group`; repeatable), `--replicates` (default 2,000), `--seed` (default 0), `--processes` (worker processes, default 1; more than 1 on Linux and macOS only), `--version`, `--top` and `--cost` (described below). A bad value stops the command with the column, the row (counted from 0, header excluded) and the value. The command also stops when a half-sample lacks treated rows, control rows or outcomes of 1, since some statistic is then undefined; the test set is too small for this method.
 
 Without `--propensity` the command first tests, for each model, whether the treated share is the same in every decile of its first score column, and stops when it differs, with the model and the shares: a model that ranks rows treated with probability 0.8 above rows treated with probability 0.2 would otherwise be separated from one that scores noise, with no difference in effect between them. The test is a Wald test of equal shares across the deciles, a tie block counted in the decile of its middle row, whose covariance counts each group as one unit; its statistic is referred to Hotelling's F with the number of groups, and it stops at p below 0.005 divided by the number of models ([`DECISIONS.md`](https://github.com/sHyanorn/uplift-checks/blob/main/DECISIONS.md) D014). With fewer groups than deciles there is no test, and the command stops and asks for the propensity column. On simulated data in which every row had the same probability it stopped 10 of 1,680 runs ([`simulation/shares.json`](https://github.com/sHyanorn/uplift-checks/blob/main/compare/simulation/shares.json)); a propensity column that holds the treated share in every row gives exactly the results of a run without it.
 
 `--version V6`, or `version="V6"` in `compare()`, reports only the values and the family of the version named, one of the eight, and leaves out the six library versions. Each version's intervals hold the 5% error for that version alone: in the 400 trials of [`DECISIONS.md`](https://github.com/sHyanorn/uplift-checks/blob/main/DECISIONS.md) D005 (a), where four models score noise, reading all eight raised the share of trials with a separated pair from 3.0% to 7.5% under each version to 10.5% under any of them ([`simulation/versions.json`](https://github.com/sHyanorn/uplift-checks/blob/main/compare/simulation/versions.json)), so a decision should rest on the version named before the run.
+
+`--top 0.1`, repeatable, or `top=[0.1]` in `compare()`, adds each model's value of treating the tenth of the rows it scores highest: the outcome gained per row of the test set by treating those rows and no others, estimated from the scores of V6 and V11 ([Output](https://github.com/sHyanorn/uplift-checks/blob/main/compare/README.md#output)). `--cost 0.02`, or `cost=0.02`, takes off the cost of each treated row in units of the outcome: with a purchase as the outcome, 0.02 means that treating a row costs what 0.02 purchases earn. The cost lowers every model's value at a share by the same amount, so the differences between models and their intervals do not depend on it. The pairs at all the shares form one family, whose intervals hold for all of them at once. With the example above and `--version V6 --top 0.1 --top 0.3 --cost 0.02`, the output ends with (Linux, numpy 2.5.5):
+
+```
+Value per row of treating each model's top share of rows, from the scores of V6 and V11, less 0.02 per treated row
+
+model        0.1        0.3
+A        0.01955    0.05107
+B        0.01823    0.04197
+C       0.006993    0.02211
+
+Top shares: simultaneous 95% intervals over 6 differences, c* = 2.570
+pair   share  difference        SE        low      high  separated  seed rule       MDD   MDD_sim
+A - B    0.1    0.001326  0.002435  -0.004931  0.007582         no      holds  0.006818  0.008302
+A - C    0.1     0.01256  0.002731   0.005543   0.01958      a > b      holds  0.007647  0.009312
+B - C    0.1     0.01123  0.002719   0.004247   0.01822      a > b      holds  0.007615  0.009272
+A - B    0.3    0.009104  0.003181  0.0009298   0.01728      a > b      holds  0.008908   0.01085
+A - C    0.3     0.02897  0.004313    0.01788   0.04005      a > b      holds   0.01208    0.0147
+B - C    0.3     0.01986  0.004324   0.008751   0.03097      a > b      holds   0.01211   0.01474
+```
+
+Treating the tenth of the rows that A scores highest is worth 0.0196 per row after the cost, 19.6 per 1,000 rows in units of the outcome. At a tenth A and B are not separated; at three tenths A gains 0.0091 per row more than B, with the interval [0.0009, 0.0173].
 
 From Python, `compare()` returns the dict that `--json` prints:
 
@@ -92,6 +114,8 @@ AIPW scores are `μ1 - μ0 + W (Y - μ1) / e - (1 - W) (Y - μ0) / (1 - e)` with
 | `MDD` | `2.80 SE`: the difference a two-sided 5% test of this pair alone detects with 80% power |
 | `MDD_sim` | `(c* + 0.84) SE`: the same within the version's simultaneous intervals |
 | `at sizes` | `MDD` and `MDD_sim` at each planned test size `n'`, counted in groups, scaled by `sqrt(G / n')` |
+
+`top`, with `--top`, holds the `shares`, the `cost` and each model's `values` at the shares, in their order. The value at share `s` is `(1/n) Σ_i a_i Γ_i - cost × s`, the budget value of Section 8 (H5) less the cost: `Γ_i` are the scores of V6 and V11, and `a_i` is 1 for the first `s n` rows by the model's first score column and 0 for the others, a tie block at the cut entering in proportion; each replicate recomputes it on its rows. At share 1 every model treats every row and has the same value, so its pairs are identical. `c` and `pairs` are those of one family over every pair at every share, the pairs of the first share first, each with its `share` and the fields above.
 
 The top level also gives the number of rows, treated rows and groups, the models, the number of score columns, replicates and seed, whether outcome predictions and treatment probabilities were given, and the versions of uplift-compare, numpy, pandas and, with the extra, causalml and scikit-uplift.
 

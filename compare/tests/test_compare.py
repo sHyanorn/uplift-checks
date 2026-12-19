@@ -126,6 +126,30 @@ def test_an_unknown_version_names_the_versions(data):
     assert str(error.value) == "version must be one of V2*, V3, V4, V5, V6, V9, V10, V11; got 'V7'"
 
 
+def test_top_shares_give_each_models_value_and_one_family_over_pairs_and_shares(data):
+    out = run(data, top=[0.1, 0.5, 1], cost=0.02)
+    top = out.pop("top")
+    assert out == run(data)
+    assert (top["shares"], top["cost"], list(top["values"])) == ([0.1, 0.5, 1.0], 0.02, list(MODELS))
+    pairs = [("A", "B"), ("A", "C"), ("B", "C")]
+    assert [(p["a"], p["b"], p["share"]) for p in top["pairs"]] == [(a, b, k) for k in (0.1, 0.5, 1.0) for a, b in pairs]
+    for p in top["pairs"]:
+        k = top["shares"].index(p["share"])
+        assert p["difference"] == pytest.approx(top["values"][p["a"]][k] - top["values"][p["b"]][k], abs=1e-15)
+        assert p["low"] <= p["difference"] <= p["high"] and p["MDD_sim"] == (top["c"] + 0.84) * p["se"]
+        assert p["identical"] == (p["share"] == 1)  # every model treats every row
+    w, y, mu0, mu1 = (data[c].to_numpy() for c in ("w", "y", "mu0", "mu1"))
+    gamma = mu1 - mu0 + w * (y - mu1) / w.mean() - (1 - w) * (y - mu0) / (1 - w.mean())
+    assert top["values"]["A"][2] == pytest.approx(gamma.mean() - 0.02, abs=1e-15)
+    # the cost moves every model's value at a share by the same amount and leaves the differences as they are
+    free = run(data, top=[0.1, 0.5, 1])["top"]
+    assert (free["pairs"], free["c"]) == (top["pairs"], top["c"])
+    for m in MODELS:
+        assert free["values"][m] == pytest.approx([v + 0.02 * k for v, k in zip(top["values"][m], top["shares"])], abs=1e-15)
+    alone = run(data, top=[0.1], version="V6")["top"]  # c* holds for every pair at every share at once
+    assert alone["pairs"][0]["se"] == top["pairs"][0]["se"] and alone["c"] <= top["c"]
+
+
 def test_processes_give_the_same_replicates(data, monkeypatch):
     if "fork" in multiprocessing.get_all_start_methods():
         assert run(data, processes=2) == run(data)
@@ -333,6 +357,10 @@ def bad(data, column, value, row=5):
     (lambda d: (d, {"seed": -1}), "seed must be a whole number of at least 0; got -1"),
     (lambda d: (d, {"processes": 0}), "processes must be a whole number of at least 1; got 0"),
     (lambda d: (d, {"sizes": [1000, 0.5]}), "a planned test size must be a whole number of at least 1; got 0.5"),
+    (lambda d: (d, {"top": [0.1, 0]}), "a top share must be above 0 and at most 1; got 0"),
+    (lambda d: (d, {"top": [1.5]}), "a top share must be above 0 and at most 1; got 1.5"),
+    (lambda d: (d, {"top": [0.1], "cost": -0.01}), "cost must be a finite number of at least 0; got -0.01"),
+    (lambda d: (d, {"cost": 0.5}), "cost 0.5 needs at least one top share to apply to"),
 ])
 def test_bad_input_names_the_column_and_value(data, change, message):
     frame, kwargs = change(data)

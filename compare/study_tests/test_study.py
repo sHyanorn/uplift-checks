@@ -9,7 +9,7 @@ import numpy as np
 import pandas as pd
 import pytest
 from uplift_ranking import propositions as P
-from uplift_ranking import results
+from uplift_ranking import resample, results
 from uplift_ranking.roles import groups
 from uplift_ranking.synthetic import rct, tied
 
@@ -71,3 +71,30 @@ def test_compare_equals_the_study(case):
         assert [p["seed values"] for p in pairs] == expected["seeds"]
         mdd = np.array([p["MDD"] for p in pairs])
         assert {"median": float(np.median(mdd)), "min": float(mdd.min()), "max": float(mdd.max())} == study["H4"]["MDD"][v]
+
+
+@pytest.mark.parametrize("case", [heavy_ties, no_ties_a_fifth_treated, duplicated_rows])
+def test_top_shares_equal_the_studys_budget_values(case):
+    """H5 (Section 8): each model's value of treating its top k n rows under AIPW scores, and under IPW scores without
+    outcome predictions, less cost k; the contrasts with R* and their marginal intervals from the same replicates."""
+    x, w, y, mu0, mu1, scores, unit = case()
+    mu0, mu1 = mu0.astype(float), mu1.astype(float)
+    group = groups(x)
+    study = results.unit_outputs(unit, scores, w, y, mu0, mu1, group, "S", replicates=30, processes=1)
+    perm = np.random.default_rng([20261115, 4, unit]).permutation(len(w))
+    point = resample.point_values([resample.Ranked(scores[m][0], w, y, mu0, mu1, perm) for m in P.MODELS])
+    frame = pd.DataFrame({"w": w, "y": y, "mu0": mu0, "mu1": mu1, "g": group.max() - group}
+                         | {f"{m} {s}": scores[m][s] for m in P.MODELS for s in range(5)})
+    columns = {m: [f"{m} {s}" for s in range(5)] for m in P.MODELS}
+    for scores_kind, mu in (("AIPW", {"mu0": "mu0", "mu1": "mu1"}), ("IPW", {})):
+        for cost in (0.0, 0.03):
+            top = compare(frame, "w", "y", columns, group="g", replicates=30, seed=unit, top=resample.BUDGETS, cost=cost,
+                          **mu)["top"]
+            assert top["shares"] == list(resample.BUDGETS)
+            for a, m in enumerate(P.MODELS):
+                assert top["values"][m] == [point[a, results.column(f"{scores_kind} {k}")] - cost * k for k in resample.BUDGETS]
+            against = {(p["b"], p["share"]): p for p in top["pairs"] if p["a"] == "S"}  # S - D; the study gives D - S
+            for item in study["H5"]:
+                p, expected = against[(item["model"], item["k"])], item[scores_kind]
+                assert -p["difference"] == expected["value"]
+                assert P.marginal_interval(-p["difference"], p["se"]) == (expected["low"], expected["high"])

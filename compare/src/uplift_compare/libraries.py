@@ -12,13 +12,13 @@ import pandas as pd
 from causalml.metrics import auuc_score, qini_score, rate_score
 from sklift.metrics import qini_auc_score, uplift_auc_score
 
-from .metrics import permuted_order
+from .metrics import LIBRARY, permuted_order
 
 VERSIONS = {name: version(name) for name in ("causalml", "scikit-uplift")}
 
 
-def library_versions(score, w, y, perm):
-    """V1, V2, V7, V8, V12, V13 (Section 5.2).
+def library_versions(score, w, y, perm, versions=LIBRARY):
+    """V1, V2, V7, V8, V12, V13 (Section 5.2), or those of them in `versions`.
 
     causalml uses the score only through pandas' default sort, which is not stable and orders tied
     rows differently on different CPU instruction sets. It gets a score column without ties instead:
@@ -29,11 +29,12 @@ def library_versions(score, w, y, perm):
     rank = np.empty(len(score))
     rank[permuted_order(score, perm)] = np.arange(len(score), 0, -1)
     frame = pd.DataFrame({"y": y, "w": w, "score": rank})
-    return {
-        "V1": float(qini_score(frame, normalize=True)["score"]),
-        "V2": float(qini_auc_score(y, score, w, negative_effect=True)),
-        "V7": float(auuc_score(frame, normalize=True)["score"]),
-        "V8": float(uplift_auc_score(y, score, w)),
-        "V12": float(rate_score(frame, weighting="autoc")["score"]),
-        "V13": float(rate_score(frame, weighting="qini")["score"]),
+    functions = {
+        "V1": lambda: qini_score(frame, normalize=True)["score"],
+        "V2": lambda: qini_auc_score(y, score, w, negative_effect=True),
+        "V7": lambda: auuc_score(frame, normalize=True)["score"],
+        "V8": lambda: uplift_auc_score(y, score, w),
+        "V12": lambda: rate_score(frame, weighting="autoc")["score"],
+        "V13": lambda: rate_score(frame, weighting="qini")["score"],
     }
+    return {v: float(functions[v]()) for v in versions}

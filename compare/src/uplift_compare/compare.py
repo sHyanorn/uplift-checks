@@ -24,6 +24,12 @@ except ModuleNotFoundError as error:  # the `libraries` extra is not installed
 
 REPLICATES = resample.REPLICATES
 SHARE_LEVEL = 0.005  # of the share test, over all models of a call (DECISIONS.md D014)
+LEFT_OUT = {  # versions left out for an outcome with values other than 0 and 1, and why (DECISIONS.md D020)
+    "V2*": "its perfect ranking needs an outcome of 0 or 1",
+    "V5": "it divides by q(1), which such an outcome can put near or below 0",
+    "V2": "scikit-uplift needs an outcome of 0 or 1",
+    "V8": "scikit-uplift needs an outcome of 0 or 1",
+}
 
 
 def _column(data, name, role):
@@ -55,6 +61,14 @@ def _finite(data, name, role):
     if bad.any():
         _first_bad(values, bad, role, name, "a finite number")
     return x
+
+
+def _outcome(data, name):
+    """The outcome and whether it is binary, every value 0 or 1; otherwise it is real-valued, every value a finite number."""
+    x = pd.to_numeric(_column(data, name, "outcome"), errors="coerce").to_numpy(dtype=float)
+    if np.isin(x[np.isfinite(x)], (0.0, 1.0)).all():
+        return _binary(data, name, "outcome"), True
+    return _finite(data, name, "outcome"), False
 
 
 def _probability(data, name):
@@ -93,7 +107,9 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
             seed=0, processes=1, propensity=None, version=None, top=(), cost=0):
     """Compare uplift models on one randomised test set.
 
-    `data`: a pandas DataFrame, one row per test row. `treatment`, `outcome`: names of 0/1 columns.
+    `data`: a pandas DataFrame, one row per test row. `treatment`: name of a 0/1 column. `outcome`: name of a 0/1
+    column or of a real-valued one, such as each row's margin, for which V2* and V5, and the library versions V2 and V8,
+    are not defined; the output's `left out` gives them with the reason (DECISIONS.md D020).
     `models`: model name -> its score columns (a name, or a list of names, seed 0 first); every model
     has the same number of columns, and with two or more the seed rule applies. `mu0`, `mu1`: optional
     outcome predictions under control and treatment; without them V6 and V11 use IPW scores. `group`:
@@ -147,9 +163,15 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
     w = _binary(data, treatment, "treatment")
     if w.min() == w.max():
         raise ValueError(f"treatment column {treatment!r} has only the value {w[0]}; both arms are needed")
-    y = _binary(data, outcome, "outcome")
+    y, binary = _outcome(data, outcome)
     if y.min() == y.max():
-        raise ValueError(f"outcome column {outcome!r} has only the value {y[0]}; both outcomes are needed")
+        raise ValueError(f"outcome column {outcome!r} has only the value {y[0]}; "
+                         + ("both outcomes are needed" if binary else "two values are needed"))
+    left_out = {} if binary else LEFT_OUT
+    if version in left_out:
+        raise ValueError(f"version {version} is not defined for outcome column {outcome!r}, which has values other than "
+                         f"0 and 1: {left_out[version]}")
+    own = [v for v in OWN if v not in left_out]
     scores = {m: [_finite(data, c, f"score of model {m}:") for c in columns[m]] for m in names}
     if mu0 is None:
         m0 = m1 = np.zeros(len(w))
@@ -184,9 +206,11 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
             replicated = resample.replicate_values(seed0, groups, seed, replicates, processes)
     except ZeroDivisionError:  # V2* of a replicate with no treated row or no outcome of 1
         replicated = None
-    if replicated is None or not np.isfinite(replicated).all():
-        raise ValueError(f"a half-sample of {n_groups // 2} of the {n_groups} groups lacks treated rows, control rows "
-                         "or outcomes of 1, so a statistic is undefined on it; the test set is too small")
+    reported = [OWN.index(v) for v in own] + list(range(len(OWN), len(OWN) + len(top)))
+    if replicated is None or not np.isfinite(replicated[..., reported]).all():
+        lacks = "treated rows, control rows or outcomes of 1" if binary else "treated rows or control rows"
+        raise ValueError(f"a half-sample of {n_groups // 2} of the {n_groups} groups lacks {lacks}, so a statistic is "
+                         "undefined on it; the test set is too small")
     del seed0
     seeds = np.array([point] + [resample.point_values(ranked(s)) for s in range(1, k)])
 
@@ -197,10 +221,13 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
            "treatment probabilities": e is not None,
            "software": software | (libraries.VERSIONS if library_versions else {}),
            "values": {v: {m: float(point[a, s]) for a, m in enumerate(names)} for s, v in enumerate(OWN)
-                      if version in (None, v)}}
+                      if v in own and version in (None, v)}}
+    library = [v for v in LIBRARY if v not in left_out]
     if library_versions:
-        lib = {m: libraries.library_versions(scores[m][0], w, y, perm) for m in names}
-        out["values"] |= {v: {m: lib[m][v] for m in names} for v in LIBRARY}
+        lib = {m: libraries.library_versions(scores[m][0], w, y, perm, library) for m in names}
+        out["values"] |= {v: {m: lib[m][v] for m in names} for v in library}
+    if left_out and version is None:
+        out["left out"] = {v: reason for v, reason in left_out.items() if v in OWN or library_versions}
 
     pairs = list(itertools.combinations(range(len(names)), 2))
     i, j = [a for a, _ in pairs], [b for _, b in pairs]
@@ -222,7 +249,7 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
                                        "MDD_sim": float(resample.at_size(mdd_sim, n_groups, n))} for n in sizes]})
         return {"c": f["c"], "pairs": rows}
 
-    out["families"] = {v: family([s]) for s, v in enumerate(OWN) if version in (None, v)}
+    out["families"] = {v: family([s]) for s, v in enumerate(OWN) if v in own and version in (None, v)}
     if top:
         shares = family(range(len(OWN), len(OWN) + len(top)))
         out["top"] = {"shares": top, "cost": cost,

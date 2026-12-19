@@ -21,7 +21,8 @@ def parser():
     p = argparse.ArgumentParser(prog="uplift-compare", description="Compare uplift models on one randomised test set.")
     p.add_argument("data", help="CSV file with a header row, one row per test row")
     p.add_argument("--treatment", required=True, metavar="COLUMN", help="treatment, 0 or 1")
-    p.add_argument("--outcome", required=True, metavar="COLUMN", help="outcome, 0 or 1")
+    p.add_argument("--outcome", required=True, metavar="COLUMN",
+                   help="outcome, 0 or 1, or a real value such as a margin, for which some versions are left out")
     p.add_argument("--model", required=True, action="append", type=model, metavar="NAME=COLUMN[,COLUMN...]",
                    help="a model's score columns, seed 0 first; repeat for each model")
     p.add_argument("--mu0", metavar="COLUMN", help="predicted outcome under control (with --mu1)")
@@ -53,6 +54,9 @@ def table(out):
              f"{out['replicates']} replicates, seed {out['seed']}; V6 and V11 use "
              + ("AIPW scores" if out["outcome predictions"] else "IPW scores (no mu0, mu1)")
              + ("; rows weighted by their probability of treatment" if out["treatment probabilities"] else ""), ""]
+    if "left out" in out:
+        lines.insert(1, "Outcome with values other than 0 and 1, so left out: "
+                     + "; ".join(f"{v} ({reason})" for v, reason in out["left out"].items()))
     versions = list(out["values"])
     width = max(len(m) for m in out["models"] + ["model"])
     lines.append(f"{'model':<{width}} " + " ".join(f"{v:>10}" for v in versions))

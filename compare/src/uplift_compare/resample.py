@@ -3,8 +3,9 @@
 Copied from ranking/src/uplift_ranking/resample.py at 2c8dcb0, with the budget values of H5 at the shares
 given (`top`) from the scores of V6 and V11 only, without the unused `interval` and `separated`, with
 `family` from propositions.py, with each call's models passed to its own workers in place of a module
-variable, with row weights from a propensity when one is given, and with the test of the treated share
-that compare() runs before the replicates (`share_test`). Each
+variable, with row weights from a propensity when one is given, with V2* and V5 left as NaN for an outcome
+with values other than 0 and 1, and with the test of the treated share that compare() runs before the
+replicates (`share_test`). Each
 model is ranked once on the full set of rows. A replicate keeps a subset of the rows in that ranking,
 and every statistic is recomputed on it (including the treated share and the perfect curve of V2*) from
 cumulative sums over the kept rows.
@@ -47,11 +48,13 @@ class Ranked:
     With `propensity`, each row's probability of treatment e, every count of rows and sum of outcomes is weighted:
     a treated row by s / e and a control row by (1 - s) / (1 - e), s the treated share of all rows. Positions in
     the ranking still count rows. `top`: shares of the rows; after STATISTICS, statistics() gives the value of
-    treating each share of the rows with the highest scores (H5).
+    treating each share of the rows with the highest scores (H5). With an outcome other than 0 or 1, V2* and V5 are
+    NaN (DECISIONS.md D020).
     """
 
     def __init__(self, score, w, y, mu0, mu1, perm, propensity=None, top=()):
         w, y = w.astype(float), y.astype(float)
+        self.binary = bool(np.isin(y, (0.0, 1.0)).all())
         self.top = np.array(top, dtype=float)
         self.weighted = propensity is not None
         weight = np.where(w == 1, w.mean() / propensity, (1 - w.mean()) / (1 - propensity)) if self.weighted else 1.0
@@ -85,11 +88,15 @@ class Ranked:
 
         q = (y_t - y_c * ratio(n_t, n_c)) / n
         v3 = area(k / n, q)
-        # The perfect ranking: treated responders first, control responders last; its blocks are as wide as their
-        # weight, which is their number of rows without a propensity.
-        total = treated + n_c[-1]
-        perfect_k = np.array([y_t[-1], total - y_c[-1], total])
-        perfect_q = np.array([y_t[-1], y_t[-1], y_t[-1] - y_c[-1] * ratio(treated, n_c[-1])]) / total
+        if self.binary:
+            # The perfect ranking: treated responders first, control responders last; its blocks are as wide as their
+            # weight, which is their number of rows without a propensity.
+            total = treated + n_c[-1]
+            perfect_k = np.array([y_t[-1], total - y_c[-1], total])
+            perfect_q = np.array([y_t[-1], y_t[-1], y_t[-1] - y_c[-1] * ratio(treated, n_c[-1])]) / total
+            v2, v5 = v3 / area(perfect_k / total, perfect_q), ratio(v3, q[-1])
+        else:
+            v2 = v5 = math.nan
         v9 = area(k / n, (ratio(y_t, n_t) - ratio(y_c, n_c)) * k / n)
 
         # Tie blocks at their mean gamma, summed row by row in closed form: block b holds rows
@@ -122,7 +129,7 @@ class Ranked:
         # H5: (1/n) times the sum of the scores of V6 and V11 over the first share x n rows, the row or tie block at the
         # cut in proportion. Each row's weight in the share times its score is summed in the order of the rows in the
         # data, so models that treat the same rows have equal values.
-        return np.array([v3 / area(perfect_k / total, perfect_q), v3, v4, ratio(v3, q[-1]), v6, v9, v10, v11,
+        return np.array([v2, v3, v4, v5, v6, v9, v10, v11,
                          *self._top_values(kept, at)])
 
     def _top_values(self, kept, at):

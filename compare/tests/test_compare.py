@@ -219,6 +219,17 @@ def test_a_script_given_on_stdin_stops_before_starting_workers(tmp_path):
                                             "script from a file or use processes=1"), last
 
 
+def test_an_unguarded_script_stops_with_a_runtime_error(tmp_path):
+    """The fork server runs the script's top level, whose call of compare() cannot start processes there."""
+    if "forkserver" not in multiprocessing.get_all_start_methods():
+        pytest.skip("no forkserver start method on this platform")
+    path = tmp_path / "unguarded.py"
+    path.write_text(textwrap.dedent(SCRIPT.format(guard="if True:")))
+    run = subprocess.run([sys.executable, str(path)], text=True, capture_output=True, cwd=tmp_path, timeout=120)
+    last = run.stderr.strip().splitlines()[-1]
+    assert run.returncode == 1 and last.startswith("RuntimeError: the worker processes did not start"), last
+
+
 def test_concurrent_calls_give_the_results_of_serial_calls():
     inputs = [example(rows=1000, seed=s) for s in (5, 6)]
     serial = [run(d, replicates=100) for d in inputs]

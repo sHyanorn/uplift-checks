@@ -211,8 +211,12 @@ def replicate_values(models, group, unit, replicates=REPLICATES, processes=1):
         saved = [_save(vars(model), directory, f"model{m}") for m, model in enumerate(models)]
         group = _save(group, directory, "group")
         jobs = [(group, *job[1:]) for job in jobs]
-        with multiprocessing.get_context("forkserver").Pool(processes, _keep_models, (saved,)) as pool:
-            return np.concatenate(pool.map(_worker_replicates, jobs))
+        try:
+            with multiprocessing.get_context("forkserver").Pool(processes, _keep_models, (saved,)) as pool:
+                return np.concatenate(pool.map(_worker_replicates, jobs))
+        except (EOFError, ConnectionError) as error:  # the fork server stopped
+            raise RuntimeError('the worker processes did not start; the usual cause is a script that calls compare() '
+                               'with processes above 1 outside `if __name__ == "__main__":`') from error
     finally:
         shutil.rmtree(directory)
 

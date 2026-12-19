@@ -145,3 +145,9 @@ Decisions about the code outside the registration. Changes to the registered stu
 - Decision: D016's option is renamed `--primary` in the command and `primary` in `compare()`, with the same values and output, and `uplift-compare --version` prints the package's version, as `--version` does in most command-line programs. The rename comes before the first release that has the option, 0.4.0.
 - Rationale: With `--version` naming a statistic, `uplift-compare --version` stopped with "expected one argument", and the command had no way to show which release is installed. After a release, the rename would break every command that uses the option.
 - Alternatives: keeping `--version` and adding `-V` for the package's version, which leaves the common spelling with another meaning; renaming the option only in the command, which gives one choice two names.
+
+## D022 The command prints the time left after the first replicates
+- Date: 2026-12-19
+- Decision: `replicate_values` runs the first 1% of the replicates, at least one per process, as a batch of its own, and when it is done gives the time the others are expected to take to the logger `uplift_compare` at level INFO. The command sends that logger to standard error, so a run prints one line there and its standard output is unchanged; from Python the line shows only where the caller's logging shows INFO. The estimate uses the seconds the batch took inside its worker, so the start of the fork server does not enter it.
+- Rationale: At 4,200,000 rows the default 2,000 replicates take about 102 minutes in one process, and the command printed nothing until the end.
+- Alternatives: a progress bar, which needs a dependency or redraws a line; printing from `compare()` itself, which would write to the standard error of every service that calls it.

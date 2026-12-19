@@ -2,7 +2,9 @@
 
 import argparse
 import json
+import logging
 import os
+import sys
 from importlib import metadata
 
 import pandas as pd
@@ -119,11 +121,18 @@ def main(argv=None):
     data = read(p, args.data, usecols=list(dict.fromkeys(needed)))
     if data.empty:
         p.error(f"{args.data} has a header row and no rows below it")
+    log, progress = logging.getLogger("uplift_compare"), logging.StreamHandler(sys.stderr)  # the time left
+    level = log.level
+    log.addHandler(progress)
+    log.setLevel(logging.INFO)
     try:
         out = compare(data, args.treatment, args.outcome, models, args.mu0, args.mu1, args.group, args.size,
                       args.replicates, args.seed, args.processes, args.propensity, args.primary, args.top, args.cost)
     except ValueError as error:
         p.error(str(error))
+    finally:
+        log.removeHandler(progress)
+        log.setLevel(level)
     print(json.dumps(out, indent=1) if args.json else table(out))
 
 

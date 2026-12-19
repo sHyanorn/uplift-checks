@@ -1,5 +1,8 @@
 import json
 import multiprocessing
+import re
+import subprocess
+import sys
 from importlib.metadata import version
 
 import numpy as np
@@ -143,6 +146,15 @@ def test_a_stray_value_shows_with_a_named_version(path, tmp_path, capsys):
     printed = json.loads(capsys.readouterr().out)
     assert printed["first value other than 0 and 1"] == {"row": 17, "value": 2.0}
     assert list(printed["left out"]) == ["V2*", "V5"] and list(printed["values"]) == ["V6"]
+
+
+def test_a_run_prints_the_time_left_to_stderr_after_its_first_replicates(path):
+    args = [str(path), *ARGS[:-4], "--replicates", "200", "--seed", "3"]
+    run = subprocess.run([sys.executable, "-m", "uplift_compare.cli", *args], capture_output=True, text=True, check=True)
+    assert re.fullmatch(r"200 replicates: about \d+ (s|min) left, from the time of the first 2\n", run.stderr), run.stderr
+    models = {m: [f"{m.lower()}{s}" for s in range(3)] for m in "ABC"}
+    out = compare(pd.read_csv(path), "w", "y", models, "mu0", "mu1", sizes=[100_000], replicates=200, seed=3)
+    assert run.stdout == cli.table(out) + "\n"
 
 
 def test_missing_file(tmp_path, capsys):

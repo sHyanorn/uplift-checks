@@ -12,10 +12,12 @@ cumulative sums over the kept rows.
 """
 
 import itertools
+import logging
 import math
 import multiprocessing
 import shutil
 import tempfile
+import time
 from concurrent.futures import ProcessPoolExecutor
 from concurrent.futures.process import BrokenProcessPool
 from pathlib import Path
@@ -25,6 +27,7 @@ import numpy as np
 from .metrics import OWN, area, permuted_order, ratio, tie_blocks
 
 REPLICATES = 2000
+log = logging.getLogger("uplift_compare")
 STATISTICS = OWN
 PERCENT = np.arange(1, 101) / 100
 
@@ -153,12 +156,27 @@ class Ranked:
 
 
 def _replicates(models, job):
+    """The replicates of `job` and the seconds they took."""
     group, unit, start, stop = job
+    began = time.perf_counter()
     out = np.empty((stop - start, len(models), len(STATISTICS) + len(models[0].top)))
     for i, r in enumerate(range(start, stop)):
         rows = replicate_rows(group, unit, r)
         out[i] = [model.statistics(rows) for model in models]
-    return out
+    return out, time.perf_counter() - began
+
+
+def _gather(results, replicates, first, processes):
+    """The replicates of every job in order, logging the time left once the first job is done. The first `processes`
+    jobs hold the first `first` replicates and run at once."""
+    out = []
+    for values, seconds in results:
+        if not out and first < replicates:
+            left = seconds / len(values) * (replicates - first) / processes
+            log.info(f"{replicates:,} replicates: about {f'{left:.0f} s' if left < 120 else f'{left / 60:.0f} min'} left, "
+                     f"from the time of the first {first:,}")
+        out.append(values)
+    return np.concatenate(out)
 
 
 _worker_models = None
@@ -211,12 +229,15 @@ def replicate_values(models, group, unit, replicates=REPLICATES, processes=1):
     maps read-only, so the workers share their pages and calls in other threads do not touch them. The
     directory is removed when the call returns or raises, also when a worker fails; a process killed by a
     signal leaves it, under a name that starts with uplift-compare-. Workers run numpy only, and every
-    replicate's value is fixed by its index, whatever the number of processes.
+    replicate's value is fixed by its index, whatever the number of processes. When the first replicates are
+    done, the time left goes to the logger `uplift_compare` at level INFO.
     """
-    bounds = np.linspace(0, replicates, 4 * processes + 1).astype(int)
+    first = min(replicates, max(processes, replicates // 100))  # a short first batch, timed to tell the time left
+    bounds = np.r_[np.linspace(0, first, processes + 1).astype(int), np.linspace(first, replicates, 4 * processes + 1)
+                   .astype(int)[1:]]
     jobs = [(group, unit, a, b) for a, b in itertools.pairwise(bounds) if b > a]
     if processes == 1:
-        return np.concatenate([_replicates(models, job) for job in jobs])
+        return _gather((_replicates(models, job) for job in jobs), replicates, first, processes)
     directory = tempfile.mkdtemp(prefix="uplift-compare-")
     try:
         saved = [_save(vars(model), directory, f"model{m}") for m, model in enumerate(models)]
@@ -224,7 +245,7 @@ def replicate_values(models, group, unit, replicates=REPLICATES, processes=1):
         jobs = [(group, *job[1:]) for job in jobs]
         try:
             with ProcessPoolExecutor(processes, multiprocessing.get_context("forkserver"), _keep_models, (saved,)) as pool:
-                return np.concatenate(list(pool.map(_worker_replicates, jobs)))
+                return _gather(pool.map(_worker_replicates, jobs), replicates, first, processes)
         except (EOFError, ConnectionError, BrokenProcessPool) as error:  # the fork server or a worker stopped
             raise RuntimeError("the worker processes did not start; the usual cause is the calling script's top level, "
                                "which the fork server runs again: put all of the script's work, such as reading data, "

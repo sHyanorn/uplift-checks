@@ -359,6 +359,22 @@ def test_fewer_groups_than_deciles_stop_the_comparison():
     assert out["groups"] == 8
 
 
+def test_the_share_test_level_is_divided_by_the_number_of_models(data, monkeypatch):
+    monkeypatch.setattr(resample, "share_test", lambda score, w, group: (np.full(10, 0.5), 0.004))
+    run(data, {"A": "a0", "B": "b0"})  # p = 0.004 is not below 0.005 / 2
+    monkeypatch.setattr(resample, "share_test", lambda score, w, group: (np.full(10, 0.5), 0.002))
+    with pytest.raises(ValueError, match=r"model A's score \(p = 0.002 < 0.0025\)"):
+        run(data, {"A": "a0", "B": "b0"})
+
+
+@pytest.mark.parametrize("groups", [2, 7, 40])
+def test_each_group_is_in_about_half_of_the_replicates(groups):
+    group = np.repeat(np.arange(groups), 3)
+    drawn = np.sum([resample.replicate_rows(group, 0, r) for r in range(1000)], axis=0)[::3] / 1000
+    half = (groups // 2) / groups
+    assert np.all(np.abs(drawn - half) < 5 * np.sqrt(half * (1 - half) / 1000)), drawn
+
+
 @pytest.mark.parametrize("x, d1, d2, p", [(3.0, 1, 1, 0.33333333333333337), (2.5, 9, 11, 0.07709862728634104),
                                           (4.0, 9, 31, 0.001793238348611134), (1.0, 3, 5, 0.4648547899936351),
                                           (0.2, 9, 30, 0.9923015901259362), (50.0, 9, 3558203, 2.9073840245827037e-91),

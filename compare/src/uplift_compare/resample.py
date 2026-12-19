@@ -41,7 +41,8 @@ class Ranked:
 
     With `propensity`, each row's probability of treatment e, every count of rows and sum of outcomes is weighted:
     a treated row by s / e and a control row by (1 - s) / (1 - e), s the treated share of all rows. Positions in
-    the ranking still count rows. `top`: shares of the rows whose value of being treated first follows STATISTICS.
+    the ranking still count rows. `top`: shares of the rows; after STATISTICS, statistics() gives the value of
+    treating each share of the rows with the highest scores (H5).
     """
 
     def __init__(self, score, w, y, mu0, mu1, perm, propensity=None, top=()):
@@ -143,15 +144,16 @@ def _worker_replicates(job):
 def replicate_values(models, group, unit, replicates=REPLICATES, processes=1):
     """Array (replicate, model, statistic) for a list of Ranked models on the same rows.
 
-    Workers are forked so that they share the ranked columns with this process; each pool's workers
-    hold that call's models, so calls in other threads do not touch them. They run numpy only, and
-    every replicate's value is fixed by its index, whatever the number of processes.
+    Workers start from a fork server, a process without threads, since a fork of the calling process
+    can deadlock when it has threads (Python 3.12 and later warn of it) and on macOS. Each pool's
+    workers receive a copy of that call's models, so calls in other threads do not touch them. They
+    run numpy only, and every replicate's value is fixed by its index, whatever the number of processes.
     """
     bounds = np.linspace(0, replicates, 4 * processes + 1).astype(int)
     jobs = [(group, unit, a, b) for a, b in zip(bounds[:-1], bounds[1:]) if b > a]
     if processes == 1:
         return np.concatenate([_replicates(models, job) for job in jobs])
-    with multiprocessing.get_context("fork").Pool(processes, _keep_models, (models,)) as pool:
+    with multiprocessing.get_context("forkserver").Pool(processes, _keep_models, (models,)) as pool:
         return np.concatenate(pool.map(_worker_replicates, jobs))
 
 

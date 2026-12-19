@@ -11,6 +11,7 @@ Notable changes to `uplift-compare`, in the form of [Keep a Changelog](https://k
 
 ### Changed
 
+- Breaking: with `processes` above 1, worker processes start from a fork server in place of a fork of the calling process, which can deadlock when that process has threads (Python 3.12 and later warn of it) and on macOS. A script that calls `compare()` with more than one process must do so under `if __name__ == "__main__":`, and each worker holds its own copy of the ranked scores, 114 MiB per model per million rows (D019)
 - The `libraries` extra allows scikit-uplift 0.6.0 to 0.7.1, where it required 0.6.0, so that it installs next to the current release. V2 and V8 have the same values under both on the data of the tests (D018)
 
 ## [0.3.0] - 2026-12-19

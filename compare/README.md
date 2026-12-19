@@ -81,6 +81,8 @@ out = compare(pd.read_csv("example.csv"), "w", "y", {"A": ["a0", "a1", "a2"], "B
               mu0="mu0", mu1="mu1", sizes=[1_000_000])
 ```
 
+With `processes` above 1, the worker processes start from a fork server, which imports the script that runs `compare()`; a script therefore calls it under `if __name__ == "__main__":`, or Python stops with a RuntimeError that says so.
+
 ## Output
 
 `values` holds each model's value of each version on its first score column, or of the version named with `--version`. The versions are those of Section 5.2; `n` is the number of rows, rows are ranked by score with tied rows as one block, and `N_T(k)`, `N_C(k)`, `Y_T(k)`, `Y_C(k)` count treated rows, control rows and their outcomes among the first `k`.
@@ -144,11 +146,11 @@ Measured on Linux (WSL2 on an Intel Core Ultra 7 256V, Python 3.14.6, numpy 2.5.
 | 4,200,000 | 1 | 0.146 | 630 | 16.3 | 4,118 |
 | 4,200,000 | 4 | 0.071 | 319 | 17.6 | 4,118 |
 
-The replicates take over 90% of the time spent in `compare()`. The test of the treated share, added after these runs, takes about 1.4 seconds per model at 4,200,000 rows outside the replicates (on another Linux machine). Each replicate does the same work, so the default 2,000 replicates take ten times as long in that part: at 4,200,000 rows about 102 minutes in one process and 50 in four. Worker processes add their own memory to that of the largest process: at 4,200,000 rows with four processes, the memory available to the Linux system fell by at least 5.2 GiB.
+The replicates take over 90% of the time spent in `compare()`. The test of the treated share, added after these runs, takes about 1.4 seconds per model at 4,200,000 rows outside the replicates (on another Linux machine). Each replicate does the same work, so the default 2,000 replicates take ten times as long in that part: at 4,200,000 rows about 102 minutes in one process and 50 in four. Worker processes add their own memory to that of the largest process: at 4,200,000 rows with four processes, the memory available to the Linux system fell by at least 5.2 GiB. In these runs the workers were forked from the calling process and shared its ranked scores. They now start from a fork server, and each holds its own copy, 114 MiB per model per million rows (137 with a propensity): about 9.4 GiB more for four workers on five models of 4,200,000 rows (DECISIONS.md D019). On the example of 20,000 rows, starting four workers takes 0.4 seconds, 0.2 more than forking them.
 
 ## Limits
 
-- On Windows replicates run in one process: Windows has no fork.
+- On Windows replicates run in one process: Windows has no fork server.
 - numpy's random generator does not promise the same stream across numpy versions, so c*, the standard errors, and V4 and the causalml versions on tied scores can differ between numpy versions by Monte Carlo error.
 - The code is a copy: a later change to the study is not carried over, and the equality test is run only at the study's locked package versions.
 - The `libraries` versions are point values on the first score column.

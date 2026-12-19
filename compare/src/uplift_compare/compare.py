@@ -98,7 +98,8 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
     optional column of resampling-group labels (rows that must be drawn together); by default every
     row is its own group. `sizes`: planned test sizes for the detectable differences, counted in groups
 (rows, when every row is its own group). `seed` takes the
-    unit's place in the study's random keys. `processes` > 1 forks workers (Linux and macOS). `propensity`:
+    unit's place in the study's random keys. `processes` > 1 starts workers from a fork server (Linux and macOS),
+    which imports the calling script, so a script calls compare() under `if __name__ == "__main__":`. `propensity`:
     optional column of each row's probability of treatment, which weights the rows in the eight own versions; the
     library versions, which take no weights, are then left out. Without it every row is taken to have had the same
     probability, and compare() stops when the treated share differs between the deciles of a model's score
@@ -129,8 +130,8 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
     if cost and not top:
         raise ValueError(f"cost {cost!r} needs at least one top share to apply to")
     cost = float(cost)
-    if processes > 1 and "fork" not in multiprocessing.get_all_start_methods():
-        raise ValueError(f"processes={processes} needs the fork start method, which this platform lacks; use 1")
+    if processes > 1 and "forkserver" not in multiprocessing.get_all_start_methods():
+        raise ValueError(f"processes={processes} needs the forkserver start method, which this platform lacks; use 1")
 
     w = _binary(data, treatment, "treatment")
     if w.min() == w.max():

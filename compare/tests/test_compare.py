@@ -1,5 +1,6 @@
 import multiprocessing
 import threading
+import warnings
 from importlib.metadata import version
 
 import numpy as np
@@ -151,11 +152,29 @@ def test_top_shares_give_each_models_value_and_one_family_over_pairs_and_shares(
 
 
 def test_processes_give_the_same_replicates(data, monkeypatch):
-    if "fork" in multiprocessing.get_all_start_methods():
+    if "forkserver" in multiprocessing.get_all_start_methods():
         assert run(data, processes=2) == run(data)
     monkeypatch.setattr(multiprocessing, "get_all_start_methods", lambda: ["spawn"])
-    with pytest.raises(ValueError, match="processes=2 needs the fork start method"):
+    with pytest.raises(ValueError, match="processes=2 needs the forkserver start method"):
         run(data, processes=2)
+
+
+def test_processes_do_not_fork_a_process_with_threads(data):
+    """Python 3.12 and later warn that fork() in a process with threads, such as a service, may deadlock the child."""
+    if "forkserver" not in multiprocessing.get_all_start_methods():
+        pytest.skip("no forkserver start method on this platform")
+    stop = threading.Event()
+    thread = threading.Thread(target=stop.wait)
+    thread.start()
+    try:
+        with warnings.catch_warnings(record=True) as caught:  # an "error" filter does not raise this warning
+            warnings.simplefilter("always")
+            out = run(data, processes=2)
+    finally:
+        stop.set()
+        thread.join()
+    assert [str(w.message) for w in caught if w.category is DeprecationWarning and "fork" in str(w.message)] == []
+    assert out == run(data)
 
 
 def test_concurrent_calls_give_the_results_of_serial_calls():

@@ -111,7 +111,7 @@ def test_example_columns(path):
 
 
 def test_processes(path, capsys, monkeypatch):
-    if "fork" in multiprocessing.get_all_start_methods():
+    if "forkserver" in multiprocessing.get_all_start_methods():
         outputs = []
         for p in ("1", "2"):
             cli.main([str(path), *ARGS, "--processes", p, "--json"])
@@ -120,4 +120,4 @@ def test_processes(path, capsys, monkeypatch):
     monkeypatch.setattr(multiprocessing, "get_all_start_methods", lambda: ["spawn"])
     with pytest.raises(SystemExit):
         cli.main([str(path), *ARGS, "--processes", "2"])
-    assert "processes=2 needs the fork start method, which this platform lacks; use 1" in capsys.readouterr().err
+    assert "processes=2 needs the forkserver start method, which this platform lacks; use 1" in capsys.readouterr().err

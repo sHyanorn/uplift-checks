@@ -220,8 +220,8 @@ def test_detectable_differences():
 
 
 def test_parallel_replicates_equal_serial_ones():
-    if "fork" not in resample.multiprocessing.get_all_start_methods():
-        pytest.skip("no fork start method on this platform")
+    if "forkserver" not in resample.multiprocessing.get_all_start_methods():
+        pytest.skip("no forkserver start method on this platform")
     x, w, y, mu0, mu1 = rct(1500, 2)
     models = [resample.Ranked(mu1 - mu0 + 0.1 * x[:, k], w, y, mu0, mu1, np.arange(1500)) for k in range(2)]
     serial = resample.replicate_values(models, np.arange(1500), unit=1, replicates=12)

@@ -151,6 +151,21 @@ def test_missing_file(tmp_path, capsys):
     assert "none.csv is not a file" in capsys.readouterr().err
 
 
+@pytest.mark.parametrize("content, cause", [
+    (b"", "is empty: it has no header row"),
+    ("w,y,a0,b0\n1,0,0.5,0.2\n0,1,0.1,0.3\n".encode("utf-16"), "is not UTF-8 text; save it as UTF-8"),
+    ("w,y,a0,b0,é\n1,0,0.5,0.2,1\n".encode("latin-1"), "is not UTF-8 text; save it as UTF-8"),
+    ("w,y,a0,b0\n1,0,0.5,0.2\n0,1,0.1,é\n".encode("latin-1"), "is not UTF-8 text; save it as UTF-8"),
+    (b"w,y,a0,b0\n", "has a header row and no rows below it"),
+])
+def test_a_bad_file_names_the_file_and_the_cause(tmp_path, capsys, content, cause):
+    file = tmp_path / "bad.csv"
+    file.write_bytes(content)
+    with pytest.raises(SystemExit) as stop:
+        cli.main([str(file), "--treatment", "w", "--outcome", "y", "--model", "A=a0", "--model", "B=b0"])
+    assert stop.value.code == 2 and capsys.readouterr().err.splitlines()[-1] == f"uplift-compare: error: {file} {cause}"
+
+
 def test_example_columns(path):
     data = pd.read_csv(path)
     assert list(data.columns[:4]) == ["w", "y", "mu0", "mu1"] and len(data) == 2000

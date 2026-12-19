@@ -93,6 +93,15 @@ def pairs(title, f, share=False):
         "  ".join(c.rjust(wd) if k else c.ljust(wd) for k, (c, wd) in enumerate(zip(r, widths))) for r in rows]
 
 
+def read(p, path, **options):
+    try:
+        return pd.read_csv(path, **options)
+    except pd.errors.EmptyDataError:
+        p.error(f"{path} is empty: it has no header row")
+    except UnicodeDecodeError:
+        p.error(f"{path} is not UTF-8 text; save it as UTF-8")
+
+
 def main(argv=None):
     p = parser()
     args = p.parse_args(argv)
@@ -103,11 +112,13 @@ def main(argv=None):
     needed += [c for c in (args.mu0, args.mu1, args.group, args.propensity) if c is not None]
     if not os.path.isfile(args.data):
         p.error(f"{args.data} is not a file")
-    header = pd.read_csv(args.data, nrows=0).columns
+    header = read(p, args.data, nrows=0).columns
     missing = [c for c in dict.fromkeys(needed) if c not in header]
     if missing:
         p.error(f"{args.data} has no column {missing[0]!r}")
-    data = pd.read_csv(args.data, usecols=list(dict.fromkeys(needed)))
+    data = read(p, args.data, usecols=list(dict.fromkeys(needed)))
+    if data.empty:
+        p.error(f"{args.data} has a header row and no rows below it")
     try:
         out = compare(data, args.treatment, args.outcome, models, args.mu0, args.mu1, args.group, args.size,
                       args.replicates, args.seed, args.processes, args.propensity, args.primary, args.top, args.cost)

@@ -225,8 +225,9 @@ def replicate_values(models, group, unit, replicates=REPLICATES, processes=1):
             with ProcessPoolExecutor(processes, multiprocessing.get_context("forkserver"), _keep_models, (saved,)) as pool:
                 return np.concatenate(list(pool.map(_worker_replicates, jobs)))
         except (EOFError, ConnectionError, BrokenProcessPool) as error:  # the fork server or a worker stopped
-            raise RuntimeError('the worker processes did not start; the usual cause is a script that calls compare() '
-                               'with processes above 1 outside `if __name__ == "__main__":`') from error
+            raise RuntimeError("the worker processes did not start; the usual cause is the calling script's top level, "
+                               "which the fork server runs again: put all of the script's work, such as reading data, "
+                               'calling compare() and using its result, under `if __name__ == "__main__":`') from error
     finally:
         shutil.rmtree(directory)
 

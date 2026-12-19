@@ -232,6 +232,20 @@ def test_an_unguarded_script_stops_with_a_runtime_error(tmp_path):
     assert run.returncode == 1 and errors[-1].startswith("RuntimeError: the worker processes did not start"), errors
 
 
+def test_a_script_whose_top_level_fails_in_the_fork_server_is_named_as_the_cause(tmp_path):
+    """The fork server runs the script's top level again, here a line after the guard that uses compare()'s result."""
+    if "forkserver" not in multiprocessing.get_all_start_methods():
+        pytest.skip("no forkserver start method on this platform")
+    path = tmp_path / "after.py"
+    path.write_text(textwrap.dedent(SCRIPT.format(guard='if __name__ == "__main__":')) + 'print(out["rows"])\n')
+    run = subprocess.run([sys.executable, str(path)], text=True, capture_output=True, cwd=tmp_path, timeout=120)
+    errors = [line for line in run.stderr.splitlines() if re.match(r"[\w.]+(Error|Pool): ", line)]
+    assert run.returncode == 1 and errors[-1] == (
+        "RuntimeError: the worker processes did not start; the usual cause is the calling script's top level, which the "
+        "fork server runs again: put all of the script's work, such as reading data, calling compare() and using its "
+        'result, under `if __name__ == "__main__":`'), errors
+
+
 def test_concurrent_calls_give_the_results_of_serial_calls():
     inputs = [example(rows=1000, seed=s) for s in (5, 6)]
     serial = [run(d, replicates=100) for d in inputs]

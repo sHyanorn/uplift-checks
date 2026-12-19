@@ -33,7 +33,7 @@ B - C     0.01678  0.002593   0.01074   0.02283      a > b      holds   0.00726 
 
 Under V6, A scores 0.0060 above B; the interval [0.0023, 0.0097] excludes 0 and the three seeds agree, so A is separated from B. With 80% power, a test of this pair alone detects a difference of 0.0044 (MDD), the simultaneous intervals of the three pairs one of 0.0050 (MDD_sim), and a test of this pair on a planned million rows one of 0.00063.
 
-The input is a CSV file with a header row and one row per test row:
+The input is a CSV file in UTF-8 with a header row and one row per test row:
 
 | Option | Column |
 |---|---|

@@ -19,6 +19,10 @@ Notable changes to `uplift-compare`, in the form of [Keep a Changelog](https://k
 - With `processes` above 1, each call writes the ranked scores to files in the temporary directory, 114 MiB per model per million rows (137 with a propensity), which the workers map and share, and removes them when it returns or raises. At 1,000,000 rows, three models and four processes, the summed PSS peak of the calling process and its workers is 1,502 MiB, against 1,171 with forked workers, and the first call in a process takes 0.5 seconds more to start the fork server (D019)
 - The `libraries` extra allows scikit-uplift 0.6.0 to 0.7.1, where it required 0.6.0, so that it installs next to the current release. V2 and V8 have the same values under both on the data of the tests (D018)
 
+### Fixed
+
+- An empty file, a file that is not UTF-8 text and a file with a header row and no rows below it stop the command with the file's name and the cause, exit code 2, where they gave a traceback or a message from numpy
+
 ## [0.3.0] - 2026-12-19
 
 Changes since 0.2.1. `compare()` now stops on test sets it accepted before, so the minor version changes.

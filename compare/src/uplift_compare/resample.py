@@ -198,8 +198,9 @@ def replicate_values(models, group, unit, replicates=REPLICATES, processes=1):
     Workers start from a fork server, a process without threads, since a fork of the calling process
     can deadlock when it has threads (Python 3.12 and later warn of it) and on macOS. The models' arrays
     and the groups are written to .npy files in a temporary directory of this call, which each worker
-    maps read-only, so the workers share their pages and calls in other threads do not touch them; the
-    directory is removed when the call ends, also when a worker fails. Workers run numpy only, and every
+    maps read-only, so the workers share their pages and calls in other threads do not touch them. The
+    directory is removed when the call returns or raises, also when a worker fails; a process killed by a
+    signal leaves it, under a name that starts with uplift-compare-. Workers run numpy only, and every
     replicate's value is fixed by its index, whatever the number of processes.
     """
     bounds = np.linspace(0, replicates, 4 * processes + 1).astype(int)

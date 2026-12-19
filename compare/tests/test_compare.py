@@ -407,26 +407,34 @@ REASONS = {"V2*": "its perfect ranking needs an outcome of 0 or 1",
            "V5": "it divides by q(1), which such an outcome can put near or below 0"}
 
 
+def first_other(y):
+    """The row, counted from 0, and the value of the first value of `y` other than 0 and 1."""
+    row = next(i for i, x in enumerate(y) if x not in (0, 1))
+    return {"row": row, "value": float(y[row])}
+
+
 def test_a_real_valued_outcome_leaves_out_v2_star_and_v5_with_their_reasons(data):
     out = run(margins(data))
     assert list(out["values"])[:len(REAL)] == list(out["families"]) == REAL
     assert {v: out["left out"][v] for v in REASONS} == REASONS
-    assert "left out" not in run(data)
+    assert out["first value other than 0 and 1"] == first_other(margins(data)["y"])
+    assert "left out" not in run(data) and "first value other than 0 and 1" not in run(data)
 
 
 @pytest.mark.parametrize("version", ["V2*", "V5"])
 def test_naming_a_version_left_out_of_a_real_valued_outcome_stops(data, version):
     with pytest.raises(ValueError) as error:
         run(margins(data), version=version)
+    first = first_other(margins(data)["y"])
     assert str(error.value) == (f"version {version} is not defined for outcome column 'y', which has values other than "
-                                f"0 and 1: {REASONS[version]}")
+                                f"0 and 1 (the first is {first['value']!r} at row {first['row']}): {REASONS[version]}")
 
 
 def test_a_named_version_of_a_real_valued_outcome_gives_its_values_and_family(data):
     every, named = run(margins(data)), run(margins(data), version="V6")
-    assert named == {k: v for k, v in every.items() if k != "left out"} | {
+    assert named == every | {
         "values": {"V6": every["values"]["V6"]}, "families": {"V6": every["families"]["V6"]},
-        "software": {k: every["software"][k] for k in ("uplift-compare", "numpy", "pandas")}}
+        "software": {k: every["software"][k] for k in ("uplift-compare", "numpy", "pandas")}, "left out": REASONS}
 
 
 def bad(data, column, value, row=5):

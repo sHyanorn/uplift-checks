@@ -108,14 +108,34 @@ def test_real_valued_outcome(path, tmp_path, capsys):
     assert printed == compare(pd.read_csv(file), "w", "y", models, "mu0", "mu1", sizes=[100_000], replicates=20, seed=3)
     cli.main([str(file), *ARGS])
     out = capsys.readouterr().out
+    row = printed["first value other than 0 and 1"]["row"]
+    value = float(pd.read_csv(file)["y"].iloc[row])
+    assert value not in (0, 1) and set(pd.read_csv(file)["y"].iloc[:row]) <= {0, 1}
+    first = f"(the first is {value!r} at row {row})"
     assert out.splitlines()[1].startswith(
-        "Outcome with values other than 0 and 1, so left out: V2* (its perfect ranking needs an outcome of 0 or 1); "
-        "V5 (it divides by q(1), which such an outcome can put near or below 0)")
+        f"Outcome with values other than 0 and 1 {first}, so left out: V2* (its perfect ranking needs an outcome of 0 "
+        "or 1); V5 (it divides by q(1), which such an outcome can put near or below 0)")
     assert "\nV2*: " not in out and "\nV5: " not in out and "\nV6: simultaneous 95% intervals over 3 pairs" in out
     with pytest.raises(SystemExit) as stop:
         cli.main([str(file), *ARGS, "--version", "V5"])
-    assert stop.value.code == 2 and ("version V5 is not defined for outcome column 'y', which has values other than 0 and 1: "
-                                     "it divides by q(1)") in capsys.readouterr().err
+    assert stop.value.code == 2 and (f"version V5 is not defined for outcome column 'y', which has values other than 0 and 1 "
+                                     f"{first}: it divides by q(1)") in capsys.readouterr().err
+
+
+def test_a_stray_value_shows_with_a_named_version(path, tmp_path, capsys):
+    data = pd.read_csv(path)
+    file = tmp_path / "stray.csv"
+    data.assign(y=data["y"].where(data.index != 17, 2)).to_csv(file, index=False)
+    cli.main([str(file), *ARGS, "--version", "V6"])
+    lines = capsys.readouterr().out.splitlines()
+    assert lines[1] == ("Outcome with values other than 0 and 1 (the first is 2 at row 17), so left out: V2* (its perfect "
+                        "ranking needs an outcome of 0 or 1); V5 (it divides by q(1), which such an outcome can put near "
+                        "or below 0)")
+    assert lines[3].split() == ["model", "V6"]
+    cli.main([str(file), *ARGS, "--version", "V6", "--json"])
+    printed = json.loads(capsys.readouterr().out)
+    assert printed["first value other than 0 and 1"] == {"row": 17, "value": 2.0}
+    assert list(printed["left out"]) == ["V2*", "V5"] and list(printed["values"]) == ["V6"]
 
 
 def test_missing_file(tmp_path, capsys):

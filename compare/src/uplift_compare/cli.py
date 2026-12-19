@@ -6,7 +6,7 @@ import os
 
 import pandas as pd
 
-from .compare import REPLICATES, compare
+from .compare import REPLICATES, _first_other, compare
 from .metrics import OWN
 
 
@@ -55,8 +55,8 @@ def table(out):
              + ("AIPW scores" if out["outcome predictions"] else "IPW scores (no mu0, mu1)")
              + ("; rows weighted by their probability of treatment" if out["treatment probabilities"] else ""), ""]
     if "left out" in out:
-        lines.insert(1, "Outcome with values other than 0 and 1, so left out: "
-                     + "; ".join(f"{v} ({reason})" for v, reason in out["left out"].items()))
+        lines.insert(1, f"Outcome with values other than 0 and 1 ({_first_other(out['first value other than 0 and 1'])}), "
+                     "so left out: " + "; ".join(f"{v} ({reason})" for v, reason in out["left out"].items()))
     versions = list(out["values"])
     width = max(len(m) for m in out["models"] + ["model"])
     lines.append(f"{'model':<{width}} " + " ".join(f"{v:>10}" for v in versions))

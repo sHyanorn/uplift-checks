@@ -64,11 +64,22 @@ def _finite(data, name, role):
 
 
 def _outcome(data, name):
-    """The outcome and whether it is binary, every value 0 or 1; otherwise it is real-valued, every value a finite number."""
+    """The outcome and, if it is real-valued, the row and value of its first value other than 0 and 1. An outcome is
+    binary when every value is 0 or 1, and real-valued, every value a finite number, otherwise."""
     x = pd.to_numeric(_column(data, name, "outcome"), errors="coerce").to_numpy(dtype=float)
-    if np.isin(x[np.isfinite(x)], (0.0, 1.0)).all():
-        return _binary(data, name, "outcome"), True
-    return _finite(data, name, "outcome"), False
+    other = np.isfinite(x) & ~np.isin(x, (0.0, 1.0))
+    if not other.any():
+        return _binary(data, name, "outcome"), None
+    i = int(np.argmax(other))
+    return _finite(data, name, "outcome"), {"row": i, "value": float(x[i])}
+
+
+def _first_other(first):
+    """In words, the row and value of a real-valued outcome's first value other than 0 and 1, the value as `:g` writes
+    it when that is exact, such as 2 for 2.0, and in full otherwise."""
+    x = first["value"]
+    value = f"{x:g}" if float(f"{x:g}") == x else repr(x)
+    return f"the first is {value} at row {first['row']}"
 
 
 def _probability(data, name):
@@ -109,7 +120,8 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
 
     `data`: a pandas DataFrame, one row per test row. `treatment`: name of a 0/1 column. `outcome`: name of a 0/1
     column or of a real-valued one, such as each row's margin, for which V2* and V5, and the library versions V2 and V8,
-    are not defined; the output's `left out` gives them with the reason (DECISIONS.md D020).
+    are not defined; the output's `left out` gives them with the reason, and `first value other than 0 and 1` the row
+    and the value of the outcome's first such value (DECISIONS.md D020).
     `models`: model name -> its score columns (a name, or a list of names, seed 0 first); every model
     has the same number of columns, and with two or more the seed rule applies. `mu0`, `mu1`: optional
     outcome predictions under control and treatment; without them V6 and V11 use IPW scores. `group`:
@@ -163,14 +175,15 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
     w = _binary(data, treatment, "treatment")
     if w.min() == w.max():
         raise ValueError(f"treatment column {treatment!r} has only the value {w[0]}; both arms are needed")
-    y, binary = _outcome(data, outcome)
+    y, first = _outcome(data, outcome)
+    binary = first is None
     if y.min() == y.max():
         raise ValueError(f"outcome column {outcome!r} has only the value {y[0]}; "
                          + ("both outcomes are needed" if binary else "two values are needed"))
     left_out = {} if binary else LEFT_OUT
     if version in left_out:
         raise ValueError(f"version {version} is not defined for outcome column {outcome!r}, which has values other than "
-                         f"0 and 1: {left_out[version]}")
+                         f"0 and 1 ({_first_other(first)}): {left_out[version]}")
     own = [v for v in OWN if v not in left_out]
     scores = {m: [_finite(data, c, f"score of model {m}:") for c in columns[m]] for m in names}
     if mu0 is None:
@@ -226,8 +239,9 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
     if library_versions:
         lib = {m: libraries.library_versions(scores[m][0], w, y, perm, library) for m in names}
         out["values"] |= {v: {m: lib[m][v] for m in names} for v in library}
-    if left_out and version is None:
+    if left_out:
         out["left out"] = {v: reason for v, reason in left_out.items() if v in OWN or library_versions}
+        out["first value other than 0 and 1"] = first
 
     pairs = list(itertools.combinations(range(len(names)), 2))
     i, j = [a for a, _ in pairs], [b for _, b in pairs]

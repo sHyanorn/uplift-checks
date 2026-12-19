@@ -86,7 +86,7 @@ With `processes` above 1, the worker processes start from a fork server, which i
 
 ## Real-valued outcomes
 
-An outcome with a value other than 0 and 1, such as each row's margin or spend, is real-valued, and every value must then be a finite number. V3, V4, V6, V9, V10 and V11 keep their definitions, with sums of the outcome in place of counts of responders, and so do the values of `--top`, with `--cost` in units of the outcome. V2* is left out, as its perfect ranking needs an outcome of 0 or 1, and so is V5, which divides V3 by `q(1)`: a margin less the cost of treating can put `q(1)` near or below 0, where V5 reverses V3's order of the models. With the `libraries` extra, V1, V7, V12 and V13 stay, and V2 and V8 are left out ([`DECISIONS.md`](https://github.com/sHyanorn/uplift-checks/blob/main/DECISIONS.md) D020). The output names the versions left out, and naming one with `--version` stops the command with the reason. With the example above,
+An outcome with a value other than 0 and 1, such as each row's margin or spend, is real-valued, and every value must then be a finite number. V3, V4, V6, V9, V10 and V11 keep their definitions, with sums of the outcome in place of counts of responders, and so do the values of `--top`, with `--cost` in units of the outcome. V2* is left out, as its perfect ranking needs an outcome of 0 or 1, and so is V5, which divides V3 by `q(1)`: a margin less the cost of treating can put `q(1)` near or below 0, where V5 reverses V3's order of the models. With the `libraries` extra, V1, V7, V12 and V13 stay, and V2 and V8 are left out ([`DECISIONS.md`](https://github.com/sHyanorn/uplift-checks/blob/main/DECISIONS.md) D020). The output names the versions left out and the first value other than 0 and 1 with its row, also when `--version` names a version, so a stray value in a column of 0 and 1 shows; naming one of the versions left out with `--version` stops the command with the reason. With the example above,
 
 ```python
 import numpy as np
@@ -103,7 +103,7 @@ gives each purchase a margin, lognormal with a median of 20, less a coupon of 5 
 
 ```
 20000 rows, 9972 treated, 20000 resampling groups, 2000 replicates, seed 0; V6 and V11 use AIPW scores
-Outcome with values other than 0 and 1, so left out: V2* (its perfect ranking needs an outcome of 0 or 1); V5 (it divides by q(1), which such an outcome can put near or below 0)
+Outcome with values other than 0 and 1 (the first is 12.524982077928328 at row 1), so left out: V2* (its perfect ranking needs an outcome of 0 or 1); V5 (it divides by q(1), which such an outcome can put near or below 0)
 
 model         V3         V4         V6         V9        V10        V11
 A         0.3042     0.3042     0.6448     0.6135     0.6095      1.941
@@ -121,7 +121,7 @@ The values are in units of the outcome. Under V6, A scores 0.77 above C, with th
 
 ## Output
 
-`values` holds each model's value of each version on its first score column, or of the version named with `--version`; for a real-valued outcome, `left out` gives each version left out with the reason. The versions are those of Section 5.2; `n` is the number of rows, rows are ranked by score with tied rows as one block, `N_T(k)` and `N_C(k)` count treated and control rows among the first `k`, and `Y_T(k)` and `Y_C(k)` sum their outcomes.
+`values` holds each model's value of each version on its first score column, or of the version named with `--version`; for a real-valued outcome, `left out` gives each version left out with the reason, and `first value other than 0 and 1` the row (counted from 0, header excluded) and the value of the first outcome that is neither 0 nor 1. The versions are those of Section 5.2; `n` is the number of rows, rows are ranked by score with tied rows as one block, `N_T(k)` and `N_C(k)` count treated and control rows among the first `k`, and `Y_T(k)` and `Y_C(k)` sum their outcomes.
 
 With `--propensity`, a treated row weighs `ê / e_i` and a control row `(1 - ê) / (1 - e_i)`, with `e_i` the row's probability of treatment and `ê` the treated share of all rows, and every count of rows and sum of outcomes in a definition is weighted (inverse probability weights, scaled to 1 when `e_i = ê`); `k`, `n` and the positions in a ranking still count rows.
 

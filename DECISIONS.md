@@ -98,6 +98,7 @@ Decisions about the code outside the registration. Changes to the registered stu
 - Rationale: Each version's simultaneous intervals hold the family-wise error of that version alone, so a team that reads all eight and acts on whichever separates its models picks the metric after seeing the results, at an error rate above 5%.
 - Alternatives: one family over every version and pair, whose intervals would be wider for every version (D002); only one version in the output by default, which would change the output of every existing call.
 - Result (2026-12-19, run from 14:02Z to 14:32Z after the commit at 14:02:33Z; `compare/simulation/versions.json`): some pair was separated under at least one of the eight versions in 42 of the 400 trials, 10.5%, against 3.0% (V5) to 7.5% (V11) under each version alone. The share under each version equals that of D005 (a) in `compare/simulation/record.json`.
+- Superseded by D021, which renames the option `primary` in `compare()` and `--primary` in the command.
 
 ## D017 compare() gives the value of treating each model's top share of rows, less a cost per treated row
 - Date: 2026-12-19, committed before the run of `compare/simulation/top.py`

@@ -55,7 +55,6 @@ class Ranked:
         self.columns = columns[:, self.order]
         self.order4 = permuted_order(score, perm)
         self.columns4 = columns[[0, 1, 2, 6] if self.weighted else [0, 1, 2]][:, self.order4]
-        self.responders = (w * y).astype(bool), ((1 - w) * y).astype(bool)
         self.arms = []
         for arm in (1, 0):
             rows = np.flatnonzero(w == arm)
@@ -78,10 +77,11 @@ class Ranked:
 
         q = (y_t - y_c * ratio(n_t, n_c)) / n
         v3 = area(k / n, q)
-        # The perfect ranking: treated responders first, control responders last; its ends count rows.
-        responders_t, responders_c = (np.count_nonzero(rows & r) for r in self.responders)
-        perfect_k = np.array([responders_t, n - responders_c, n])
-        perfect_q = np.array([y_t[-1], y_t[-1], y_t[-1] - y_c[-1] * ratio(treated, n_c[-1])]) / n
+        # The perfect ranking: treated responders first, control responders last; its blocks are as wide as their
+        # weight, which is their number of rows without a propensity.
+        total = treated + n_c[-1]
+        perfect_k = np.array([y_t[-1], total - y_c[-1], total])
+        perfect_q = np.array([y_t[-1], y_t[-1], y_t[-1] - y_c[-1] * ratio(treated, n_c[-1])]) / total
         v9 = area(k / n, (ratio(y_t, n_t) - ratio(y_c, n_c)) * k / n)
 
         # Tie blocks at their mean gamma, summed row by row in closed form: block b holds rows
@@ -111,7 +111,7 @@ class Ranked:
             v += sign * ratio(np.interp(PERCENT * size[-1], size, np.r_[0.0, responders]), size[-1])
         v10 = np.mean(v - PERCENT * v[-1])
 
-        return np.array([v3 / area(perfect_k / n, perfect_q), v3, v4, ratio(v3, q[-1]), v6, v9, v10, v11])
+        return np.array([v3 / area(perfect_k / total, perfect_q), v3, v4, ratio(v3, q[-1]), v6, v9, v10, v11])
 
 
 def _replicates(models, job):
@@ -196,34 +196,54 @@ def family(point, replicates, seeds):
             "identical": identical(point, se)}
 
 
-def chi_square_tail(x, df):
-    """P(X > x) for X chi-square with `df` degrees of freedom, a whole number of at least 1."""
-    if x <= 0:
-        return 1.0
-    p = math.erfc(math.sqrt(x / 2)) if df % 2 else math.exp(-x / 2)
-    for j in range(2 - df % 2, df, 2):
-        p += math.exp(j / 2 * math.log(x / 2) - x / 2 - math.lgamma(j / 2 + 1))
-    return p
+def incomplete_beta(x, a, b):
+    """The regularized incomplete beta function I_x(a, b), by its continued fraction (modified Lentz)."""
+    if x <= 0 or x >= 1:
+        return float(x >= 1)
+    if x > (a + 1) / (a + b + 2):  # where the fraction converges slowly, from I_x(a, b) = 1 - I_(1-x)(b, a)
+        return 1 - incomplete_beta(1 - x, b, a)
+    tiny = 1e-300
+    d = 1 - (a + b) * x / (a + 1)
+    c, d = 1.0, 1 / (d if abs(d) > tiny else tiny)
+    h = d
+    for m in range(1, 10_000):
+        for step in (m * (b - m) * x / ((a + 2 * m - 1) * (a + 2 * m)),
+                     -(a + m) * (a + b + m) * x / ((a + 2 * m) * (a + 2 * m + 1))):
+            d, c = 1 + step * d, 1 + step / c
+            d, c = 1 / (d if abs(d) > tiny else tiny), c if abs(c) > tiny else tiny
+            h *= d * c
+        if abs(d * c - 1) < 1e-15:
+            break
+    return math.exp(a * math.log(x) + b * math.log1p(-x) + math.lgamma(a + b) - math.lgamma(a) - math.lgamma(b)) * h / a
+
+
+def f_tail(f, d1, d2):
+    """P(F > f) for F with d1 and d2 degrees of freedom."""
+    f, d1, d2 = float(f), int(d1), int(d2)
+    return 1.0 if f <= 0 else 0.0 if f == math.inf else incomplete_beta(d2 / (d2 + d1 * f), d2 / 2, d1 / 2)
 
 
 def share_test(score, w, group):
     """The treated share in each decile of the score, largest scores first, and the p-value of a test that they are equal.
 
-    A tie block falls in the decile of its first row; deciles left empty by ties are dropped. Wald test of
-    equal shares, chi-square with one degree of freedom fewer than deciles, whose covariance takes the
-    resampling groups as independent units (cluster-robust), so that the rows of a group may share their
-    treatment."""
+    A tie block falls in the decile of its middle row; deciles left empty by ties are dropped. Wald test of
+    equal shares whose covariance takes the resampling groups as independent units (cluster-robust), so that
+    the rows of a group may share their treatment, referred to Hotelling's F with the number of groups; NaN
+    when there are fewer groups than deciles."""
     n = len(w)
     order, ends = tie_blocks(score)
     first = np.r_[0, ends[:-1] + 1]
     decile = np.empty(n, dtype=np.int64)
-    decile[order] = np.repeat(10 * first // n, ends + 1 - first)
+    decile[order] = np.repeat(5 * (first + ends) // n, ends + 1 - first)
     used = np.bincount(decile, minlength=10) > 0
     decile, d = (np.cumsum(used) - 1)[decile], int(used.sum())
     rows = np.bincount(decile, minlength=d)
     shares = np.bincount(decile, weights=w, minlength=d) / rows
+    groups = np.count_nonzero(np.bincount(group))
     if d == 1:
         return shares, 1.0
+    if groups < d:
+        return shares, math.nan
     r = w - w.mean()
     outer = np.empty((d, d))  # sum over groups of t t', t the group's sums of r in each decile
     for j in range(d):
@@ -232,7 +252,9 @@ def share_test(score, w, group):
     centre = np.eye(d) - np.outer(rows / n, np.ones(d))  # each group's sums less its total times the decile shares
     cov, diff = centre @ outer @ centre.T, centre @ np.bincount(decile, weights=r, minlength=d)
     x = diff[:-1] @ np.linalg.lstsq(cov[:-1, :-1], diff[:-1], rcond=None)[0]
-    return shares, chi_square_tail(x, d - 1)
+    # x is at most the number of groups G; Hotelling's T^2 = (G - 1) x / (G - x) of G group sums in d - 1 dimensions
+    t2 = (groups - 1) * x / (groups - x) if x < groups else math.inf
+    return shares, f_tail(t2 * (groups - d + 1) / ((groups - 1) * (d - 1)), d - 1, groups - d + 1)
 
 
 def mdd(se, c=None):

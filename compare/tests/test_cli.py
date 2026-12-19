@@ -40,7 +40,7 @@ def test_table(path, capsys):
     (["--model", "A=a0", "--model", "A=b0"], "a model name is given twice"),
     (["--model", "A=a0,", "--model", "B=b0"], "expected NAME=COLUMN"),
     (["--model", "A=a0", "--model", "B=b0", "--mu0", "mu0"], "give both mu0 and mu1, or neither"),
-    (["--model", "A=a0", "--model", "B=b0", "--group", "w"], "a half-sample of 1 of the 2 groups lacks treated rows"),
+    (["--model", "A=a0", "--model", "B=b0", "--group", "w"], "the rows in 2 resampling groups, too few to test"),
 ])
 def test_errors(path, capsys, args, message):
     with pytest.raises(SystemExit) as stop:

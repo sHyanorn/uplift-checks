@@ -62,6 +62,19 @@ def slow_area(blocks, curve, w, y, weight):
     return sum((c[k - 1] + c[k]) / 2 for k in range(1, n + 1)) / n - c[n] / 2
 
 
+def slow_perfect(w, y, weight):
+    """V3 of the perfect ranking (treated rows with outcome 1, rows with outcome 0, control rows with outcome 1),
+    its blocks as wide as their weight (their rows, with weights 1)."""
+    blocks = slow_blocks((y * w - y * (1 - w)).astype(float))
+    total = sum(weight)
+    phi, c = [0.0], [0.0]
+    for b in range(len(blocks)):
+        top = [i for block in blocks[: b + 1] for i in block]
+        phi.append(sum(weight[i] for i in top) / total)
+        c.append(slow_q(top, w, y, weight) / total)
+    return sum((c[j - 1] + c[j]) / 2 * (phi[j] - phi[j - 1]) for j in range(1, len(c))) - c[-1] / 2
+
+
 def slow_separate(score, w, y, weight):
     """V10: the top p of an arm hold p of its weight (of its rows, with weights 1)."""
     v = np.zeros(100)
@@ -99,7 +112,7 @@ def slow_values(score, w, y, mu0, mu1, perm, weight=None):
     gamma = mu1 - mu0 + weight * w * (y - mu1) / e - weight * (1 - w) * (y - mu0) / (1 - e)
     blocks = slow_blocks(score)
     v3 = slow_area(blocks, slow_q, w, y, weight)
-    perfect = slow_area(slow_blocks((y * w - y * (1 - w)).astype(float)), slow_q, w, y, weight)
+    perfect = slow_perfect(w, y, weight)
     q1 = slow_q(range(n), w, y, weight) / n
     position = np.argsort(perm)
     v4 = slow_area([[i] for i in sorted(range(n), key=lambda i: (-score[i], position[i]))], slow_q, w, y, weight)

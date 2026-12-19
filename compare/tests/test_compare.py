@@ -167,20 +167,26 @@ def test_a_treated_share_that_varies_with_a_score_stops_the_comparison(seed):
         compare(data, "w", "y", {"A": "a", "B": "b"}, replicates=20)
 
 
+def own(out):
+    """`out` without the library versions, which a propensity leaves out."""
+    return out | {"values": {v: out["values"][v] for v in OWN},
+                  "software": {k: out["software"][k] for k in ("uplift-compare", "numpy", "pandas")}}
+
+
 @pytest.mark.parametrize("seed", [1, 2])
 def test_one_treated_share_gives_the_results_of_its_propensity(seed):
     data = stratified(200_000, (0.5, 0.5), seed)
     default = compare(data, "w", "y", {"A": "a", "B": "b"}, replicates=20)
     given = compare(data.assign(e=data["w"].mean()), "w", "y", {"A": "a", "B": "b"}, replicates=20, propensity="e")
     assert not default.pop("treatment probabilities") and given.pop("treatment probabilities")
-    assert default == given
+    assert own(default) == given
 
 
 def test_a_propensity_equal_to_the_treated_share_changes_nothing(data):
     data = data.assign(g=np.arange(len(data)) // 2, p=data["w"].mean())
     default, given = run(data, group="g"), run(data, group="g", propensity="p")
-    assert {k: v for k, v in default.items() if k != "treatment probabilities"} == \
-           {k: v for k, v in given.items() if k != "treatment probabilities"}
+    assert not default.pop("treatment probabilities") and given.pop("treatment probabilities")
+    assert own(default) == given
 
 
 @pytest.mark.parametrize("seed", [1, 2])
@@ -192,10 +198,75 @@ def test_the_true_propensity_separates_no_version(seed, mu):
     assert {v: f["pairs"][0]["separated"] for v, f in out["families"].items()} == {v: 0 for v in OWN}
 
 
-@pytest.mark.parametrize("x, df, p", [(3.8414588206941285, 1, 0.05), (5.991464547107983, 2, 0.05), (18.466826952903173, 4, 0.001),
-                                      (21.665994333461928, 9, 0.01), (60.0, 7, 1.5095553022989154e-10), (0.5, 3, 0.9188914116546758)])
-def test_the_chi_square_tail(x, df, p):
-    assert resample.chi_square_tail(x, df) == pytest.approx(p, rel=1e-12)  # values of scipy.stats.chi2
+@pytest.mark.parametrize("seed", [1, 2, 3])
+def test_distinct_scores_above_one_tie_block_stop_the_comparison(seed):
+    """5% of rows, treated with probability 0.9, have distinct scores; the other rows, treated with probability 0.5,
+    tie at the lowest score. The tie block starts in the first decile and lies mostly in the others."""
+    rng = np.random.default_rng(seed)
+    top = rng.random(200_000) < 0.05
+    w = (rng.random(200_000) < np.where(top, 0.9, 0.5)).astype(int)
+    y = (rng.random(200_000) < 0.1 + 0.02 * w).astype(int)
+    data = pd.DataFrame({"w": w, "y": y, "a": np.where(top, 1 + rng.random(200_000), 0.0), "b": rng.random(200_000)})
+    with pytest.raises(ValueError, match=r"the treated share differs between deciles of model A's score \(p = 0 <"):
+        compare(data, "w", "y", {"A": "a", "B": "b"}, replicates=20)
+
+
+def few_groups(groups, rows=100, seed=5):
+    """`groups` groups of `rows` rows, ranked by group in A's score; each row treated with probability 0.5."""
+    rng = np.random.default_rng(seed)
+    g = np.repeat(np.arange(groups), rows)
+    w = (rng.random(len(g)) < 0.5).astype(int)
+    return pd.DataFrame({"g": g, "w": w, "y": (rng.random(len(g)) < 0.1 + 0.02 * w).astype(int),
+                         "a": g + rng.random(len(g)), "b": rng.random(len(g))})
+
+
+def test_a_treated_share_that_varies_between_twenty_groups_stops_the_comparison():
+    data = few_groups(20)
+    data["w"] = (data["g"] >= 10).astype(int)  # the groups of the higher scores are treated as a whole
+    with pytest.raises(ValueError, match=r"the treated share differs between deciles of model A's score \(p = [\d.e-]+ <"
+                                         r" [\d.e-]+\): (1\.000, ){5}(0\.000, ){4}0\.000 from"):
+        compare(data, "w", "y", {"A": "a", "B": "b"}, group="g", replicates=20)
+
+
+def test_fewer_groups_than_deciles_stop_the_comparison():
+    with pytest.raises(ValueError, match="model A's score falls in 10 deciles and the rows in 8 resampling groups, too few "
+                                         "to test whether the treated share is the same in every decile"):
+        compare(few_groups(8), "w", "y", {"A": "a", "B": "b"}, group="g", replicates=20)
+    out = compare(few_groups(8).assign(e=0.5), "w", "y", {"A": "a", "B": "b"}, group="g", replicates=20, propensity="e")
+    assert out["groups"] == 8
+
+
+@pytest.mark.parametrize("x, d1, d2, p", [(3.0, 1, 1, 0.33333333333333337), (2.5, 9, 11, 0.07709862728634104),
+                                          (4.0, 9, 31, 0.001793238348611134), (1.0, 3, 5, 0.4648547899936351),
+                                          (0.2, 9, 30, 0.9923015901259362), (50.0, 9, 3558203, 2.9073840245827037e-91),
+                                          (12.0, 1, 100, 0.0007847827245154137), (1e-3, 4, 7, 0.9999974339516879)])
+def test_the_f_tail(x, d1, d2, p):
+    assert resample.f_tail(x, d1, d2) == pytest.approx(p, rel=1e-10)  # values of scipy.stats.f
+
+
+def two_strata(shares, seed, n=1_000_000):
+    """V2* of a model that ranks two strata with effects 0.30 and 0.02, treated with probabilities `shares`."""
+    rng = np.random.default_rng(seed)
+    s = rng.integers(0, 2, n)
+    e = np.where(s == 1, shares[0], shares[1])
+    w = (rng.random(n) < e).astype(int)
+    y = (rng.random(n) < np.where(s == 1, 0.40 + 0.30 * w, 0.05 + 0.02 * w)).astype(int)
+    zeros = np.zeros(n)
+    ranked = resample.Ranked(s.astype(float), w, y, zeros, zeros, np.arange(n), None if shares == (0.5, 0.5) else e)
+    return resample.point_values([ranked])[0][resample.STATISTICS.index("V2*")]
+
+
+def test_v2_star_with_a_propensity_estimates_the_v2_star_of_one_treated_share():
+    constant = two_strata((0.5, 0.5), 1)
+    assert abs(constant - 0.1376) < 0.001
+    for shares in ((0.8, 0.2), (0.2, 0.8)):
+        assert abs(two_strata(shares, 2) - constant) < 0.0015, shares
+
+
+def test_a_propensity_leaves_out_the_library_versions(data):
+    pytest.importorskip("sklift.metrics")
+    out = run(data.assign(e=0.5), propensity="e")
+    assert list(out["values"]) == list(OWN) and set(out["software"]) == {"uplift-compare", "numpy", "pandas"}
 
 
 def test_the_rows_of_a_group_count_once_in_the_share_test():
@@ -232,7 +303,7 @@ def bad(data, column, value, row=5):
     (lambda d: (d.assign(y=0), {}), "outcome column 'y' has only the value 0; both outcomes are needed"),
     (lambda d: (d.assign(y=d["y"].where(d.index != 5)), {}), "outcome column 'y' has value nan at row 5; expected 0 or 1"),
     (lambda d: (d.assign(y=(d.index < 1).astype(int)), {}), "a half-sample of 750 of the 1500 groups lacks treated rows"),
-    (lambda d: (d.assign(g=d["w"]), {"group": "g"}), "a half-sample of 1 of the 2 groups lacks treated rows"),
+    (lambda d: (d.assign(g=d["w"], e=0.5), {"group": "g", "propensity": "e"}), "a half-sample of 1 of the 2 groups lacks treated rows"),
     (lambda d: (bad(d, "b1", np.inf), {}), "score of model B: column 'b1' has value inf at row 5; expected a finite number"),
     (lambda d: (bad(d, "a0", None), {}), "score of model A: column 'a0' has value None at row 5; expected a finite number"),
     (lambda d: (bad(d, "mu1", np.nan), {}), "mu1 column 'mu1' has value nan at row 5"),

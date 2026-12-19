@@ -3,7 +3,7 @@ probability of treatment.
 
     python simulation/shares.py RECORD.json
 
-Each run draws a trial of one of four kinds and k = 2 to 8 models, 40 runs for each kind and k, and computes
+Each run draws a trial of one of six kinds and k = 2 to 8 models, 40 runs for each kind and k, and computes
 resample.share_test on each model's score; compare() refuses the run when the smallest p-value is below
 SHARE_LEVEL / k. The record counts the runs in which k times the smallest p-value is below 0.01, 0.005
 and 0.001, and lists those below 0.01.
@@ -17,6 +17,9 @@ and 0.001, and lists those below 0.01.
   model's score is the same on the rows of a group: continuous, or with 2, 5, 20, 200 or 5,000 values of
   random frequencies, which tie most rows as in the study (`ties` in ranking/results). Models are
   independent of each other, which makes a refusal by some model of a run the most likely.
+- 20 groups, 40 groups: 100,000 rows in groups of equal size, each group treated or not as a whole with
+  probability 0.5; a model's score is a value drawn for each group plus row noise of standard deviation 0, 0.1,
+  1 or 10, so that a group is one tie block or its rows spread over every decile.
 
 The record also holds k times the smallest p-value of the probe's trial with treated shares 0.2 and 0.8 at
 its two seeds.
@@ -39,7 +42,8 @@ KINDS = {  # test rows, resampling groups, treated share
     "lazada": (181_669, 179_232, 94_682 / 181_669),
     "hillstrom": (25_775, 22_405, (21_307 + 21_387) / 64_000),
 }
-ORDER, MODELS, RUNS = ("probe", *KINDS), range(2, 9), 40
+FEW = {"20 groups": 20, "40 groups": 40}
+ORDER, MODELS, RUNS = ("probe", *KINDS, *FEW), range(2, 9), 40
 LEVELS = (0.01, SHARE_LEVEL, 0.001)
 
 
@@ -65,10 +69,20 @@ def study(kind, k, rng):
     return w, scores, group
 
 
+def few(groups, k, rng, n=100_000):
+    group = np.repeat(np.arange(groups), n // groups)
+    w = (rng.random(groups) < 0.5)[group].astype(np.int64)
+    scores = [rng.normal(size=groups)[group] + rng.choice([0, 0.1, 1, 10]) * rng.normal(size=n) for _ in range(k)]
+    return w, scores, group
+
+
 def run(job):
     kind, k, r = job
     rng = np.random.default_rng([20261218, ORDER.index(kind), k, r])
-    w, scores, group = probe(200_000, (0.5, 0.5), k, rng) if kind == "probe" else study(kind, k, rng)
+    if kind == "probe":
+        w, scores, group = probe(200_000, (0.5, 0.5), k, rng)
+    else:
+        w, scores, group = study(kind, k, rng) if kind in KINDS else few(FEW[kind], k, rng)
     return {"kind": kind, "models": k, "run": r, "k p": k * min(resample.share_test(s, w, group)[1] for s in scores)}
 
 

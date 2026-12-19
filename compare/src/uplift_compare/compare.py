@@ -91,9 +91,10 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
     row is its own group. `sizes`: planned test sizes for the detectable differences, counted in groups
 (rows, when every row is its own group). `seed` takes the
     unit's place in the study's random keys. `processes` > 1 forks workers (Linux and macOS). `propensity`:
-    optional column of each row's probability of treatment, which weights the rows in the eight own versions. Without
-    it every row is taken to have had the same probability, and compare() stops when the treated share differs
-    between the deciles of a model's score (`resample.share_test`, p below SHARE_LEVEL over the number of models).
+    optional column of each row's probability of treatment, which weights the rows in the eight own versions; the
+    library versions, which take no weights, are then left out. Without it every row is taken to have had the same
+    probability, and compare() stops when the treated share differs between the deciles of a model's score
+    (`resample.share_test`, p below SHARE_LEVEL over the number of models) or there are fewer groups than deciles.
     """
     names = list(models)
     if len(names) < 2:
@@ -130,6 +131,11 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
     level = SHARE_LEVEL / len(names)
     for m in names if e is None else []:
         shares, p = resample.share_test(scores[m][0], w, groups)
+        if np.isnan(p):
+            raise ValueError(f"model {m}'s score falls in {len(shares)} deciles and the rows in {n_groups} resampling groups, "
+                             "too few to test whether the treated share is the same in every decile, which needs at least "
+                             "as many groups as deciles; every version assumes that each row had the same probability of "
+                             "treatment, so give each row's probability as the propensity column")
         if p < level:
             raise ValueError(f"the treated share differs between deciles of model {m}'s score (p = {p:.2g} < {level:.2g}): "
                              f"{', '.join(f'{x:.3f}' for x in shares)} from the highest scores to the lowest; every version "
@@ -153,12 +159,13 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
     seeds = np.array([point] + [resample.point_values(ranked(s)) for s in range(1, k)])
 
     software = {"uplift-compare": version("uplift-compare"), "numpy": np.__version__, "pandas": pd.__version__}
+    library_versions = libraries and e is None  # the library functions take no weights
     out = {"rows": len(w), "treated": int(w.sum()), "groups": n_groups, "models": names, "seed columns": k,
            "replicates": replicates, "seed": seed, "outcome predictions": mu0 is not None,
            "treatment probabilities": e is not None,
-           "software": software | (libraries.VERSIONS if libraries else {}),
+           "software": software | (libraries.VERSIONS if library_versions else {}),
            "values": {v: {m: float(point[a, s]) for a, m in enumerate(names)} for s, v in enumerate(OWN)}}
-    if libraries:
+    if library_versions:
         lib = {m: libraries.library_versions(scores[m][0], w, y, perm) for m in names}
         out["values"] |= {v: {m: lib[m][v] for m in names} for v in LIBRARY}
 

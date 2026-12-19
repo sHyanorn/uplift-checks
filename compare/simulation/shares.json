@@ -3,34 +3,40 @@
   "uplift-compare": "0.2.1",
   "numpy": "2.5.5",
   "pandas": "3.1.2",
-  "python": "3.13.18"
+  "python": "3.14.6"
  },
- "runs": 1120,
+ "runs": 1680,
  "level": 0.005,
  "refused, by level and kind": {
   "0.01": {
    "probe": 3,
    "criteo": 1,
-   "lazada": 2,
-   "hillstrom": 4
+   "lazada": 6,
+   "hillstrom": 2,
+   "20 groups": 2,
+   "40 groups": 4
   },
   "0.005": {
    "probe": 1,
    "criteo": 1,
-   "lazada": 1,
-   "hillstrom": 0
+   "lazada": 4,
+   "hillstrom": 0,
+   "20 groups": 2,
+   "40 groups": 2
   },
   "0.001": {
    "probe": 1,
    "criteo": 0,
-   "lazada": 0,
-   "hillstrom": 0
+   "lazada": 1,
+   "hillstrom": 0,
+   "20 groups": 0,
+   "40 groups": 0
   }
  },
  "share refused, by level": {
-  "0.01": 0.008928571428571428,
-  "0.005": 0.0026785714285714286,
-  "0.001": 0.0008928571428571428
+  "0.01": 0.010714285714285714,
+  "0.005": 0.005952380952380952,
+  "0.001": 0.0011904761904761906
  },
  "stratified probe, k p by seed": {
   "1": 0.0,
@@ -41,61 +47,109 @@
    "kind": "probe",
    "models": 2,
    "run": 12,
-   "k p": 0.0053634105288460215
+   "k p": 0.005361603499226409
   },
   {
    "kind": "probe",
    "models": 7,
    "run": 36,
-   "k p": 0.007552773741711698
+   "k p": 0.007549430904162055
   },
   {
    "kind": "probe",
    "models": 8,
    "run": 21,
-   "k p": 0.0009864049812606487
+   "k p": 0.0009856755968120356
   },
   {
    "kind": "criteo",
    "models": 7,
    "run": 36,
-   "k p": 0.004475573610926144
+   "k p": 0.004460255696219439
+  },
+  {
+   "kind": "lazada",
+   "models": 2,
+   "run": 11,
+   "k p": 0.0023974483410658947
+  },
+  {
+   "kind": "lazada",
+   "models": 2,
+   "run": 35,
+   "k p": 0.006068088421678627
+  },
+  {
+   "kind": "lazada",
+   "models": 4,
+   "run": 20,
+   "k p": 0.003612646131981052
   },
   {
    "kind": "lazada",
    "models": 6,
    "run": 19,
-   "k p": 0.0025031731285141408
+   "k p": 0.0025023854916347396
   },
   {
    "kind": "lazada",
    "models": 8,
    "run": 26,
-   "k p": 0.008085991760391483
+   "k p": 0.008084963594655274
+  },
+  {
+   "kind": "lazada",
+   "models": 8,
+   "run": 33,
+   "k p": 0.0004933010048676037
   },
   {
    "kind": "hillstrom",
    "models": 3,
-   "run": 24,
-   "k p": 0.007231530074764996
-  },
-  {
-   "kind": "hillstrom",
-   "models": 4,
-   "run": 22,
-   "k p": 0.006257125260418294
+   "run": 38,
+   "k p": 0.008393941211203005
   },
   {
    "kind": "hillstrom",
    "models": 6,
    "run": 11,
-   "k p": 0.009277823625651611
+   "k p": 0.009262354713060231
   },
   {
-   "kind": "hillstrom",
+   "kind": "20 groups",
+   "models": 5,
+   "run": 19,
+   "k p": 0.0049571999719407985
+  },
+  {
+   "kind": "20 groups",
    "models": 6,
-   "run": 32,
-   "k p": 0.008373520793465792
+   "run": 31,
+   "k p": 0.003844528211060543
+  },
+  {
+   "kind": "40 groups",
+   "models": 2,
+   "run": 16,
+   "k p": 0.0013573628945421283
+  },
+  {
+   "kind": "40 groups",
+   "models": 3,
+   "run": 39,
+   "k p": 0.00887236968929939
+  },
+  {
+   "kind": "40 groups",
+   "models": 6,
+   "run": 34,
+   "k p": 0.0017271955287677776
+  },
+  {
+   "kind": "40 groups",
+   "models": 6,
+   "run": 37,
+   "k p": 0.00700907000030421
   }
  ]
 }

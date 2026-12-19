@@ -60,13 +60,13 @@ B        0.01823    0.04197
 C       0.006993    0.02211
 
 Top shares: simultaneous 95% intervals over 6 differences, c* = 2.570
-pair   share  difference        SE        low      high  separated  seed rule       MDD   MDD_sim
-A - B    0.1    0.001326  0.002435  -0.004931  0.007582         no      holds  0.006818  0.008302
-A - C    0.1     0.01256  0.002731   0.005543   0.01958      a > b      holds  0.007647  0.009312
-B - C    0.1     0.01123  0.002719   0.004247   0.01822      a > b      holds  0.007615  0.009272
-A - B    0.3    0.009104  0.003181  0.0009298   0.01728      a > b      holds  0.008908   0.01085
-A - C    0.3     0.02897  0.004313    0.01788   0.04005      a > b      holds   0.01208    0.0147
-B - C    0.3     0.01986  0.004324   0.008751   0.03097      a > b      holds   0.01211   0.01474
+pair   share  difference        SE        low      high  separated  seed rule       MDD   MDD_sim  MDD at 1,000,000
+A - B    0.1    0.001326  0.002435  -0.004931  0.007582         no      holds  0.006818  0.008302         0.0009642
+A - C    0.1     0.01256  0.002731   0.005543   0.01958      a > b      holds  0.007647  0.009312          0.001081
+B - C    0.1     0.01123  0.002719   0.004247   0.01822      a > b      holds  0.007615  0.009272          0.001077
+A - B    0.3    0.009104  0.003181  0.0009298   0.01728      a > b      holds  0.008908   0.01085           0.00126
+A - C    0.3     0.02897  0.004313    0.01788   0.04005      a > b      holds   0.01208    0.0147          0.001708
+B - C    0.3     0.01986  0.004324   0.008751   0.03097      a > b      holds   0.01211   0.01474          0.001712
 ```
 
 Treating the tenth of the rows that A scores highest is worth 0.0196 per row after the cost, 19.6 per 1,000 rows in units of the outcome. At a tenth A and B are not separated; at three tenths A gains 0.0091 per row more than B, with the interval [0.0009, 0.0173].

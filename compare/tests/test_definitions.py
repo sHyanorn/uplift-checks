@@ -263,11 +263,13 @@ def test_workers_map_the_models_arrays_from_files(tmp_path, weighted):
 def test_the_temporary_directory_is_removed_also_when_a_worker_fails(monkeypatch, tmp_path):
     if "forkserver" not in multiprocessing.get_all_start_methods():
         pytest.skip("no forkserver start method on this platform")
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
     made, mkdtemp = [], tempfile.mkdtemp
-    monkeypatch.setattr(tempfile, "mkdtemp", lambda **kw: made.append(mkdtemp(dir=tmp_path, **kw)) or made[-1])
+    monkeypatch.setattr(tempfile, "mkdtemp", lambda *args, **kw: made.append(mkdtemp(*args, **kw)) or made[-1])
     x, w, y, mu0, mu1 = rct(500, 2)
     models = [resample.Ranked(mu1 - mu0, w, y, mu0, mu1, np.arange(500))]
     resample.replicate_values(models, np.arange(500), unit=1, replicates=4, processes=2)
     with pytest.raises(IndexError):  # groups of type float index the chosen groups in the workers only
         resample.replicate_values(models, np.arange(500.0), unit=1, replicates=4, processes=2)
-    assert len(made) == 2 and list(tmp_path.iterdir()) == []
+    assert len([d for d in made if Path(d).name.startswith("uplift-compare-")]) == 2
+    assert list(tmp_path.glob("uplift-compare-*")) == []

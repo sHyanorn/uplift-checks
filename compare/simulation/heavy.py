@@ -37,22 +37,6 @@ VERSIONS = ("V3", "V4", "V6", "V9", "V10", "V11")
 COVERAGE = (0.93, 0.97)
 MODELS = ("m0", "m1", "m2")
 PAIRS = [(0, 1), (0, 2), (1, 2)]
-STARS, SECONDS = [], []  # each family's c* and the seconds of its Gaussian value, in the trial this process runs
-
-
-def star(point, values, critical_value=resample.critical_value):
-    STARS.append(critical_value(point, values))
-    return STARS[-1]
-
-
-def timed(values, seed, gaussian=resample.gaussian_critical_value):
-    start = time.perf_counter()
-    c = gaussian(values, seed)
-    SECONDS.append(time.perf_counter() - start)
-    return c
-
-
-resample.critical_value, resample.gaussian_critical_value = star, timed
 
 
 def margin(n, seed, sigma):
@@ -69,18 +53,35 @@ def scores(seed, x, tau, s):
 
 
 def trial(seed):
-    start = time.perf_counter()
-    STARS.clear()
-    SECONDS.clear()
+    """The trial's record: each family's c (the Gaussian value), the c* of resample.critical_value on the same
+    replicates, kept as compare() calls it, and the differences and their SEs."""
+    start, stars, seconds = time.perf_counter(), [], []
+    critical_value, gaussian = resample.critical_value, resample.gaussian_critical_value
+
+    def star(point, values):
+        c, se = critical_value(point, values)
+        stars.append(c)
+        return c, se
+
+    def timed(values, seed):
+        begin = time.perf_counter()
+        c = gaussian(values, seed)
+        seconds.append(time.perf_counter() - begin)
+        return c
+
     _, sigma, s = next(v for v in SCENARIOS.values() if v[0] == seed // 100_000)
     w, m, m0, m1, x = margin(ROWS, seed, sigma)
-    data = pd.DataFrame({"w": w, "margin": m, "m0": m0, "m1": m1, "e": w.mean()}
+    data = pd.DataFrame({"w": w, "margin": m, "mu0": m0, "mu1": m1, "e": w.mean()}
                         | dict(zip(MODELS, scores(seed, x, m1 - m0, s))))
-    out = compare(data, "w", "margin", {k: k for k in MODELS}, "m0", "m1", replicates=REPLICATES, seed=seed,
-                  propensity="e", top=SHARES)
+    resample.critical_value, resample.gaussian_critical_value = star, timed
+    try:
+        out = compare(data, "w", "margin", {k: k for k in MODELS}, "mu0", "mu1", replicates=REPLICATES, seed=seed,
+                      propensity="e", top=SHARES)
+    finally:
+        resample.critical_value, resample.gaussian_critical_value = critical_value, gaussian
     families = out["families"] | {"top": out["top"]}
-    stars = dict(zip(families, (c for c, _ in STARS)))
-    return {"seed": seed, "seconds": time.perf_counter() - start, "Gaussian seconds": sum(SECONDS)} | {
+    stars = dict(zip(families, stars))
+    return {"seed": seed, "seconds": time.perf_counter() - start, "Gaussian seconds": sum(seconds)} | {
         name: {"c": families[name]["c"], "c*": stars[name]}
         | {key: [p[key] for p in families[name]["pairs"]] for key in ("difference", "se")}
         for name in (*VERSIONS, "top")}

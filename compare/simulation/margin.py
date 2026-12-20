@@ -51,10 +51,10 @@ def scores(seed, x, tau):
 
 def trial(s):
     w, m, m0, m1, x = margin(ROWS, 40_000 + s)
-    data = pd.DataFrame({"w": w, "margin": m, "m0": m0, "m1": m1, "e": w.mean()}
+    data = pd.DataFrame({"w": w, "margin": m, "mu0": m0, "mu1": m1, "e": w.mean()}
                         | dict(zip(MODELS, scores(40_000 + s, x, m1 - m0))))
-    out = compare(data, "w", "margin", {k: k for k in MODELS}, "m0", "m1", replicates=REPLICATES, seed=s, propensity="e",
-                  top=SHARES)
+    out = compare(data, "w", "margin", {k: k for k in MODELS}, "mu0", "mu1", replicates=REPLICATES, seed=s,
+                  propensity="e", top=SHARES)
     families = {v: out["families"][v] for v in VERSIONS} | {"top": out["top"]}
     keys = ("difference", "se", "low", "high")
     return {"trial": s} | {name: {"c": f["c"]} | {key: [p[key] for p in f["pairs"]] for key in keys}

@@ -310,6 +310,12 @@ def test_a_real_valued_family_has_the_gaussian_critical_value(monkeypatch):
     assert got == pytest.approx(expected, abs=0.02)
 
 
+def test_the_gaussian_critical_value_has_its_registered_draws():
+    a = np.random.default_rng(3).normal(size=(50, 2))
+    values = np.c_[a, a[:, 0] + a[:, 1]]  # three models: d_ac = d_ab + d_bc
+    assert resample.gaussian_critical_value(values, 4) == pytest.approx(2.3161102166600216, rel=1e-9)  # D023
+
+
 def test_seed_rule():
     assert resample.seed_rule(np.array([0.1, 0.2, 0.05, 0.3, 0.01]))
     assert not resample.seed_rule(np.array([0.1, 0.2, -0.05, 0.3, 0.01]))

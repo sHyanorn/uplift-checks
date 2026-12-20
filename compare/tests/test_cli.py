@@ -151,9 +151,8 @@ def test_a_stray_value_shows_with_a_named_version(path, tmp_path, capsys):
 def test_a_run_prints_the_time_left_to_stderr_after_its_first_replicates(path):
     args = [str(path), *ARGS[:-4], "--replicates", "200", "--seed", "3"]
     run = subprocess.run([sys.executable, "-m", "uplift_compare.cli", *args], capture_output=True, text=True, check=True)
-    # With the libraries extra, causalml adds its own warnings to standard error, so match the line, not the stream.
-    line = r"200 replicates: about \d+ (s|min) left, from the time of the first 2"
-    assert len(re.findall(rf"^{line}$", run.stderr, re.MULTILINE)) == 1, run.stderr
+    # The only line, also with the libraries extra, whose causalml would add warnings of its own.
+    assert re.fullmatch(r"200 replicates: about \d+ (s|min) left, from the time of the first 2\n", run.stderr), run.stderr
     models = {m: [f"{m.lower()}{s}" for s in range(3)] for m in "ABC"}
     out = compare(pd.read_csv(path), "w", "y", models, "mu0", "mu1", sizes=[100_000], replicates=200, seed=3)
     assert run.stdout == cli.table(out) + "\n"

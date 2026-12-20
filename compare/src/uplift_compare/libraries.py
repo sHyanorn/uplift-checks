@@ -5,6 +5,7 @@ the first call: shap, which causalml imports, keeps a caught ImportError, and it
 hold the calling frames, with their arrays, for the rest of the process.
 """
 
+import logging
 from importlib.metadata import version
 
 import numpy as np
@@ -34,7 +35,19 @@ def library_versions(score, w, y, perm, versions=LIBRARY):
         "V2": lambda: qini_auc_score(y, score, w, negative_effect=True),
         "V7": lambda: auuc_score(frame, normalize=True)["score"],
         "V8": lambda: uplift_auc_score(y, score, w),
-        "V12": lambda: rate_score(frame, weighting="autoc")["score"],
-        "V13": lambda: rate_score(frame, weighting="qini")["score"],
+        "V12": lambda: rate(frame, "autoc"),
+        "V13": lambda: rate(frame, "qini"),
     }
     return {v: float(functions[v]()) for v in versions}
+
+
+def rate(frame, weighting):
+    """causalml's `rate_score`, with its logger at ERROR during the call: for every model it warns that the TOC is 0
+    at the cuts whose first rows hold one arm, which the README states."""
+    log = logging.getLogger("causalml")
+    level = log.level
+    log.setLevel(logging.ERROR)
+    try:
+        return rate_score(frame, weighting=weighting)["score"]
+    finally:
+        log.setLevel(level)

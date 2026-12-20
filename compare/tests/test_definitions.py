@@ -274,12 +274,13 @@ def brute_critical_value(point, values):
 
 def test_critical_value_is_the_95th_percentile_of_the_max_t():
     rng = np.random.default_rng(5)
-    values = rng.normal(size=(301, 6)) @ rng.normal(size=(6, 6)) * 0.01
+    # With 300 replicates the 95th percentile lies between two of them, so the interpolation counts.
+    values = rng.normal(size=(300, 6)) @ rng.normal(size=(6, 6)) * 0.01
     point = values.mean(axis=0) + rng.normal(size=6) * 0.001
     c, _ = resample.critical_value(point, values)
     assert c == pytest.approx(brute_critical_value(point, values), rel=1e-12)
     assert 1.96 < c < 3.0
-    c0, se0 = resample.critical_value(np.r_[point, 0.0], np.c_[values, np.zeros(301)])
+    c0, se0 = resample.critical_value(np.r_[point, 0.0], np.c_[values, np.zeros(300)])
     assert c0 == c and se0[-1] == 0
     assert list(resample.identical(np.r_[point, 0.0], se0)) == [False] * 6 + [True]
 

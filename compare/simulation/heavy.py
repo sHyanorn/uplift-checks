@@ -1,7 +1,7 @@
 """The coverage check of DECISIONS.md D023 on a real-valued outcome, run after the commit that holds it.
 
     python simulation/heavy.py run TRIALS.jsonl              # appends the trials not yet in the file, S1 then S2
-    python simulation/heavy.py summary TRIALS.jsonl RECORD.json
+    python simulation/heavy.py summary TRIALS.jsonl RECORD.json   # once the file holds all 1,000 of each scenario
 
 The outcome is D020's margin with the lognormal's spread sigma: a purchase's margin is exp(log 20 + 0.5 x4 + sigma Z)
 with Z standard normal from default_rng([seed, 5]), less a coupon of 5 when the row is treated, and a row without a
@@ -21,6 +21,7 @@ import json
 import multiprocessing
 import sys
 import time
+from datetime import UTC, datetime
 from importlib.metadata import version
 from pathlib import Path
 
@@ -87,14 +88,33 @@ def trial(seed):
         for name in (*VERSIONS, "top")}
 
 
+def log(path, line):
+    with path.with_suffix(".log").open("a") as f:
+        f.write(f"{datetime.now(UTC):%Y-%m-%dT%H:%M:%SZ} {line}\n")
+
+
 def run(path):
+    """Appends the trials not yet in `path`, in order. The log, `path` ending in .log, gets the time and the trials
+    done at each start, resume and end. A last line left incomplete by a stopped run is moved to `path` ending in
+    .partial before the run goes on, and the log says so."""
     path = Path(path)
-    done = {json.loads(line)["seed"] for line in path.read_text().splitlines()} if path.exists() else set()
+    text, moved = path.read_text() if path.exists() else "", ""
+    if text and not text.endswith("\n"):
+        text, _, rest = text.rpartition("\n")
+        text = text + "\n" if text else ""
+        with path.with_suffix(".partial").open("a") as f:
+            f.write(rest + "\n")
+        path.write_text(text)
+        moved = f"; an incomplete last line of {len(rest)} characters moved to {path.with_suffix('.partial').name}"
+    done = {json.loads(line)["seed"] for line in text.splitlines()}
+    log(path, f"{'resume' if done else 'start'}, {len(done)} trials done{moved}")
     seeds = [100_000 * k + s for k, _, _ in SCENARIOS.values() for s in range(TRIALS)]
     with multiprocessing.get_context("fork").Pool(3) as pool, path.open("a") as f:
         for record in pool.imap(trial, [seed for seed in seeds if seed not in done]):
             f.write(json.dumps(record) + "\n")
             f.flush()
+            done.add(record["seed"])
+    log(path, f"end, {len(done)} trials done")
 
 
 def truth(k, sigma, s):
@@ -111,6 +131,11 @@ def truth(k, sigma, s):
 
 def summary(path, out):
     records = {r["seed"]: r for r in map(json.loads, Path(path).read_text().splitlines())}
+    missing = [seed for k, _, _ in SCENARIOS.values() for seed in range(100_000 * k, 100_000 * k + TRIALS)
+               if seed not in records]
+    if missing:
+        sys.exit(f"{path} lacks {len(missing)} trials, the first {missing[0]}; "
+                 f"the summary needs all {TRIALS} of each scenario")
     columns = {v: [resample.STATISTICS.index(v)] for v in VERSIONS} | {"top": list(range(8, 8 + len(SHARES)))}
     result = {
         "software": {"uplift-compare": version("uplift-compare"), "numpy": np.__version__, "pandas": pd.__version__,
@@ -118,7 +143,7 @@ def summary(path, out):
         "replicates": REPLICATES, "rows": ROWS, "shares": SHARES, "band": COVERAGE, "scenarios": {},
     }
     for scenario, (k, sigma, s) in SCENARIOS.items():
-        trials = [records[100_000 * k + t] for t in range(TRIALS) if 100_000 * k + t in records]
+        trials = [records[100_000 * k + t] for t in range(TRIALS)]
         parts, t = truth(k, sigma, s), [r["seconds"] for r in trials]
         families = {}
         for name, at in columns.items():

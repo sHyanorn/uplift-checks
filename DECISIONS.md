@@ -155,7 +155,7 @@ Decisions about the code outside the registration. Changes to the registered stu
 - Rationale: At 4,200,000 rows the default 2,000 replicates take about 102 minutes in one process, and the command printed nothing until the end.
 - Alternatives: a progress bar, which needs a dependency or redraws a line; printing from `compare()` itself, which would write to the standard error of every service that calls it.
 
-## D023 A real-valued outcome's intervals use a Gaussian critical value; a registered check reports its coverage
+## D023 A real-valued outcome's intervals use a Gaussian critical value; a registered check reports its coverage (reverted: the check did not meet its rule, and c* stays)
 - Date: 2026-12-20, committed with the code and amended before the run of the check below
 - Decision: For a real-valued outcome (D020), each family's simultaneous intervals use the Gaussian critical value in place of c*: the 95th percentile of max_p |Z_p| over 100,000 draws of Z, normal with the correlation of the family's replicate differences that have an SE above 0, drawn from `default_rng([20261115, 7, seed])`. The correlation is singular with three models or more (d_AC = d_AB + d_BC), so Z is drawn through its eigenvectors. A family with no difference of SE above 0 keeps c = 0, as under c*. The intervals stay d ± c SE and MDD_sim stays (c + 0.84) SE, with this c; the half-sample replicates and their SEs, the seed rule of D002 and the output's fields do not change, and a 0/1 outcome keeps c* and its output exactly. The change stays only if the check below meets its rule; otherwise it is reverted and c* stays.
 - Rationale:

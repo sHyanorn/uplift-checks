@@ -119,6 +119,8 @@ B - C      0.6842   0.169  0.2914   1.077      a > b      holds  0.4733   0.5348
 
 The values are in units of the outcome. Under V6, A scores 0.77 above C, with the interval [0.39, 1.15], and is not separated from B.
 
+When a few rows hold most of the outcome's absolute total, the values describe those rows: on 4,000 rows with a lognormal margin, setting 3 margins to 10,000,000 moved a model's V6 from 0.47 to 4,591, and in 1,000 simulated trials of 4,000 rows in which 0.1% of the margins were 100,000, the simultaneous intervals covered every true difference in 97.3% of the trials under V3 and 96.5% under V6, more often than the 95% they aim at.
+
 ## Output
 
 `values` holds each model's value of each version on its first score column, or of the version named with `--primary`; for a real-valued outcome, `left out` gives each version left out with the reason, and `first value other than 0 and 1` the row (counted from 0, header excluded) and the value of the first outcome that is neither 0 nor 1. The versions are those of Section 5.2; `n` is the number of rows, rows are ranked by score with tied rows as one block, `N_T(k)` and `N_C(k)` count treated and control rows among the first `k`, and `Y_T(k)` and `Y_C(k)` sum their outcomes.

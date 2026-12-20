@@ -1,4 +1,5 @@
-"""The coverage check of DECISIONS.md D023 on a real-valued outcome, run after the commit that holds it.
+"""The coverage check of DECISIONS.md D023 on a real-valued outcome, run after the commit that holds it, with the
+package at 38a6a34: D023's result removed the Gaussian value from the package, so the script needs that commit.
 
     python simulation/heavy.py run TRIALS.jsonl              # appends the trials not yet in the file, S1 then S2
     python simulation/heavy.py summary TRIALS.jsonl RECORD.json   # once the file holds all 1,000 of each scenario

@@ -4,8 +4,8 @@ Copied from ranking/src/uplift_ranking/resample.py at 2c8dcb0, with the budget v
 given (`top`) from the scores of V6 and V11 only, without the unused `interval` and `separated`, with
 `family` from propositions.py, with each call's models passed to its own workers in place of a module
 variable, with row weights from a propensity when one is given, with V2* and V5 left as NaN for an outcome
-with values other than 0 and 1 and the Gaussian critical value of D023 for its intervals, and with the test
-of the treated share that compare() runs before the replicates (`share_test`). Each
+with values other than 0 and 1, and with the test of the treated share that compare() runs before the
+replicates (`share_test`). Each
 model is ranked once on the full set of rows. A replicate keeps a subset of the rows in that ranking,
 and every statistic is recomputed on it (including the treated share and the perfect curve of V2*) from
 cumulative sums over the kept rows.
@@ -276,21 +276,6 @@ def critical_value(point, values):
     return float(np.percentile(t.max(axis=1), 95)), se
 
 
-def gaussian_critical_value(values, seed):
-    """The 95th percentile of max_p |Z_p| over 100,000 draws of Z normal with the correlation of the columns of
-    `values` (R, P), each with SE above 0 (D023).
-
-    The correlation is singular with three models or more (d_AC = d_AB + d_BC), so Z is drawn through its
-    eigenvectors, each with its largest entry positive, and eigenvalues below 0 count as 0. The draws come from
-    default_rng([20261115, 7, seed]), 10,000 at a time."""
-    eigenvalues, vectors = np.linalg.eigh(np.atleast_2d(np.corrcoef(values, rowvar=False)))
-    vectors = vectors * np.sign(vectors[np.abs(vectors).argmax(axis=0), np.arange(len(vectors))])
-    root = vectors * np.sqrt(np.clip(eigenvalues, 0, None))
-    rng = np.random.default_rng([20261115, 7, seed])
-    largest = [np.abs(rng.standard_normal((10_000, len(root))) @ root.T).max(axis=1) for _ in range(10)]
-    return float(np.percentile(np.concatenate(largest), 95))
-
-
 def identical(point, se):
     return (se == 0) & (point == 0)
 
@@ -302,15 +287,12 @@ def seed_rule(values):
     return bool(np.all(np.sign(values) == np.sign(values[0])))
 
 
-def family(point, replicates, seeds, seed=None):
+def family(point, replicates, seeds):
     """Simultaneous 95% intervals over a family, its separated differences (-1, 0 or +1) and its identical
     ones (0 with SE 0, Section 5.5). Copied from propositions.py, without the marginal option.
 
-    `point` (P,), `replicates` (R, P), `seeds` (K, P): the K seed values of each difference. With `seed`, which
-    compare() gives for an outcome with values other than 0 and 1, c is the Gaussian value of D023 in place of c*."""
+    `point` (P,), `replicates` (R, P), `seeds` (K, P): the K seed values of each difference."""
     c, se = critical_value(point, replicates)
-    if seed is not None and (se > 0).any():
-        c = gaussian_critical_value(replicates[:, se > 0], seed)
     low, high = point - c * se, point + c * se
     rule = np.array([seed_rule(seeds[:, p]) for p in range(len(point))])
     direction = np.where(rule & (low > 0), 1, np.where(rule & (high < 0), -1, 0))

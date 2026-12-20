@@ -1,10 +1,10 @@
-"""The coverage scripts of D020 and D023 pass the true expected margins as the outcome predictions."""
+"""The coverage script of D020 passes the true expected margins as the outcome predictions. That of D023, heavy.py, runs
+with the package at 38a6a34, as D023's result removed the Gaussian value it calls."""
 
 import importlib.util
 from pathlib import Path
 
 import numpy as np
-import pytest
 
 from uplift_compare import compare
 
@@ -16,15 +16,14 @@ def script(name):
     return module
 
 
-@pytest.mark.parametrize("name, trial, key", [("margin", 0, (40_000,)), ("heavy", 100_000, (100_000, 1.0))])
-def test_the_outcome_predictions_are_the_expected_margins(name, trial, key, monkeypatch):
-    module = script(name)
+def test_the_outcome_predictions_are_the_expected_margins(monkeypatch):
+    module = script("margin")
     monkeypatch.setattr(module, "REPLICATES", 2)
     calls = []
     monkeypatch.setattr(module, "compare", lambda *args, **kwargs: calls.append((args, kwargs)) or compare(*args, **kwargs))
-    record = module.trial(trial)
+    record = module.trial(0)
     (data, treatment, outcome, models, mu0, mu1), kwargs = calls[0]
-    _, _, expected0, expected1, _ = module.margin(module.ROWS, *key)
+    _, _, expected0, expected1, _ = module.margin(module.ROWS, 40_000)
     np.testing.assert_array_equal(data[mu0], expected0)
     np.testing.assert_array_equal(data[mu1], expected1)
     scores = compare(data, treatment, outcome, models, models["m0"], models["m1"], **kwargs)

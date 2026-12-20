@@ -284,38 +284,6 @@ def test_critical_value_is_the_95th_percentile_of_the_max_t():
     assert list(resample.identical(np.r_[point, 0.0], se0)) == [False] * 6 + [True]
 
 
-def brute_gaussian_value(values, draws=400_000):
-    """95th percentile of max_p |Z_p| for Z normal with the correlation of `values`' columns (R, P), drawn as S' g with
-    S the columns centred and scaled to unit length and g standard normal of length R, which needs no factoring of a
-    singular correlation."""
-    s = values - values.mean(axis=0)
-    s = s / np.sqrt((s ** 2).sum(axis=0))
-    g = np.random.default_rng(9).standard_normal((draws, len(values)))
-    return np.percentile(np.abs(g @ s).max(axis=1), 95)
-
-
-def test_a_real_valued_family_has_the_gaussian_critical_value(monkeypatch):
-    kept = []
-    replicate_values = resample.replicate_values
-    monkeypatch.setattr(resample, "replicate_values", lambda *args: kept.append(replicate_values(*args)) or kept[0])
-    out = compare(real_valued(), "w", "y", {m: m for m in "abc"}, "mu0", "mu1", replicates=20, seed=11, top=TOP)
-    columns = {v: [resample.STATISTICS.index(v)] for v in REAL} | {"top": list(range(8, 8 + len(TOP)))}
-    got, expected = {}, {}
-    for name, at in columns.items():
-        values = np.array([kept[0][:, a, s] - kept[0][:, b, s] for s in at for a, b in [(0, 1), (0, 2), (1, 2)]]).T
-        values = values[:, values.std(axis=0) > 0]
-        assert np.linalg.matrix_rank(np.corrcoef(values.T)) < values.shape[1]  # singular: d_ac = d_ab + d_bc
-        got[name] = (out["top"] if name == "top" else out["families"][name])["c"]
-        expected[name] = brute_gaussian_value(values)
-    assert got == pytest.approx(expected, abs=0.02)
-
-
-def test_the_gaussian_critical_value_has_its_registered_draws():
-    a = np.random.default_rng(3).normal(size=(50, 2))
-    values = np.c_[a, a[:, 0] + a[:, 1]]  # three models: d_ac = d_ab + d_bc
-    assert resample.gaussian_critical_value(values, 4) == pytest.approx(2.3161102166600216, rel=1e-9)  # D023
-
-
 def test_seed_rule():
     assert resample.seed_rule(np.array([0.1, 0.2, 0.05, 0.3, 0.01]))
     assert not resample.seed_rule(np.array([0.1, 0.2, -0.05, 0.3, 0.01]))

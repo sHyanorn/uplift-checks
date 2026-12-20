@@ -247,11 +247,10 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
     i, j = [a for a, _ in pairs], [b for _, b in pairs]
 
     def family(statistics):
-        """c (c*, or for a real-valued outcome the Gaussian value of D023) and a record per pair, every pair for the
-        first of `statistics`, then for the next, and so on."""
+        """c* and a record per pair, every pair for the first of `statistics`, then for the next, and so on."""
         difference = lambda x: np.concatenate([x[..., i, s] - x[..., j, s] for s in statistics], axis=-1)
         d, by_seed = difference(point), difference(seeds)
-        f = resample.family(d, difference(replicated), by_seed, None if binary else seed)
+        f = resample.family(d, difference(replicated), by_seed)
         rows = []
         for p, (a, b) in enumerate(pairs * len(statistics)):
             mdd, mdd_sim = resample.mdd(f["se"][p]), resample.mdd(f["se"][p], f["c"])

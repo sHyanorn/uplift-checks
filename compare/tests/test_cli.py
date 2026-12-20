@@ -91,6 +91,16 @@ def test_errors(path, capsys, args, message):
     assert stop.value.code == 2 and message in capsys.readouterr().err
 
 
+def test_a_file_separated_by_semicolons(path, tmp_path, capsys):
+    file = tmp_path / "semicolons.csv"
+    pd.read_csv(path).to_csv(file, sep=";", index=False)
+    with pytest.raises(SystemExit) as stop:
+        cli.main([str(file), *ARGS])
+    assert stop.value.code == 2 and capsys.readouterr().err.splitlines()[-1] == (
+        f"uplift-compare: error: {file} has no column 'w'; its header row looks separated by semicolons, and the command "
+        "reads columns separated by commas")
+
+
 def test_propensity(path, tmp_path, capsys):
     data = pd.read_csv(path)
     p = np.where(data["a0"] > data["a0"].median(), 0.7, 0.3)

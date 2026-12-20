@@ -35,7 +35,8 @@ def parser():
                    help="each row's probability of treatment; default: the same for every row, which is checked")
     p.add_argument("--primary", choices=OWN,
                    help="report only this version, named before the results are seen; default: all eight, or for a "
-                        "real-valued outcome the six other than V2* and V5; with none named before the results, read V3")
+                        "real-valued outcome the six other than V2* and V5; with none named before the results, "
+                        "read V3")
     p.add_argument("--top", action="append", type=float, default=[], metavar="SHARE",
                    help="a share of the rows, above 0 and at most 1: the value of treating each model's top SHARE; repeatable")
     p.add_argument("--cost", type=float, default=0.0, metavar="C",
@@ -117,7 +118,8 @@ def main(argv=None):
     header = read(p, args.data, nrows=0).columns
     missing = [c for c in dict.fromkeys(needed) if c not in header]
     if missing:
-        p.error(f"{args.data} has no column {missing[0]!r}")
+        hint = "; its header row looks separated by semicolons, and the command reads columns separated by commas"
+        p.error(f"{args.data} has no column {missing[0]!r}" + (hint if any(";" in c for c in header) else ""))
     data = read(p, args.data, usecols=list(dict.fromkeys(needed)))
     if data.empty:
         p.error(f"{args.data} has a header row and no rows below it")

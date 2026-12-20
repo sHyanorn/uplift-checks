@@ -1,0 +1,6 @@
+2026-12-20T02:17:58Z start, 0 trials done, package from 38a6a34
+2026-12-20T02:27:40Z the container restarted during the run, after 165 complete records; the run resumes from them
+2026-12-20T02:27:51Z start, 165 trials done, package from 38a6a34
+2026-12-20T03:20:32Z end, 1000 trials done
+2026-12-20T03:21:17Z summary written
+2026-12-20T03:24:57Z this run used the package at 38a6a34, whose compare() gives a real-valued outcome the Gaussian value of D023 in place of c*, so its intervals are not those D020 registers; its files are renamed margin-rerun-gaussian-*, and the rerun with c* (package at c1a428a, margin.py at 38a6a34) writes margin-rerun-trials.jsonl, margin-rerun.json and margin-rerun.log

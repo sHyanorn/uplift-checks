@@ -55,6 +55,20 @@ def test_every_pair_of_every_version(n_models):
             assert p["seed rule"] == bool(np.all(np.sign(p["seed values"]) == np.sign(p["seed values"][0])))
 
 
+def test_a_0_1_outcome_keeps_c_star(data, monkeypatch):
+    kept = []
+    replicate_values = resample.replicate_values
+    monkeypatch.setattr(resample, "replicate_values", lambda *args: kept.append(replicate_values(*args)) or kept[0])
+    out = run(data, top=(0.2, 0.5))
+    pairs = [(0, 1), (0, 2), (1, 2)]
+    columns = {v: [OWN.index(v)] for v in OWN} | {"top": [len(OWN), len(OWN) + 1]}
+    for name, at in columns.items():
+        family = out["top"] if name == "top" else out["families"][name]
+        point = np.array([p["difference"] for p in family["pairs"]])
+        values = np.array([kept[0][:, a, s] - kept[0][:, b, s] for s in at for a, b in pairs]).T
+        assert family["c"] == resample.critical_value(point, values)[0]
+
+
 def test_one_seed_column_has_no_seed_rule(data):
     out = run(data, {m: c[0] for m, c in MODELS.items()})
     assert out["seed columns"] == 1

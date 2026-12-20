@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 
 from uplift_compare import cli, example
+from uplift_compare.metrics import OWN
 
 README = (Path(__file__).resolve().parents[1] / "README.md").read_text("utf-8")
 
@@ -66,3 +67,12 @@ def test_the_real_valued_section_prints_its_block(run_here, capsys):
     subprocess.run([sys.executable, "-c", script], check=True)
     margin = re.search(r"Then `(uplift-compare [^`]*)` prints", section)[1]
     shown_in(output, command(margin, capsys))
+
+
+def test_the_readme_and_the_help_name_the_same_version_to_read(capsys):
+    with pytest.raises(SystemExit):
+        cli.main(["--help"])
+    help_text = " ".join(capsys.readouterr().out.split())
+    run = README.split("\n## Run\n")[1].split("\n## ")[0]
+    named = [re.findall(r"\bread (V\d+\*?)", text) for text in (help_text, run)]
+    assert len(named[0]) == 1 and named[0] == named[1] and named[0][0] in OWN, named

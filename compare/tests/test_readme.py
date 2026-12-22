@@ -176,7 +176,7 @@ def test_the_checks_give_the_numbers_of_their_records():
     assert all(w["within band"] for w in worlds.values())
     gives(paragraph(CHECKS, "- Shares against treating nobody").replace("0 in 97% of the rows", ""),
           [*against, 93, 97, min(pairs), max(pairs), *above, *wrong], PERCENT)
-    gives(paragraph(TREAT, "- Act on a share"), [above[1], wrong[1]], PERCENT)
+    gives(paragraph(TREAT, "- Act on a share"), [above[1], above[0], wrong[1], wrong[0]], PERCENT)
     covered = [100 * top[every], *margin.values(), *heavy, *against, *pairs]
     assert sorted(margin, key=margin.get)[:2] == ["V10", "V6"] and sorted(covered)[:2] == [margin["V10"], margin["V6"]]
     gives(paragraph(LIMITS, "- In simulated trials").replace("95% intervals", ""), [min(covered), max(covered)], PERCENT)

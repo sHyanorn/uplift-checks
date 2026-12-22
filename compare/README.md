@@ -57,7 +57,7 @@ Your own file has a header row and one row per person in the test set:
 |---|---|
 | `--treatment` | 0 or 1 in every row |
 | `--outcome` | 0 or 1 in every row, or [any number](https://github.com/sHyanorn/uplift-checks/blob/main/compare/docs/reference.md#real-valued-outcomes), such as a margin or spend |
-| `--model NAME=COL[,COL...]` | the model's scores, larger for those to treat first; one column per training seed, or a single one |
+| `--model NAME=COL[,COL...]` | the model's scores, larger for those to treat first; one column per training seed, or a single one. Values and intervals use the first column; the others serve the seed rule only |
 | `--mu0`, `--mu1` | optional: the outcome predicted without and with treatment, by models fitted on other data; good ones narrow the intervals of `--top` |
 | `--group` | optional: a label shared by rows that belong together, such as the visits of one customer |
 | `--propensity` | optional: each row's probability of treatment, needed when it differs between rows |
@@ -96,9 +96,9 @@ A - everybody    0.9     0.01108  0.001964   0.005012   0.01714      a > b      
 The row `A - nobody` at 0.5 is the gain per person of the test set from treating the half that A scores highest, after the cost, and `A - everybody` at 0.5 is what this gains over treating everybody.
 
 - Treat about half: the top half by A's scores earns 0.040 [0.026, 0.054] more than treating nobody and 0.032 [0.019, 0.046] more than treating everybody. Against nobody that is 39.9 purchases per 1,000 people after the cost, with the interval [26.2, 53.6].
-- The shares 0.3 and 0.7 also beat both, and the table has no intervals between two shares, so it does not say that 0.5 is better than its neighbours.
+- The shares 0.3, 0.7 and 0.9 also beat both, and the table has no intervals between two shares, so it does not say that 0.5 is better than its neighbours.
 - At 0.1 the interval against everybody is [-0.014, 0.022]: the data do not say whether treating a tenth is better or worse than treating everybody.
-- Act on a share only if its row against nobody says `a > b`. In 1,000 simulated trials in which the treatment did nothing and each treated person cost money, the largest value among five shares of three models was above 0 in 70.0%, and some interval lay on the wrong side of 0 in 0.6%.
+- Act on a share only if its row against nobody says `a > b`. In 1,000 simulated trials in which the treatment did nothing and each treated person cost money, the largest value among five shares of three models was above 0 in 70.0% with revenue as the outcome and 20.8% with a visit, and some interval lay on the wrong side of 0 in 0.6% and 0.0%.
 
 The intervals hold for every model, every share and both comparisons at once, because the choice is made after seeing all of them ([D025](https://github.com/sHyanorn/uplift-checks/blob/main/DECISIONS.md)). Add `--top 1` to see whether treating everybody is better than treating nobody. The tables before this one give each model's value at each share and the differences between models there.
 
@@ -150,9 +150,9 @@ With C as the new model this exits with 1, and with A it exits with 0. Read the 
 
 - The intervals cover the sampling of the test rows with the models fixed. They do not cover retraining: with several score columns the seed rule checks that every seed gives the difference the same sign, and nothing more.
 - Rows that depend on each other, such as repeated visits of one customer, need `--group`.
-- Without `--propensity` every row is taken to have had the same probability of treatment. The command tests this and stops when the treated share differs between the deciles of a model's score.
+- Without `--propensity` every row is taken to have had the same probability of treatment. The command stops when the treated share differs between the deciles of a model's score. It cannot see a difference in probability that is unrelated to the scores, and the rows against nobody and everybody are then wrong, so a design with unequal probabilities needs `--propensity`.
 - When a few rows hold most of the outcome's total, the values describe those rows. Look at the largest outcomes first.
-- In simulated trials the simultaneous 95% intervals of a table covered every true difference in 92.7% to 96.1% of the trials, lowest under V10 and V6 with a skewed amount as the outcome ([checks](https://github.com/sHyanorn/uplift-checks/blob/main/compare/docs/reference.md#checks)).
+- In simulated trials of at least 4,000 rows, with every row its own group and one probability of treatment, the simultaneous 95% intervals of a table covered every true difference in 92.7% to 96.1% of the trials, lowest under V10 and V6 with a skewed amount as the outcome. With very unequal probabilities and a skewed amount the intervals can be too narrow ([checks](https://github.com/sHyanorn/uplift-checks/blob/main/compare/docs/reference.md#checks)).
 - A test set so small that a random half of it can lack treated rows, control rows or outcomes of 1 stops the command.
 - Time grows with the rows: at 1,000,000 rows and two models under V3, the default 2,000 replicates take about 8 minutes in one process. After the first 1% the command prints the time left.
 - The random numbers can differ between numpy versions, and with them the last digits of the intervals.

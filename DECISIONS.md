@@ -91,6 +91,7 @@ Decisions about the code outside the registration. Changes to the registered stu
 - Decision: From 0.3.0 `uplift-compare` is on PyPI. A tag `vX.Y.Z` runs `.github/workflows/release.yml`, which builds the sdist and the wheel of `compare/` once, uploads them with Trusted Publishing in the environment `pypi`, and then creates the release page with the same files and the version's section of `compare/CHANGELOG.md` as notes. The version is 0.3.0, a new minor version, because `compare()` stops on inputs that 0.2.1 accepted (D014); `uplift-ranking` stays at 0.1.0 and installs from a tag.
 - Rationale: `pip install uplift-compare` replaces a git URL with a subdirectory. Trusted Publishing stores no token, and an upload that fails leaves no release page.
 - Alternatives: a PyPI token stored as a secret; creating the release page before the upload, as the earlier tags were made by hand, which leaves a page without a package when the upload fails.
+- Extended by D026: a run by hand makes the tag itself.
 
 ## D016 compare() reports only a version named before the run
 - Date: 2026-12-19, committed before the run of `compare/simulation/versions.py`
@@ -255,3 +256,10 @@ Decisions about the code outside the registration. Changes to the registered stu
   - Unequal probabilities: half of the rows treated with probability 0.5 and half with 0.95, given as the propensity, 5% purchases, no effect, shares 0.2 and 0.8. A verdict against nobody was wrong in 10.8% and against everybody in 10.2% of 400 trials of 8,000 rows, and in 8.5% and 9.5% of 200 trials of 24,000, none of them `few`: a few purchases of the control group carry most of the weight and count as one each.
   - An outcome without a common value: normal with SD 0.5 rounded to cents, plus a skewed amount in 5% of the rows, 90% of the rows treated, no effect. The same shares were 17.0% and 17.8% of 400 trials of 8,000 rows and 9.3% and 10.7% of 150 trials of 40,000, and about 3% with half of the rows treated, none `few`, as nearly every row counts as an outcome.
   - The README and the reference name both.
+
+## D026 A release starts by hand on GitHub's Actions page too, and its run makes the tag
+- Date: 2026-12-22
+- Decision: `release.yml` runs by hand as well as for a pushed tag, which it releases as before (D015). On main it takes the version from the newest section of `compare/CHANGELOG.md`, passing over an empty [Unreleased], runs the same build and checks, uploads to PyPI, and makes the tag with the release page in its last step, on the commit it started from. It stops before the build when that section is [Unreleased] or has no date, when `compare/pyproject.toml` has another version, when the tag or its release exists, when the last CI run of that commit on that branch did not succeed, and when it is started on a tag. On another branch it checks and builds the same, publishes nothing, and lists in its summary the files and the notes that a run on main would publish.
+- Rationale: A release needed a clone and a push of its tag, where a run by hand needs only a browser. The tag comes after the upload, as the release page did, so an upload that fails leaves neither, and the release can be started again.
+- Alternatives: a version typed into the form of the run, which can differ from the changelog's; making the tag before the upload, which leaves a tag without a package when the upload fails.
+- Limits: PyPI takes a file name once. If the upload succeeds and the last step fails, a new run stops at the upload, and "Re-run failed jobs" on the same run makes the tag and the page. GitHub refuses the workflow's token a tag on a commit whose workflow files differ from main's, so no change to them lands on main while a release runs.

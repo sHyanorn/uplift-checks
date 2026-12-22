@@ -2,27 +2,75 @@ name: release
 # On a version tag: builds uplift-compare from compare/ once, checks both files, runs the README's
 # example and the tests on the installed wheel, installs the sdist, uploads the files to PyPI with
 # Trusted Publishing, and only then creates the GitHub release with the same files and the version's
-# section of compare/CHANGELOG.md.
+# section of compare/CHANGELOG.md. Run by hand on main, it does the same for the version of that
+# file's newest section and makes the tag with the release, on the commit it started from. Run by hand
+# on another branch, it checks and builds the same and publishes nothing (DECISIONS.md D026).
+run-name: ${{ github.event_name == 'push' && github.ref_name || github.ref == 'refs/heads/main' && 'release from main' || format('rehearsal on {0}', github.ref_name) }}
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+# A second tap waits for the first run and then finds its tag.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
+  version:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The pushed tag, or the tag that a run by hand makes
+        id: tag
+        run: |
+          stop() { echo "::error::$1"; exit 1; }
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            echo "tag=$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
+            exit
+          fi
+          [ "$GITHUB_REF_TYPE" = branch ] || stop "Started on the tag $GITHUB_REF_NAME. Start a release on the branch main."
+          # The newest section is the first with text: an empty [Unreleased] may stand above it.
+          heading=$(awk '/^## / { h = $0; next } h && NF { print h; exit }' compare/CHANGELOG.md)
+          version=$(sed -nE 's/^## \[([0-9]+\.[0-9]+\.[0-9]+)\] - [0-9]{4}-[0-9]{2}-[0-9]{2}$/\1/p' <<< "$heading")
+          [ -n "$version" ] || stop "compare/CHANGELOG.md's newest section is \"$heading\". A release needs \"## [X.Y.Z] - YYYY-MM-DD\"."
+          tag=v$version
+          echo "### $tag from $GITHUB_REF_NAME at ${GITHUB_SHA::7}" >> "$GITHUB_STEP_SUMMARY"
+          grep -qx "version = \"$version\"" compare/pyproject.toml || stop "compare/CHANGELOG.md's newest version is $version, and compare/pyproject.toml has $(grep -m1 '^version = ' compare/pyproject.toml)."
+          tagged=$(git ls-remote origin "refs/tags/$tag")
+          released=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq ".[].tag_name | select(. == \"$tag\")")
+          [ -z "$tagged$released" ] || stop "$tag exists already. The next release needs a new version in compare/CHANGELOG.md."
+          ci=$(gh run list --workflow ci.yml --branch "$GITHUB_REF_NAME" --commit "$GITHUB_SHA" --limit 1 \
+            --json status,conclusion --jq '.[] | if .status == "completed" then .conclusion else .status end')
+          [ "$ci" = success ] || stop "CI on ${GITHUB_SHA::7}: ${ci:-no run}. Start the release of $tag again when CI is green."
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ github.token }}
+
   build:
+    name: build ${{ needs.version.outputs.tag }}
+    needs: version
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    env:
+      TAG: ${{ needs.version.outputs.tag }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: The version in compare/pyproject.toml is the tag's
-        run: grep -qx "version = \"${GITHUB_REF_NAME#v}\"" compare/pyproject.toml
+        run: grep -qx "version = \"${TAG#v}\"" compare/pyproject.toml
       - name: The release notes are the dated section of compare/CHANGELOG.md for the tag's version
         run: |
-          version=${GITHUB_REF_NAME#v}
+          version=${TAG#v}
           grep -qx "## \[$version\] - [0-9]\{4\}-[0-9]\{2\}-[0-9]\{2\}" compare/CHANGELOG.md || { echo "compare/CHANGELOG.md has no dated section for version $version" >&2; exit 1; }
           mkdir notes
           awk -v h="## [$version] - " 'index($0, h) == 1 { f = 1; next } f && /^## \[/ { exit } f' compare/CHANGELOG.md > notes/notes.md
@@ -49,7 +97,7 @@ jobs:
           cd "$RUNNER_TEMP"
           uv venv --python 3.14 sdist
           uv pip install --python sdist/bin/python "$GITHUB_WORKSPACE"/dist/*.tar.gz
-          test "$(sdist/bin/uplift-compare --version)" = "uplift-compare ${GITHUB_REF_NAME#v}"
+          test "$(sdist/bin/uplift-compare --version)" = "uplift-compare ${TAG#v}"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dist
@@ -58,10 +106,20 @@ jobs:
         with:
           name: notes
           path: notes/
+      - name: List what a run on main would publish
+        if: github.event_name != 'push' && github.ref != 'refs/heads/main'
+        run: |
+          {
+            echo "Rehearsal: nothing is published. A run on main uploads these files to PyPI, then makes the tag $TAG and its release with the same files and these notes:"
+            echo
+            printf -- '- %s\n' dist/*
+            cat notes/notes.md
+          } >> "$GITHUB_STEP_SUMMARY"
 
   # PyPI trusts this workflow in the environment `pypi`, so no token is stored.
   pypi:
     needs: build
+    if: github.event_name == 'push' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     environment: pypi
@@ -75,7 +133,7 @@ jobs:
       - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
 
   release:
-    needs: pypi
+    needs: [version, pypi]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -89,8 +147,13 @@ jobs:
         with:
           name: notes
           path: notes/
-      - name: Create the release page with the sdist and the wheel
+      # A tag made with the workflow's token starts no other run.
+      - name: Create the release page with the sdist and the wheel, and in a run by hand its tag
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-        run: gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --title "$GITHUB_REF_NAME" --notes-file notes/notes.md
+          TAG: ${{ needs.version.outputs.tag }}
+          TAG_FROM: ${{ github.event_name == 'push' && '--verify-tag' || format('--target={0}', github.sha) }}
+        run: |
+          url=$(gh release create "$TAG" dist/* "$TAG_FROM" --title "$TAG" --notes-file notes/notes.md)
+          echo "Released: $url" >> "$GITHUB_STEP_SUMMARY"

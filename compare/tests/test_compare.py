@@ -310,7 +310,9 @@ def test_a_difference_that_too_few_outcomes_of_one_arm_decide_gets_no_verdict(mo
     named = [f"{p['a']} - {p['b']} at {p['share']:g} ({p['outcomes']})" for p in families[1][2]["pairs"] if p["few"]]
     assert families[1][2]["note"] == ("few: fewer than 15 outcomes in the treated or in the control group decide these differences, "
                                       f"so they get no verdict, and their intervals can be too narrow: {', '.join(named)}")
-    monkeypatch.setattr(MODULE, "FEW_OUTCOMES", len(in_control) + 1)  # the main table counts the whole file
+    monkeypatch.setattr(MODULE, "FEW_OUTCOMES", len(in_control))  # the main table counts the whole file
+    assert not call()["families"]["V3"]["pairs"][0]["few"]
+    monkeypatch.setattr(MODULE, "FEW_OUTCOMES", len(in_control) + 1)
     assert call()["families"]["V3"]["pairs"][0]["few"] and call()["families"]["V3"]["note"].endswith(f": a - constant ({len(in_control)})")
 
 

@@ -258,6 +258,22 @@ def test_a_cost_above_every_effect_puts_every_share_below_nobody_and_above_every
         assert p["separated"] == (-1 if p["b"] == "nobody" else 1)
 
 
+def test_a_share_that_a_seed_reverses_is_not_separated_from_nobody():
+    """Seed 2 of A ranks the rows in reverse, so that its top fifth loses the cost that the top fifth of seeds 0 and 1 earns."""
+    data = example(rows=6000, seed=3)
+    first = lambda frame: run(frame, replicates=100, top=[0.2], cost=0.1)["top"]["against"]["pairs"][0]
+    kept, reversed_ = first(data), first(data.assign(a2=-data["a2"]))
+    assert (kept["a"], kept["b"], kept["seed rule"], kept["separated"]) == ("A", "nobody", True, 1)
+    assert reversed_["low"] == kept["low"] > 0 > reversed_["seed values"][2]
+    assert (reversed_["seed rule"], reversed_["separated"]) == (False, 0)
+
+
+def test_planned_sizes_of_the_top_shares_count_groups(data):
+    top = run(data.assign(g=np.arange(len(data)) // 10), group="g", sizes=[600], top=[0.3])["top"]  # 150 groups
+    for p in top["pairs"] + top["against"]["pairs"]:
+        assert p["se"] > 0 and p["at sizes"] == [{"size": 600, "MDD": p["MDD"] / 2, "MDD_sim": p["MDD_sim"] / 2}]
+
+
 def capped(seed, rows=3000):
     d = example(rows=rows, seed=seed)
     d["capped"] = np.minimum(d["a0"], d["a0"].quantile(0.9))  # a0 with its top tenth tied at the cap

@@ -16,7 +16,8 @@ import pytest
 from uplift_compare import compare, resample
 from uplift_compare.example import rct
 
-TOP = (0.1, 0.35, 1.0)  # shares of the rows whose values, then that of everybody, follow the statistics
+TOP = (0.1, 0.333, 0.35, 1.0)  # shares of the rows, 0.333 with a part of a row, whose values follow the statistics,
+# then that of everybody
 
 
 def tied(values, rng, levels, noise=0.0):

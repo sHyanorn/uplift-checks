@@ -1,4 +1,5 @@
-"""The check of DECISIONS.md D025's amendment on the outcomes of the smaller arm, run after the commit that holds it.
+"""The check of DECISIONS.md D025's amendment on the outcomes of the smaller arm, run after the commit that holds it, with the
+package at 0db0e0a: D028 removed the count of outcomes from the package, so the script needs that commit.
 
     python simulation/arms.py run TRIALS.jsonl   # appends the trials not yet in the file, and logs to TRIALS.log
     python simulation/arms.py summary TRIALS.jsonl RECORD.json

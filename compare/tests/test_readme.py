@@ -129,8 +129,9 @@ def test_the_pipeline_fails_a_build_for_a_worse_model_only(runs):
     assert '"new": ["c0", "c1", "c2"]' in code
     worse, better = (python("-c", code.replace('"c', f'"{m}'), cwd=runs[0]) for m in "ca")
     assert (worse.returncode, worse.stderr, better.returncode, better.stderr) == (1, "", 0, "")
-    few = python("-c", code.replace('"c', '"a').replace('read_csv("example.csv")', 'read_csv("example.csv", nrows=60)'), cwd=runs[0])
-    assert (few.returncode, few.stderr) == (1, "")  # A is no worse, and 60 rows hold too few outcomes to say so
+    few = python("-c", code.replace('"c', '"a').replace('read_csv("example.csv")', 'read_csv("example.csv").query("w == 1 or index < 40")'),
+                 cwd=runs[0])
+    assert (few.returncode, few.stderr) == (1, "")  # A is no worse, and a control group of about 20 rows is too small to say so
     assert worse.stdout.startswith("old - new: 0.0085 [") and better.stdout.startswith("old - new: -0.0027 [")
 
 
@@ -197,9 +198,8 @@ def test_the_checks_give_the_numbers_of_their_records():
     assert withheld.pop() == 100 and "with 10 all of them" in CHECKS and arms["a candidate meets the bound"]
     gives(paragraph(CHECKS, "- Wrong verdicts").replace("50% to 95% of the rows", ""),
           [*wrong["purchase", "0"], *wrong["purchase", "20"], 7.1, *wrong["amount", "20"], *withheld], PERCENT)
-    gives(paragraph(SMALL, "When fewer than").replace("50% to 95% of the people", ""),
-          [max(wrong[o, k]) for k in ("0", "20") for o in ("purchase", "amount")], PERCENT)
-    assert arms["threshold"] == compare_module.FEW_OUTCOMES == int(re.search(r"fewer than (\d+) outcomes", SMALL)[1])
+    limit = float(re.search(r"Above (\d+) the difference is `few`", REFERENCE)[1])
+    assert "Above twice as often the verdict is `few`" in SMALL and limit == compare_module.MISSES == 2
     covered = [100 * top[every], *margin.values(), *heavy, *against, *pairs]
     assert sorted(margin, key=margin.get)[:2] == ["V10", "V6"] and sorted(covered)[:2] == [margin["V10"], margin["V6"]]
     gives(paragraph(LIMITS, "- Apart from the trials").replace("95% intervals", ""), [min(covered), max(covered)], PERCENT)

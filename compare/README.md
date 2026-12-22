@@ -45,7 +45,7 @@ B - C    0.008521   0.001383   0.005395   0.01165      a > b      holds  0.00387
 | `difference` | V3 of the first model minus V3 of the second. V3 is the area between a model's Qini curve and that of ranking at random: 0 is no better than random, larger is better |
 | `SE` | its standard error |
 | `low`, `high` | its 95% interval, which holds for the three pairs at once |
-| `separated` | the verdict. `a > b` or `a < b`: the interval excludes 0 and the seeds agree. `no`: the data do not tell the two apart, which does not show that they are equal. `few`: [too few outcomes](https://github.com/sHyanorn/uplift-checks/blob/main/compare/README.md#a-small-control-group) for a verdict |
+| `separated` | the verdict. `a > b` or `a < b`: the interval excludes 0 and the seeds agree. `no`: the data do not tell the two apart, which does not show that they are equal. `few`: [too few or too uneven outcomes](https://github.com/sHyanorn/uplift-checks/blob/main/compare/README.md#a-small-control-group) for a verdict |
 | `seed rule` | `holds` when every score column, one per training seed, gives the difference the same sign |
 | `MDD` | the smallest difference that a test of this pair alone finds in 80% of test sets |
 | `MDD_sim` | the same for the intervals of this table |
@@ -92,22 +92,20 @@ A - everybody    0.9     0.01108  0.001964   0.005012   0.01714      a > b      
 - At 0.1 the interval against everybody is [-0.014, 0.022]: the data do not tell a tenth from everybody.
 - Act on a share only if its row against nobody says `a > b`. In 1,000 simulated trials in which the treatment did nothing and cost money, the largest of 15 values was above 0 in 70.0% for revenue and 20.8% for visits, and some interval lay on the wrong side of 0 in 0.6% and 0.0%.
 
-The intervals hold for every model, share and comparison at once, since you choose after seeing all of them ([D025](https://github.com/sHyanorn/uplift-checks/blob/main/DECISIONS.md)), except where few outcomes decide a row.
+The intervals hold for every model, share and comparison at once, since you choose after seeing all of them ([D025](https://github.com/sHyanorn/uplift-checks/blob/main/DECISIONS.md)), except in a row that is `few`.
 
 ## A small control group
 
-A verdict needs outcomes in both groups, and when most people are treated the control group has few. An outcome is a row whose value differs from the most common one of its group, such as a purchase. Those inside a share decide its difference from nobody, those outside it its difference from everybody, those of the people whom only one of two models treats the difference between the two, and those of the whole file the first table.
+`few` means that the outcomes behind a row are too few or too uneven for a verdict. When most people are treated, the control group holds few purchases, and by chance almost none or one very large amount. The interval then misses the truth on one side more often than it says. Above twice as often the verdict is `few`, and a note under the table names the row with [the number](https://github.com/sHyanorn/uplift-checks/blob/main/compare/docs/reference.md#few-outcomes). The same holds for a small treated group.
 
-When fewer than 20 outcomes of either group decide a difference, the verdict is `few`, and a note under the table names the difference, whose interval can be too narrow. In simulated trials with 50% to 95% of the people treated, verdicts without this rule were wrong in up to 33.7% of the trials for purchases and 49.5% for skewed amounts, and with it in at most 6.6% and 11.5%. For skewed amounts an interval without a note can be too narrow too. A larger control group brings more verdicts.
-
-The count needs a common value. Without one, as for a profit with cents in every row, `few` says nothing: give the rows without an order the same value, or read the intervals as too narrow when the control group is small.
+More rows bring more verdicts, and so does a larger small group.
 
 ## Limits
 
 - The intervals cover the sampling of the test rows. They do not cover retraining; the seed rule checks the sign of each difference over the score columns.
 - Without `--propensity` the command stops when the treated share differs between the deciles of a score. It cannot see unequal probabilities that are unrelated to the scores, and the rows against nobody and everybody are then wrong.
 - When a few rows hold most of the outcome's total, the values describe those rows. Look at the largest outcomes first.
-- Apart from the trials with few outcomes, the simulated trials had at least 4,000 rows, every row its own group and one probability of treatment, and the intervals of a table covered every true difference in 92.7% to 96.1% of them, lowest under V10 and V6 with a skewed amount ([checks](https://github.com/sHyanorn/uplift-checks/blob/main/compare/docs/reference.md#checks)). With very unequal probabilities they can be too narrow, for purchases as for amounts, and `few` does not show it.
+- Apart from the trials with few outcomes, the simulated trials had at least 4,000 rows, every row its own group and one probability of treatment, and the intervals of a table covered every true difference in 92.7% to 96.1% of them, lowest under V10 and V6 with a skewed amount ([checks](https://github.com/sHyanorn/uplift-checks/blob/main/compare/docs/reference.md#checks)).
 - At 1,000,000 rows and two models under V3 the command takes about 7 minutes in one process. After the first 1% it prints the time left.
 
 ## More

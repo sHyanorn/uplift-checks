@@ -1,5 +1,6 @@
 import itertools
 import logging
+import math
 import multiprocessing
 import re
 import subprocess
@@ -257,29 +258,58 @@ def test_a_difference_with_se_zero_is_not_separated():
 MODULE = sys.modules["uplift_compare.compare"]
 
 
-def test_the_outcomes_that_decide_a_difference_are_counted_row_by_row_in_the_smaller_arm():
-    """Against the count written out: a row decides if the two sides treat different parts of it."""
+def test_a_share_treats_the_first_rows_and_a_place_is_the_average_over_the_shares():
+    """Against both written out: rows with a higher score go first, and those of its own score share."""
     rng = np.random.default_rng(6)
-    w, y = (rng.random(60) < 0.7).astype(int), rng.choice([0, 0, 0, 1, -2], 60).astype(float)
-    y[w == 1] -= 0.5  # a cost in the outcome: the treated arm's most common value is -0.5
-    scores = [rng.normal(size=60), rng.integers(0, 3, 60).astype(float), np.zeros(60)]
-    shares = (0.1, 0.333, 0.5, 1.0)
-    models = [resample.Ranked(s, w, y, np.zeros(60), np.zeros(60), np.arange(60), None, shares) for s in scores]
-    outcomes = MODULE._outcomes(y, w)
-    assert [set(y[rows]) for rows in outcomes] == [{1, -2}, {0.5, -2.5}]
+    w, y = rng.integers(0, 2, 60), rng.integers(0, 2, 60)
 
     def part(score, share):
-        """The part of each row in the top share: rows with a higher score go first, and those of its own score share."""
         return [min(max((share * 60 - sum(score > s)) / sum(score == s), 0), 1) for s in score]
 
-    for share in shares:
-        parts = [part(s, share) for s in scores]
-        for model, expected in zip(models, parts):
-            np.testing.assert_allclose(model.treated_part(share), expected, atol=1e-12)
-        sides = [model.treated_part(share) for model in models] + [np.zeros(60), np.ones(60)]
-        for one, a in zip(sides, parts + [[0] * 60, [1] * 60]):
-            for other, b in zip(sides, parts + [[0] * 60, [1] * 60]):
-                assert MODULE._deciding(one, other, outcomes) == (min(sum(a[i] != b[i] for i in rows) for rows in outcomes), a == b)
+    for score in (rng.normal(size=60), rng.integers(0, 3, 60).astype(float), np.zeros(60)):
+        model = resample.Ranked(score, w, y, np.zeros(60), np.zeros(60), np.arange(60), None, (0.1,))
+        for share in (0.1, 0.333, 0.5, 1.0):
+            np.testing.assert_allclose(model.treated_part(share), part(score, share), atol=1e-12)
+        average = np.mean([part(score, share) for share in (np.arange(600) + 0.5) / 600], axis=0)
+        np.testing.assert_allclose(1 - MODULE._position(score), average, atol=1e-3)
+
+
+@pytest.mark.parametrize("rows, unequal", [(1, False), (1, True), (2, True)])
+def test_the_skewness_is_that_of_new_draws_of_the_treatments(rows, unequal):
+    """Against every draw of ten treatments, each for a group of `rows` rows: the root mean square of the sum of the cubed
+    contributions to the difference, over their mean sum of squares to the power 1.5."""
+    rng = np.random.default_rng(3)
+    groups = np.repeat(np.arange(10), rows)
+    e = (rng.uniform(0.1, 0.95, 10) if unequal else np.full(10, 0.8))[groups]
+    w = np.where(groups < 5, 1, 0)
+    y, part = rng.lognormal(size=len(w)) + 3 * w, rng.choice([-1, 0, 0.4, 1], len(w))
+    outcome = y - np.where(w == 1, np.median(y[w == 1]), np.median(y[w == 0]))
+    squares = cubes = 0
+    for draw in itertools.product((0, 1), repeat=10):
+        treated = np.array(draw)[groups]
+        probability = np.prod(np.where(treated == 1, e, 1 - e)[::rows])
+        each = np.bincount(groups, part * outcome * np.where(treated == 1, 1 / e, -1 / (1 - e)))
+        squares += probability * np.sum(each**2)
+        cubes += probability * np.sum(each**3)**2
+    assert MODULE._skewness(part, np.zeros(len(w)), MODULE._terms(y, w, e), groups) == pytest.approx(np.sqrt(cubes / squares**3))
+    assert MODULE._skewness(part, part, MODULE._terms(y, w, e), groups) is None
+
+
+def test_misses_is_the_exact_error_on_one_side_for_many_equal_outcomes():
+    """Of k purchases each is a treated one with probability 0.9. The chance that the mean difference lies more than c standard
+    errors above 0, over the normal one, averaged over c near 2 as the number of purchases of the control group is whole."""
+    k, e = 3000, 0.9
+    control = np.arange(k + 1)
+    log = [math.lgamma(k + 1) - math.lgamma(i + 1) - math.lgamma(k - i + 1) + i * math.log(1 - e) + (k - i) * math.log(e) for i in control]
+    difference = (k - control) / e - control / (1 - e)
+    t = difference / np.sqrt((k - control) / e**2 + control / (1 - e)**2)
+    skewness = (2 * e - 1) / math.sqrt(k * e * (1 - e))
+    levels = np.linspace(1.8, 2.2, 201)
+    exact = [np.exp(log)[t > c].sum() / (math.erfc(c / math.sqrt(2)) / 2) for c in levels]
+    assert np.mean(exact) == pytest.approx(np.mean([MODULE._misses(skewness, c) for c in levels]), rel=0.03)
+    assert np.mean(exact) > 1.15 and MODULE._misses(0, 2) == 1
+    # a c* from two replicates can be above 100, where the normal tail is 0 as a float
+    assert MODULE._misses(0.1, 30) == pytest.approx(MODULE._misses(0.1, 29.99), rel=0.01) and MODULE._misses(0.1, 100) < math.inf
 
 
 def small_control(seed, rows=12_500):
@@ -289,35 +319,56 @@ def small_control(seed, rows=12_500):
     return pd.DataFrame({"w": w, "y": (r.random(rows) < 0.02).astype(int), "a": r.normal(size=rows), "constant": 0, "e": w.mean()})
 
 
-def test_a_difference_that_too_few_outcomes_of_one_arm_decide_gets_no_verdict(monkeypatch):
+def test_a_difference_whose_interval_misses_too_often_gets_no_verdict(monkeypatch):
     call = lambda: compare(small_control(18), "w", "y", {"a": "a", "constant": "constant"}, replicates=100, propensity="e",
                            primary="V3", top=[0.1, 0.9])
-    monkeypatch.setattr(MODULE, "FEW_OUTCOMES", 0)
+    monkeypatch.setattr(MODULE, "MISSES", math.inf)
     without = call()
-    monkeypatch.setattr(MODULE, "FEW_OUTCOMES", 15)
+    monkeypatch.setattr(MODULE, "MISSES", 3)
     out = call()
-    data = small_control(18)
-    in_control = data[(data["w"] == 0) & (data["y"] == 1)]
-    top = data["a"].rank(ascending=False) <= 1250
     families = [(f["families"]["V3"], f["top"], f["top"]["against"]) for f in (without, out)]
     first = families[1][2]["pairs"][0]
     assert (first["a"], first["b"], first["share"]) == ("a", "nobody", 0.1)
-    assert first["outcomes"] == top[in_control.index].sum() < 5
     assert families[0][2]["pairs"][0]["separated"] == 1  # a wrong verdict, as nothing has an effect
-    assert (first["separated"], first["few"]) == (0, True)
-    assert families[1][0]["pairs"][0]["outcomes"] == len(in_control) >= 15
+    assert (first["separated"], first["few"]) == (0, True) and first["misses"] > 3
     for before, after in zip(*families):
         assert "note" not in before and before["c"] == after["c"]
         for p, q in zip(before["pairs"], after["pairs"]):
-            assert q["few"] == (q["outcomes"] < 15) and not p["few"]
+            assert q["few"] == (q["misses"] > 3) and not p["few"]
             assert q == p | {"few": q["few"], "separated": 0 if q["few"] else p["separated"]}
-    named = [f"{p['a']} - {p['b']} at {p['share']:g} ({p['outcomes']})" for p in families[1][2]["pairs"] if p["few"]]
-    assert families[1][2]["note"] == ("few: fewer than 15 outcomes in the treated or in the control group decide these differences, "
-                                      f"so they get no verdict, and their intervals can be too narrow: {', '.join(named)}")
-    monkeypatch.setattr(MODULE, "FEW_OUTCOMES", len(in_control))  # the main table counts the whole file
-    assert not call()["families"]["V3"]["pairs"][0]["few"]
-    monkeypatch.setattr(MODULE, "FEW_OUTCOMES", len(in_control) + 1)
-    assert call()["families"]["V3"]["pairs"][0]["few"] and call()["families"]["V3"]["note"].endswith(f": a - constant ({len(in_control)})")
+    every = [p["few"] for p in families[1][2]["pairs"]]
+    assert any(every) and not all(every)
+    named = [f"{p['a']} - {p['b']} at {p['share']:g} ({p['misses']:.1f})" for p in families[1][2]["pairs"] if p["few"]]
+    assert families[1][2]["note"] == ("few: the outcomes that decide these differences are too few or too skewed for a verdict, as the "
+                                      f"interval misses on one side more than 3 times as often as it says: {', '.join(named)}")
+
+
+def test_the_two_designs_that_a_count_of_outcomes_misses_are_few():
+    """5% purchases with probabilities of 0.5 and 0.95, and a profit with cents in every row and 90% treated, where more than 20
+    outcomes of each arm decide each difference. With equal arms no difference of the same outcomes is few."""
+    r = np.random.default_rng(1)
+
+    def few(n, e, profit):
+        buy, e = r.random(n) < 0.05, np.where(r.random(n) < 0.5, *e)
+        data = pd.DataFrame({"w": (r.random(n) < e).astype(int), "y": buy.astype(int), "a": r.normal(size=n), "b": r.normal(size=n), "e": e})
+        assert min(np.count_nonzero(buy & (data["w"] == 0) & side) for side in (data["a"] > 0, data["a"] < 0)) > 20
+        if profit:
+            data["y"] = buy * r.lognormal(3, 1, n) + np.round(r.normal(0, 0.5, n), 2)
+        out = compare(data, "w", "y", {"a": "a", "b": "b"}, replicates=100, propensity="e", primary="V3", top=[0.5])
+        return {p["few"] for p in out["top"]["against"]["pairs"]}
+
+    assert few(5000, (0.5, 0.95), False) == few(20_000, (0.9, 0.9), True) == {True}
+    assert few(5000, (0.5, 0.5), False) == few(20_000, (0.5, 0.5), True) == {False}
+
+
+def test_the_rows_of_a_group_count_as_one():
+    """Every row twice, each pair a group, says what every row once does."""
+    data = small_control(18, 3000)
+    call = lambda frame, **options: compare(frame, "w", "y", {"a": "a", "constant": "constant"}, replicates=50, propensity="e",
+                                            primary="V3", top=[0.5], **options)
+    once, twice = call(data), call(pd.concat([data, data]).assign(g=[*range(3000)] * 2), group="g")
+    for table in (lambda out: out["families"]["V3"], lambda out: out["top"]["against"]):
+        assert [p["misses"] for p in table(twice)["pairs"]] == pytest.approx([p["misses"] for p in table(once)["pairs"]], rel=1e-6)
 
 
 def test_leaving_out_rows_without_an_outcome_is_few_and_not_identical():
@@ -325,9 +376,9 @@ def test_leaving_out_rows_without_an_outcome_is_few_and_not_identical():
     treat different rows all the same."""
     top = compare(no_outcome_below_the_cut(), "w", "y", {"a": "a", "b": "b"}, replicates=50, top=[0.6, 0.9, 1])["top"]
     a = [p for p in top["against"]["pairs"] if (p["a"], p["b"]) == ("a", "everybody")]
-    assert [(p["difference"], p["se"], p["outcomes"]) for p in a] == [(0, 0, 0)] * 3
+    assert [(p["difference"], p["se"], p["misses"]) for p in a] == [(0, 0, None)] * 3
     assert [(p["identical"], p["few"]) for p in a] == [(False, True), (False, True), (True, False)]
-    assert "a - everybody at 0.6 (0), a - everybody at 0.9 (0)" in top["against"]["note"]
+    assert "a - everybody at 0.6 (no outcome), a - everybody at 0.9 (no outcome)" in top["against"]["note"]
 
 
 def test_only_equal_rankings_are_identical():
@@ -347,7 +398,7 @@ def test_only_equal_rankings_are_identical():
     assert out["top"]["pairs"][1]["identical"]  # the same half of the rows
 
 
-def test_a_cost_written_into_the_outcome_gives_the_counts_and_verdicts_of_cost():
+def test_a_cost_written_into_the_outcome_gives_the_misses_and_verdicts_of_cost():
     """Treated rows without a purchase then have a negative outcome, the most common one of their arm."""
     r = np.random.default_rng(2)
     a, w = r.normal(size=4000), r.integers(0, 2, 4000)
@@ -356,9 +407,10 @@ def test_a_cost_written_into_the_outcome_gives_the_counts_and_verdicts_of_cost()
     call = lambda outcome, cost: compare(data, "w", outcome, {"a": "a", "b": "b"}, replicates=100, primary="V3", top=[0.3, 0.9],
                                          cost=cost)["top"]
     given, written = call("y", 0.003), call("net", 0)
-    keys = ("a", "b", "share", "outcomes", "few", "separated")
+    keys = ("a", "b", "share", "few", "separated")
     for before, after in ((given, written), (given["against"], written["against"])):
         assert [[p[k] for k in keys] for p in before["pairs"]] == [[p[k] for k in keys] for p in after["pairs"]]
+        assert [p["misses"] for p in before["pairs"]] == pytest.approx([p["misses"] for p in after["pairs"]], rel=0.02)
     assert any(p["few"] for p in given["against"]["pairs"]) and not all(p["few"] for p in given["against"]["pairs"])
 
 

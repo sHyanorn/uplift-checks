@@ -134,8 +134,9 @@ def _skewness(one, other, terms, groups):
 def _misses(skewness, c):
     """How many times as often as it says an interval of c standard errors misses on one side, for a difference with this
     skewness: 1 plus the first term of the Edgeworth expansion of the studentised mean (Hall 1992) over the normal tail."""
-    density, tail = math.exp(-c**2 / 2) / math.sqrt(2 * math.pi), math.erfc(c / math.sqrt(2)) / 2
-    return 1 + skewness * (2 * c**2 + 1) / 6 * density / tail
+    # the normal density at c over the tail beyond it, near c where both are too small for a float
+    hazard = math.sqrt(2 / math.pi) * math.exp(-c**2 / 2) / math.erfc(c / math.sqrt(2)) if c < 30 else c
+    return 1 + skewness * (2 * c**2 + 1) / 6 * hazard
 
 
 def _whole(value, name, least):

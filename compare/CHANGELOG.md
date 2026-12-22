@@ -2,6 +2,14 @@
 
 Notable changes to `uplift-compare`, in the form of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/). A tag `vX.Y.Z` of this repository holds version X.Y.Z of the package, and its release page takes its notes from the version's section of this file.
 
+## [Unreleased]
+
+### Changed
+
+- `few` now says that the outcomes behind a difference are too few or too uneven for a verdict: its interval would miss the truth on one side more than twice as often as it says. It replaces the count of 20 outcomes, which missed very unequal probabilities and outcomes without a common value ([D028](https://github.com/sHyanorn/uplift-checks/blob/main/DECISIONS.md)). Intervals, standard errors and c* are as before.
+- Breaking: in the JSON each record has `misses`, that number of times, in place of `outcomes`. It is `null` when no outcome decides the difference.
+- With groups of equal size a small test set is seldom `few` now. A build that relied on `few` to stop on a small test set reads the MDD in its place.
+
 ## [0.3.0] - 2026-12-23
 
 Version 0.3.0 helps decide how many people to treat, besides which uplift model ranks them better, and gives no verdict where too few outcomes decide it. Some calls that ran with 0.2.1, the last release, now stop or give another verdict; follow the steps below.

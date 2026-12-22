@@ -1,7 +1,9 @@
 """The coverage script of D025 sets compare()'s differences beside their own true values. That of D020 passes the true expected margins as the outcome predictions. That of D023, heavy.py, runs
-with the package at 38a6a34, as D023's result removed the Gaussian value it calls."""
+with the package at 38a6a34, as D023's result removed the Gaussian value it calls, and D025's arms.py with that at 0db0e0a, as
+D028 removed the count of outcomes."""
 
 import importlib.util
+import json
 from pathlib import Path
 
 import numpy as np
@@ -97,12 +99,57 @@ def test_the_threshold_holds_in_every_purchase_cell_for_every_judged_kind():
     assert module.threshold([low, cell("purchase", "models", *[0.08] * 5)]) == (30, False)
 
 
-@pytest.mark.parametrize("outcome", ["purchase", "amount"])
-def test_the_signs_of_the_true_differences(outcome, monkeypatch):
-    """On 400,000 rows, half of them treated, every interval that excludes 0 lies on the side of SIGNS, and most do."""
-    module = script("arms")
+def cell(module, *start):
+    return next(i for i, cell in enumerate(module.CELLS) if cell[:len(start)] == start)
+
+
+@pytest.mark.parametrize("start", [("purchase", True, 0.5, "shares"), ("capped", True, 0.8, "shares"), ("purchase", True, "unequal", "wide"),
+                                   ("amount", True, 0.5, "cut")])
+def test_the_signs_of_the_true_differences(start, monkeypatch):
+    """On 200,000 rows no interval that excludes 0 lies on the wrong side of it, and most exclude it."""
+    module = script("misses")
+    i = cell(module, *start)
     monkeypatch.setattr(module, "REPLICATES", 30)
-    monkeypatch.setattr(module, "rows", lambda *args: 400_000)
-    cell = module.CELLS.index((outcome, True, 0.5, "shares", 30))
-    verdict = np.array(module.trial((cell, 9_001))["verdict"])
-    assert set(verdict * module.SIGNS) <= {0, 1} and np.count_nonzero(verdict) >= 7
+    monkeypatch.setattr(module, "CELLS", {i: (*start, 200_000)})
+    given = module.trial((i, 9_000))["given"]  # a trial that the run does not have
+    models, shares = module.TABLES[start[3]]
+    assert not any(wrong for *_, wrong, _, _ in given) and len(given) > 0.6 * 2 * len(models) * len(shares)
+
+
+@pytest.mark.parametrize("start", [("profit", False, 0.9), ("amount", "halved", 0.5), ("purchase", False, "by person"), ("orders", False, 0.9)])
+def test_a_world_without_an_effect_has_equal_means_and_the_share_treated_that_it_names(start):
+    module = script("misses")
+    d = module.data((*start, "shares", 1_000_000), 5)
+    treated, control = d["y"][d["w"] == 1], d["y"][d["w"] == 0]
+    # the persons are independent, not their rows, whose variance is at most four times as large
+    assert abs(treated.mean() - control.mean()) < 4 * 2 * np.sqrt(treated.var() / len(treated) + control.var() / len(control))
+    assert d["w"].mean() == pytest.approx(0.5 if start[2] == 0.5 else 0.9, abs=0.005) and d.groupby("person")["w"].nunique().max() == 1
+
+
+def test_the_count_is_that_of_the_records_of_d025():
+    """D025's `outcomes` of a trial with shares and of one with the main table."""
+    old, new = script("arms"), script("misses")
+    with (Path(old.__file__).parent / "arms.jsonl").open() as f:
+        records = {(r["cell"], r["trial"]): r for r in map(json.loads, f) if r["trial"] == 3}
+    for i in (old.CELLS.index(("amount", True, 0.9, "shares", 20)), old.CELLS.index(("purchase", False, 0.8, "file", 30))):
+        n = old.rows(*old.CELLS[i][2:])
+        d = old.data(old.CELLS[i], 1_000_000 + 10_000 * i + 3, n)
+        sides = [*old.AGAINST, *(("x", "random", s) for s in old.SHARES)] if old.CELLS[i][3] == "shares" else [("x", "random", None)] * 8
+        assert [new.fewer(d, *side) for side in sides] == records[i, 3]["outcomes"]
+
+
+def test_a_trial_with_several_wrong_verdicts_in_a_table_counts_once():
+    module = script("misses")
+    trials = [{"trial": 0, "given": [["against", "x", "nobody", 0.2, 1, True, 1.5, 30], ["against", "x", "everybody", 0.2, 1, True, 2.5, 30]]},
+              {"trial": 1, "given": [["against", "x", "nobody", 0.2, 1, True, 1.9, 10], ["models", "x", "random", 0.2, 1, False, None, 0]]},
+              {"trial": 2, "stopped": True}, {"trial": 3, "given": []}]
+    rates = module.rates(trials)
+    wrong = {kind: [by[rule]["wrong"] for rule in module.RULES] for kind, by in rates.items()}
+    assert wrong == {"against": [0.5, 0.25, 0.5], "nobody": [0.5, 0.25, 0.5], "everybody": [0.25, 0.25, 0], "models": [0, 0, 0]}
+    assert [rates["models"][rule]["right"] for rule in module.RULES] == [0.25, 0, 0]
+
+
+def test_the_cells_are_distinct_and_the_judged_ones_have_no_verdict_to_give_but_in_the_cut():
+    module = script("misses")
+    assert len(set(module.CELLS)) == len(module.CELLS) == len(module.TRIALS)
+    assert {cell[3] for cell in module.JUDGED if cell[1]} == {"cut"} and set(module.TRIALS[:len(module.JUDGED)]) == {1500}

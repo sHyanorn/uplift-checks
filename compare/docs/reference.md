@@ -1,6 +1,6 @@
 # Reference
 
-The options, the output, the definitions, the simulation checks and the run times of `uplift-compare`. The [README](https://github.com/sHyanorn/uplift-checks/blob/main/compare/README.md) says how to use it and lists its limits. "Section" means a section of the study's registration, [`ranking/PREREGISTRATION.md`](https://github.com/sHyanorn/uplift-checks/blob/main/ranking/PREREGISTRATION.md), and D001 to D027 are entries of [`DECISIONS.md`](https://github.com/sHyanorn/uplift-checks/blob/main/DECISIONS.md).
+The options, the output, the definitions, the simulation checks and the run times of `uplift-compare`. The [README](https://github.com/sHyanorn/uplift-checks/blob/main/compare/README.md) says how to use it and lists its limits. "Section" means a section of the study's registration, [`ranking/PREREGISTRATION.md`](https://github.com/sHyanorn/uplift-checks/blob/main/ranking/PREREGISTRATION.md), and D001 to D028 are entries of [`DECISIONS.md`](https://github.com/sHyanorn/uplift-checks/blob/main/DECISIONS.md).
 
 ## Options
 
@@ -78,7 +78,7 @@ print(f"old - new: {pair['difference']:.4f} [{pair['low']:.4f}, {pair['high']:.4
 sys.exit(1 if pair["separated"] == 1 or pair["few"] else 0)
 ```
 
-With C as the new model this exits with 1, and with A it exits with 0. It also exits with 1 when too few outcomes decide the difference for a verdict. Read the MDD next to every pass: it is the loss that this check finds in 80% of test sets, and a smaller one often goes unfound. If the MDD is larger than the loss you would mind, the test set is too small for the check, and `sizes` gives the MDD at a larger one.
+With C as the new model this exits with 1, and with A it exits with 0. It also exits with 1 when the difference is [`few`](#few-outcomes). Read the MDD next to every pass: it is the loss that this check finds in 80% of test sets, and a smaller one often goes unfound. If the MDD is larger than the loss you would mind, the test set is too small for the check, and `sizes` gives the MDD at a larger one.
 
 ## The test of the treated share
 
@@ -91,7 +91,7 @@ The test is a Wald test of equal shares whose covariance counts each group as on
 `compare()` returns the dict that `--json` prints. Its top level gives the number of rows, treated rows and groups, the models, the number of score columns, replicates and seed, whether outcome predictions and treatment probabilities were given, and the versions of uplift-compare, numpy, pandas and, with the extra, causalml and scikit-uplift.
 
 - `values`: each model's value of each version on its first score column, or of the version named with `--primary`.
-- `families`: for each version, `c`, a record per pair of models in `pairs`, and a `note` when [too few outcomes](#few-outcomes) decide some of them. The families of `top` have the same.
+- `families`: for each version, `c`, a record per pair of models in `pairs`, and a `note` when some of them are [`few`](#few-outcomes). The families of `top` have the same.
 - `top`, with `--top`: the `shares`, the `cost`, each model's `values` at the shares, the value of treating `everybody`, one family of every pair of models at every share (`c` and `pairs`), and one family of each model's shares `against` treating nobody and treating everybody (its own `c` and `pairs`, with the model as `a` and `nobody` or `everybody` as `b`).
 - `left out` and `first value other than 0 and 1`, for a real-valued outcome: each version left out with the reason, and the row and value of the first outcome that is neither 0 nor 1.
 
@@ -100,14 +100,14 @@ A record holds:
 | Field | Meaning |
 |---|---|
 | `a`, `b`, `share` | what is compared, `a` minus `b`; the share only in `top` |
-| `outcomes` | the [outcomes](#few-outcomes) that decide the difference, in the arm with fewer |
+| `misses` | how many times as often as it says the interval [misses on one side](#few-outcomes), or `null` when no outcome decides the difference |
 | `difference` | value of `a` minus value of `b` |
 | `se` | standard deviation (ddof 1) of the difference over the replicates. Replicate `r` keeps half of the `G` groups, `default_rng([20261115, 1, seed, r]).choice(G, G // 2, replace=False)`, and recomputes every statistic on them, the treated share included, with the scores and row weights fixed (half-sample bootstrap, Section 5.5) |
 | `c` | c*, one for the family: the 95th percentile over replicates of the largest `\|d*_r - d\| / SE` over its differences; those with SE 0 are left out |
 | `low`, `high` | `d - c* SE` and `d + c* SE`: 95% intervals that hold for all differences of the family at once |
 | `seed values`, `seed rule` | the difference on each score column; the rule holds when every value has the sign of the first. With one column per model it is `null` and not applied |
 | `separated` | 1 or -1 (the sign of the difference) when the interval excludes 0, the seed rule holds, the SE is above 0 and `few` is false, otherwise 0; the command prints `a > b`, `a < b` and `no` |
-| `few` | too few outcomes decide the difference for a verdict; the command prints `few` in place of one |
+| `few` | `misses` is above 2 or `null`, so the difference gets no verdict; the command prints `few` in place of one |
 | `identical` | the two sides treat the same part of every row, or in the table of a version the two models rank the rows alike with the same ties, so that the difference is 0 with SE 0 |
 | `MDD` | `2.80 SE`: the difference that a two-sided 5% test of this difference alone detects with 80% power |
 | `MDD_sim` | `(c* + 0.84) SE`: the same within the family's simultaneous intervals |
@@ -121,19 +121,21 @@ The pairs of models form one family over all shares (D017), and the differences 
 
 ### Few outcomes
 
-An outcome is a row whose value differs from the most common one of its arm: a purchase among rows of 0, or, with a cost written into the outcome, a treated row whose value is not that cost alone. `outcomes` counts them in each arm among the rows that decide a difference and gives the smaller number (D025). These rows are
+`misses` says how many times as often as it claims the interval of a difference misses the truth on one side (D028). It is 1 when nothing makes the difference lopsided. A small group with few outcomes raises it, and so do very large amounts and very unequal probabilities. Above 2 the difference is `few`: it gets no verdict, and the family's `note` names it with the number. Four times the rows halve the part above 1.
 
-- those inside the share, for its difference from nobody
-- those outside the share, for its difference from everybody
-- those of which two models treat different parts, for the two at a share
-- the whole file, for the versions.
+Row `i` contributes `u_i = a_i (y_i - m) / sqrt(e_i (1 - e_i))`:
 
-A tie block at the cut counts on both sides. With fewer than 20 the difference is `few`: it gets no verdict, the family's `note` names it with its number, and its interval can be too narrow. This includes a difference of 0 with SE 0 that no outcome decides, as when no purchase lies outside a share: it says nothing on the people left out. Only an `identical` pair is exempt.
+- `a_i` is the part of the row that one side treats less the part that the other treats. It is not 0 inside the share for the difference from nobody, outside it for the difference from everybody, and between the two cuts for two models at a share. For the versions it is the difference of the row's places in the two rankings.
+- `m` is the median outcome of the row's arm, which is 0 for rare purchases.
+- `e_i` is the row's probability of treatment, the treated share without `--propensity`.
 
-The count misses two cases, in which the intervals can be too narrow without a `few`:
+If the treatments were drawn again and the outcomes stayed, the sum of the cubed contributions would have the mean `M = Σ u_i³ (1 - 2 e_i) / sqrt(e_i (1 - e_i))` and the variance `V = Σ u_i⁶ ((1 - 3 e_i (1 - e_i)) / (e_i (1 - e_i)))²`. With `g = sqrt(M² + V) / (Σ u_i²)^1.5`, the skewness over the square root of the number of rows, and `φ` and `Φ` the normal density and distribution,
 
-- Very unequal probabilities given with `--propensity`. A few outcomes of the control group then carry most of the weight, and each counts as one.
-- An outcome without a common value, such as a profit with cents in every row. Nearly every row then counts as an outcome. Give the rows without an order the same value, or read the intervals as too narrow when the control group is small.
+`misses = 1 + g (2 c*² + 1) φ(c*) / (6 Φ(-c*))`.
+
+With `--group` the sums run over the groups. Both arms' outcomes enter, so a small control group is judged also by the outcomes that it could have had. In groups of equal size `M` is 0, and even a small test set is seldom `few`: read the MDD for how little it can find.
+
+A difference that no outcome decides has `misses` `null` and is `few`, as when no purchase lies outside a share: it says nothing on the people left out. Only an `identical` pair is exempt.
 
 ## Versions
 

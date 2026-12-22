@@ -77,7 +77,7 @@ pip install "uplift-compare @ git+https://github.com/sHyanorn/uplift-checks#subd
 uplift-compare your-test-set.csv --treatment w --outcome y --model A=a0,a1 --model B=b0,b1 --size 1000000
 ```
 
-The package is not on PyPI yet, so this installs main.
+This installs main. [Releases](https://github.com/sHyanorn/uplift-checks/releases) from 0.3.0 on are on PyPI too.
 
 The package was added on 2026-12-05, after the three test reads of the first study, and enters none of that study's results; the second study computes its registered statistics with version 0.2.0 ([`efin/PREREGISTRATION.md`](efin/PREREGISTRATION.md), Section 6). Its code is copied from `ranking/src/uplift_ranking`, which is unchanged, and a CI test requires the two to give equal values ([`compare/README.md`](compare/README.md), [`DECISIONS.md`](DECISIONS.md)).
 

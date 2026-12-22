@@ -14,7 +14,7 @@ It reads a CSV file with the treatment, the outcome and each model's scores. Eac
 pip install "uplift-compare @ git+https://github.com/sHyanorn/uplift-checks#subdirectory=compare"
 ```
 
-The package is not on PyPI yet, so this installs main. It needs Python 3.11 or later, numpy and pandas.
+This installs main, and this page describes version 0.3.0. [Releases](https://github.com/sHyanorn/uplift-checks/releases) from 0.3.0 on are on PyPI too. The package needs Python 3.11 or later, numpy and pandas.
 
 ## Compare models
 

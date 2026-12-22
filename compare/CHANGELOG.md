@@ -2,55 +2,53 @@
 
 Notable changes to `uplift-compare`, in the form of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/). A tag `vX.Y.Z` of this repository holds version X.Y.Z of the package, and its release page takes its notes from the version's section of this file.
 
-## [Unreleased]
+## [0.3.0] - 2026-12-23
 
-### Added
+Version 0.3.0 helps decide how many people to treat, besides which uplift model ranks them better, and gives no verdict where too few outcomes decide it. Some calls that ran with 0.2.1, the last release, now stop or give another verdict; follow the steps below.
 
-- `few` in place of a verdict: a difference that fewer than 20 outcomes of the treated or of the control group decide, an outcome being a row whose value differs from its arm's most common one, is not separated, in every table. Each record gives the number in `outcomes` and the fact in `few`, and a `note` under the table names these differences. In simulated trials without an effect, with 50% to 95% of the rows treated, the largest share of trials with a wrong verdict fell from 33.7% to 6.6% for purchases and from 49.5% to 11.5% for skewed amounts (DECISIONS.md D025)
-- How many to treat: with `top` shares (`--top`), the output also gives each model's difference at each share from treating nobody and from treating everybody, less the cost, with one family of simultaneous 95% intervals over all models, shares and both comparisons. In the output, `top` holds the value of treating `everybody` and these differences in `against`; the command prints them as a last table. In 1,000 simulated trials in each of four worlds, a visit and revenue that is 0 in 97% of the rows, each with and without an effect, the intervals covered all 30 true differences in 93.4% to 95.1% of the trials (DECISIONS.md D025)
-- The reference says that the command exits with 0 also when the new model is worse, and gives the Python that fails a build then, or when too few outcomes decide, which a test runs for a worse model, a better one and too few rows
-- `docs/reference.md`, the reference beside the README: every option and output field, the definitions of the versions, real-valued outcomes, propensities, the checks and the run times
-- Real-valued outcomes, such as each row's margin or spend (`outcome` in `compare()`, `--outcome` in the command): an outcome with a finite value other than 0 and 1 gives V3, V4, V6, V9, V10, V11, the top-share values and, with the `libraries` extra, V1, V7, V12 and V13. V2* and V5, and with the extra V2 and V8, are left out: the output's `left out` gives each with the reason and `first value other than 0 and 1` the row and value of the first outcome that is neither, the command prints them on its second line, also with `--primary`, and naming V2* or V5 with `primary` stops with the reason. A NaN, an infinity or a text in such an outcome stops the call with the column, the row and the value. An outcome of 0 and 1 gives the output it gave before. In 1,000 simulated trials of 10,000 rows with a skewed margin as the outcome, the simultaneous intervals covered every true difference in 92.9% of the trials under V6 and 92.7% under V10, below the registered band of 93% to 97%, and in 93.2% to 94.9% under the other versions and at the top shares (DECISIONS.md D020, after a fix to the outcome predictions of its simulation). In 2,000 more trials, with this margin and with a heavier tail, they covered 93.7% to 95.6% in each of 14 families, within the band (D023)
-- The value of treating each model's top share of rows, less a cost per treated row in units of the outcome (`top` and `cost` in `compare()`, `--top` and `--cost` in the command): the budget value of the study's H5 from the scores of V6 and V11, with one family of simultaneous intervals over every pair of models at every share. Without `top` the output is unchanged. In 1,000 simulated trials with three models at three shares, the true mu0 and mu1, and the treated share as every row's propensity, the intervals covered all nine true differences in 94.6% of the trials (DECISIONS.md D017)
-- An optional version to report, named before the run (`primary` in `compare()`, `--primary` in the command): one of the eight own versions, whose values and family are then the only ones in the output, without the six versions of the `libraries` extra. Without it the output is unchanged. In the 400 trials of D005 (a), where four models score noise, some pair was separated under at least one of the eight versions in 10.5% of the trials, against 3.0% to 7.5% under each version alone (DECISIONS.md D016)
-- `uplift-compare --version` prints the version of the package (D021)
-- The README and the help of `--primary` say which version to read when none was named before the run: V3 (DECISIONS.md D024)
-- After a first batch of the replicates, 1% of them and at least one per process, the command prints to standard error one line with the time the others are expected to take, and its standard output is unchanged; `compare()` gives the line to the logger `uplift_compare` at level INFO (DECISIONS.md D022)
+### What you can do now
+
+- **Decide how many people to treat.** `--top 0.3 --cost 0.1` gives the value of treating each model's top 30% at a cost of 0.1 per treated person, and its difference from treating nobody and from treating everybody. The 95% intervals of these differences hold for all models, shares and both comparisons at once ([D025](https://github.com/sHyanorn/uplift-checks/blob/main/DECISIONS.md)).
+- **See where the data are too few.** A difference that fewer than 20 outcomes, such as purchases, of the treated or of the control group decide is `few` in place of a verdict. In simulated trials without an effect and with 50% to 95% of the rows treated, verdicts were wrong in up to 33.7% of the trials for purchases and 49.5% for skewed amounts without this rule, and in up to 6.6% and 11.5% with it (D025).
+- **Compare on margin or spend.** The outcome can be any finite number, where it had to be 0 or 1. V2* and V5 are then left out, and the output says why (D020).
+- **Name one version before the run.** `--primary V3` computes and reports V3 alone; if you named none, read V3 (D024). With four models that score noise, some pair was separated under at least one of the eight versions in 10.5% of 400 simulated trials, against 3.0% to 7.5% under each alone (D016).
+
+### Upgrade from 0.2.1
+
+1. Run `pip install --upgrade uplift-compare`, and in a requirements file replace the git URL with `uplift-compare==0.3.0`. The package is on PyPI from this release on (D015). An earlier install of main also calls itself 0.3.0: add `--force-reinstall`.
+2. If people were treated with different probabilities, name the column that holds each row's probability: `--propensity`, or `propensity` in `compare()`. Without it a call now stops when the treated share differs between the deciles of a model's score, or when there are fewer resampling groups than deciles. If it was the same for all, a column with the treated share in every row gives the values of a run without one (D014).
+3. If a script calls `compare()` with `processes` above 1, run it from a file and put all its work, such as reading data, under `if __name__ == "__main__":`. Otherwise it stops with a RuntimeError, or a ValueError when read from standard input. The command needs no change (D019).
+4. Where code reads `separated`, read `few` too: `separated` is 0 for such a difference, so a build that fails only on a worse model would pass (D025).
+5. If you relied on the stop at an outcome other than 0 and 1, check the column first. A stray 2 now makes the outcome real-valued, and `out["families"]["V2*"]` raises a KeyError (D020).
+6. Write options in full: `--t`, `--p`, `--pr` and `--pro` now fit several and stop the command.
+7. Expect a line on standard error with the time left (D022), and new keys in the JSON: `few`, `outcomes`, `note` and `treatment probabilities`.
+
+On the example in 0.2.1's README, the table and every number are as before.
 
 ### Changed
 
-- The README has about 1,500 words where it had 4,924: what the package decides, one command with its output and the meaning of each column, how many to treat, a small control group, and the limits in one section. The rest is in `docs/reference.md`, and a test checks the numbers of both pages against the output and the committed records
-- A call with one model still stops, and the message now says how to test a model against ranking at random: a column of one constant value as the second model. The example file has such a column, `constant`
-- With `primary` (`--primary`), only the version named is computed, where all eight were; the output is the same to the last bit. At 1,000,000 rows and two models a replicate takes 0.20 seconds under V3, and 0.08 (V4) to 0.27 (V11) under the others, against 0.65 before (`timing/primary.json`). Without it a replicate takes 0.57 seconds
-- An outcome column with a value other than 0 and 1 no longer stops the call with `expected 0 or 1`: it is read as real-valued, and the output names the versions it leaves out (D020)
-- Breaking: with `processes` above 1, worker processes start from a fork server in place of a fork of the calling process, which can deadlock when that process has threads (Python 3.12 and later warn of it) and on macOS. A script that calls `compare()` with more than one process must do so under `if __name__ == "__main__":`, or the call stops with a RuntimeError that says so. The script's top level runs again in the fork server when it starts or, on Python versions whose fork server does not import the script (3.11.18 and 3.12.3 among those tried), in each worker as it starts, so the guard covers all of the script's work, such as reading data, as well as the call of `compare()` (D019)
-- Breaking: with `processes` above 1, a script read from standard input (`python - < script.py`) stops with a ValueError before any worker starts, since the fork server imports the calling script from its file; it ran with forked workers (D019)
-- With `processes` above 1, each call writes the ranked scores to files in the temporary directory, 114 MiB per model per million rows (137 with a propensity), which the workers map and share, and removes them when it returns or raises. At 1,000,000 rows, three models and four processes, the summed PSS peak of the calling process and its workers is 1,502 MiB, against 1,171 with forked workers, and the first call in a process takes 0.5 seconds more to start the fork server (D019)
-- The `libraries` extra allows scikit-uplift 0.6.0 to 0.7.1, where it required 0.6.0, so that it installs next to the current release. V2 and V8 have the same values under both on the data of the tests (D018)
+- Breaking: the test of step 2 stops a call at p below 0.005 divided by the number of models (D014).
+- Breaking: worker processes start from a fork server, since a fork of a process with threads can deadlock. Each call writes 114 MiB per model per million rows, 137 with a propensity, to the temporary directory and removes it at the end (step 3, D019).
+- Breaking: `few` replaces verdicts in every table. A difference with a standard error of 0 is not separated, and in a version's table `identical` needs two models that rank the rows alike (step 4, D025).
+- At 1,000,000 rows and two models a replicate takes 0.57 seconds, against 0.65, and 0.20 with `--primary V3`.
+- The `libraries` extra allows scikit-uplift 0.6.0 to 0.7.1, where it required 0.6.0 (D018).
+
+### Added
+
+- `--top` also compares every pair of models at each share (D017).
+- `--propensity` weights the rows in the eight own versions. Like `--primary`, it leaves out the six of the `libraries` extra (D014, D016).
+- With a skewed margin as the outcome, the intervals under V10 and V6 covered every true difference in 92.7% and 92.9% of 1,000 simulated trials, below the check's 93% (D020).
+- `few` misses two cases in which intervals can be too narrow: very unequal probabilities, and an outcome without a common value (D025).
+- `uplift-compare --version` prints the package's version (D021).
+- [`docs/reference.md`](https://github.com/sHyanorn/uplift-checks/blob/main/compare/docs/reference.md) gives every option and output field, and Python that fails a build when the new model is worse, as the command does not.
+- The example file's new column `constant`, as a second model, tests another against ranking at random.
 
 ### Fixed
 
-- `identical` is only for two sides that treat the same rows, or two models that rank them alike. A difference of 0 with a standard error of 0 between sides that treat different rows, as when no outcome lies outside a share, was `identical` too and is now `few` with its number of outcomes (DECISIONS.md D025)
-- A difference with a standard error of 0, whose interval has width 0, is no longer separated (DECISIONS.md D025)
-- With the `libraries` extra, V12 and V13 no longer add two warnings of causalml per model to standard error, that the TOC is 0 at the cuts whose first rows hold only one arm; `docs/reference.md` states it
-- An empty file, a file that is not UTF-8 text and a file with a header row and no rows below it stop the command with the file's name and the cause, exit code 2, where they gave a traceback or a message from numpy
-- A file whose header row holds a semicolon and lacks a column named in the command stops with a message that the file looks separated by semicolons and the command reads columns separated by commas, where it named only the missing column
+- A file that is empty, is not UTF-8 or has no rows stops the command with its name and the cause, exit code 2.
+- With the `libraries` extra, causalml's warnings on V12 and V13 are gone from standard error.
 
-## [0.3.0] - 2026-12-19
-
-Changes since 0.2.1. `compare()` now stops on test sets it accepted before, so the minor version changes.
-
-### Added
-
-- The package on PyPI: a release uploads the sdist and the wheel that its GitHub release page carries, so `pip install uplift-compare` installs it (this release)
-- An optional propensity column, each row's probability of treatment (`propensity` in `compare()`, `--propensity` in the command), for a test set randomised with different probabilities. The eight own versions weight a treated row by ê / e and a control row by (1 - ê) / (1 - e), with e the row's probability and ê the treated share, and the three blocks of V2*'s perfect ranking are as wide as their weight. The six versions of the `libraries` extra, whose functions take no weights, are then left out of the output with the versions of causalml and scikit-uplift. A column that holds the treated share in every row gives exactly the values of a run without one. The output's `treatment probabilities` says whether it was given (bcb36d3, e750ae7; DECISIONS.md D014)
-
-### Changed
-
-- Breaking: without a propensity, `compare()` and the command first test, for each model, whether the treated share is the same in every decile of its first score column, and stop with the model and the shares when it differs. Before, every row was taken to have had the same probability of treatment, so on 200,000 rows treated with probability 0.2 or 0.8 by stratum, with no difference in effect, seven of the eight own versions separated a model that scores the stratum from one that scores noise. The test is a Wald test with each resampling group as one unit, a tie block counted in the decile of its middle row, referred to Hotelling's F with the number of groups, at p below 0.005 divided by the number of models; on simulated data in which every row had the same probability it stopped 10 of 1,680 runs (bcb36d3, e750ae7; D014)
-- Breaking: without a propensity, `compare()` stops and asks for the propensity column when there are fewer resampling groups than deciles of a score, since the test then cannot be run (e750ae7; D014)
-
-The study's values do not change: without a propensity the weights are 1, and the test of `compare/study_tests` still requires equal values. Outside the package, the tag adds the technical report of both studies, `ranking/report.pdf` (e0ef53d); nothing else under `ranking/` changed, and both registrations are unchanged.
+The tag also holds the technical report of both studies, `ranking/report.pdf`; their code, results and registrations are as in 0.2.1.
 
 ## [0.2.1] - 2026-12-17
 
@@ -89,7 +87,6 @@ The pre-registered study as read; the tag holds no `uplift-compare`, which 0.2.0
 
 The registration, `ranking/PREREGISTRATION.md`, is unchanged at this tag since its commit 9e8678d (SHA-256 e223e6ca8688b3caec522d1911c3f0d8b2a9e50c47cde675be0f27e89838b6b1). Changes made after it are amendments 1 to 12 in `ranking/AMENDMENTS.md`.
 
-[Unreleased]: https://github.com/sHyanorn/uplift-checks/compare/v0.3.0...HEAD
 [0.3.0]: https://github.com/sHyanorn/uplift-checks/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/sHyanorn/uplift-checks/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/sHyanorn/uplift-checks/compare/v0.1.0...v0.2.0

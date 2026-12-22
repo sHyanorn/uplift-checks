@@ -18,57 +18,62 @@
  "models": 2,
  "rounds": 25,
  "median ms per replicate, two models": {
-  "before": 678.9,
-  "after, every version": 534.4,
-  "after, V2*": 204.3,
-  "after, V3": 206.1,
-  "after, V4": 82.7,
-  "after, V5": 201.5,
-  "after, V6": 258.9,
-  "after, V9": 227.9,
-  "after, V10": 150.0,
-  "after, V11": 277.3
+  "before": 737.3,
+  "after, every version": 636.5,
+  "after, V2*": 237.6,
+  "after, V3": 230.8,
+  "after, V4": 88.6,
+  "after, V5": 235.3,
+  "after, V6": 283.8,
+  "after, V9": 238.4,
+  "after, V10": 143.1,
+  "after, V11": 297.1,
+  "after, V3 and five top shares": 479.6
  },
  "smallest and largest ms": {
   "before": [
-   503.2,
-   872.1
+   470.9,
+   869.4
   ],
   "after, every version": [
-   434.1,
-   736.3
+   376.2,
+   818.7
   ],
   "after, V2*": [
-   157.9,
-   293.3
+   137.8,
+   329.3
   ],
   "after, V3": [
-   144.2,
-   269.5
+   137.6,
+   317.7
   ],
   "after, V4": [
-   60.9,
-   110.7
+   55.8,
+   112.0
   ],
   "after, V5": [
-   144.7,
-   276.4
+   133.1,
+   289.8
   ],
   "after, V6": [
-   184.3,
-   344.1
+   180.7,
+   345.1
   ],
   "after, V9": [
-   162.3,
-   277.1
+   140.7,
+   284.4
   ],
   "after, V10": [
-   100.6,
-   221.4
+   95.7,
+   236.5
   ],
   "after, V11": [
-   194.9,
-   357.4
+   185.6,
+   355.3
+  ],
+  "after, V3 and five top shares": [
+   311.3,
+   680.9
   ]
  }
 }

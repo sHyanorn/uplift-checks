@@ -29,8 +29,8 @@ def blocks(text):
     return re.findall(r"```\w*\n(.*?)```", text, re.DOTALL)
 
 
-COMPARE, TREAT, RANDOM, PIPELINE = (section(README, t) for t in ("Compare models", "How many to treat", "Better than random",
-                                                                 "In a pipeline"))
+COMPARE, TREAT, RANDOM, PIPELINE, LIMITS = (section(README, t) for t in ("Compare models", "How many to treat",
+                                                                         "Better than random", "In a pipeline", "Limits"))
 REAL, CHECKS, TIME = (section(REFERENCE, t) for t in ("Real-valued outcomes", "Checks", "Run time"))
 
 
@@ -168,6 +168,19 @@ def test_the_checks_give_the_numbers_of_their_records():
     gives(paragraph(CHECKS, "- Real-valued outcomes").replace("about 64%", ""),
           [margin["V6"], margin["V10"], 93, 97, min(within), max(within), min(heavy), max(heavy)], PERCENT)
 
+    worlds = record("simulation/treat.json")["worlds"]
+    against, pairs = ([100 * w["families"][f][every] for w in worlds.values()] for f in ("against", "pairs"))
+    still = [w for name, w in worlds.items() if name.endswith("no effect")]
+    above = [100 * w["share of trials whose largest point value of a share is above 0"] for w in still]
+    wrong = [100 * w["families"]["against"]["share of trials with a difference separated on the wrong side of 0"] for w in still]
+    assert all(w["within band"] for w in worlds.values())
+    gives(paragraph(CHECKS, "- Shares against treating nobody").replace("0 in 97% of the rows", ""),
+          [*against, 93, 97, min(pairs), max(pairs), *above, *wrong], PERCENT)
+    gives(paragraph(TREAT, "- Act on a share"), [above[1], wrong[1]], PERCENT)
+    covered = [100 * top[every], *margin.values(), *heavy, *against, *pairs]
+    assert sorted(margin, key=margin.get)[:2] == ["V10", "V6"] and sorted(covered)[:2] == [margin["V10"], margin["V6"]]
+    gives(paragraph(LIMITS, "- In simulated trials").replace("95% intervals", ""), [min(covered), max(covered)], PERCENT)
+
     shares = record("simulation/shares.json")
     refused = sum(shares["refused, by level and kind"]["0.005"].values())
     assert f"in {shares['runs']:,} runs" in CHECKS and f"it stopped {refused}." in CHECKS
@@ -177,8 +190,8 @@ def test_the_run_times_are_those_of_their_records():
     ms = record("timing/primary.json")["median ms per replicate, two models"]
     second = lambda v: ms[f"after, {v}"] / 1000
     gives(paragraph(TIME, "Seconds per replicate at").split("json)): ")[1],
-          [second(v) for v in ("every version", "V3", "V2*", "V4", "V6", "V9", "V10", "V11")])
-    assert round(second("V5"), 2) == round(second("V2*"), 2)
+          [second(v) for v in ("every version", "V3", "V2*", "V4", "V6", "V10", "V11", "V3 and five top shares")])
+    assert round(second("V5"), 2) == round(second("V9"), 2) == round(second("V2*"), 2)
     assert f"about {2000 * second('V3') / 60:.0f} minutes in one process" in README
     rows = [line.split(" | ") for line in TIME.splitlines() if re.match(r"\| [\d,]+ \| \d", line)]
     runs = record("timing/record.json")["runs"]

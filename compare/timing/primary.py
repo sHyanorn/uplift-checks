@@ -5,7 +5,8 @@
 
 1,000,000 rows, the first two models of timing.py's data, every row its own group, one process, one thread. Each of the
 ROUNDS replicates is drawn and evaluated in turn by the package at 9e118ce, which computes the eight versions whichever
-is named, and by the installed one, with every version and with each version named; the record gives the medians.
+is named, and by the installed one, with every version, with each version named, and with V3 and five top shares, whose
+differences from treating nobody and everybody come with them; the record gives the medians.
 """
 
 import importlib.util
@@ -41,6 +42,8 @@ def main(src, out):
     required = (w == 1, w == 0, y == 1)
     runs = {"before": (before, models(before), (group, 0)), "after, every version": (resample, models(resample), (group, required, 0))}
     runs |= {f"after, {v}": (resample, models(resample, versions=(v,)), (group, required, 0)) for v in OWN}
+    runs["after, V3 and five top shares"] = (resample, models(resample, versions=("V3",), top=(0.1, 0.3, 0.5, 0.7, 0.9)),
+                                             (group, required, 0))
     seconds = {name: [] for name in runs}
     for r in range(ROUNDS):
         for name, (module, ranked, job) in runs.items():

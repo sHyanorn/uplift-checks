@@ -185,9 +185,21 @@ def test_the_checks_give_the_numbers_of_their_records():
     few = record("simulation/few.json")
     cells = {(t["outcome"], t["expected below the cut"]): 100 * t["share of trials whose intervals cover all four differences"]
              for t in few["table"]}
-    gives(paragraph(CHECKS, "- Few outcomes").replace("both reach 93%", ""), list(cells.values()), PERCENT)
-    gives(paragraph(SMALL, "When fewer than"), [cells[o, k] for k in (5, 20) for o in ("purchase", "amount")], PERCENT)
-    assert few["threshold"] == compare_module.FEW_OUTCOMES == int(re.search(r"fewer than (\d+) rows", SMALL)[1])
+    gives(paragraph(CHECKS, "- Few outcomes").replace("reach 93%", ""), list(cells.values()), PERCENT)
+
+    arms = record("simulation/arms.json")
+    judged = ("nobody", "everybody", "models", "V3")
+    wrong = {(o, k): [100 * max(c["kinds"][kind]["wrong"][k] for c in arms["cells"] if c["outcome"] == o and kind in c["kinds"])
+                      for kind in judged] for o in ("purchase", "amount") for k in ("0", "20")}
+    right = {(size, k): sum(c["kinds"]["V3"]["right"][k] for c in arms["cells"] if (c["outcome"], c["effect"], c["table"], c[
+        "expected outcomes"]) == ("purchase", True, "file", size)) for size in (10, 20, 30) for k in ("0", "20")}
+    withheld = [100 * (1 - right[size, "20"] / right[size, "0"]) for size in (30, 20, 10)]
+    assert withheld.pop() == 100 and "with 10 all of them" in CHECKS and arms["a candidate meets the bound"]
+    gives(paragraph(CHECKS, "- Wrong verdicts").replace("50% to 95% of the rows", ""),
+          [*wrong["purchase", "0"], *wrong["purchase", "20"], 7.1, *wrong["amount", "20"], *withheld], PERCENT)
+    gives(paragraph(SMALL, "When fewer than").replace("50% to 95% of the people", ""),
+          [max(wrong[o, k]) for k in ("0", "20") for o in ("purchase", "amount")], PERCENT)
+    assert arms["threshold"] == compare_module.FEW_OUTCOMES == int(re.search(r"fewer than (\d+) outcomes", SMALL)[1])
     covered = [100 * top[every], *margin.values(), *heavy, *against, *pairs]
     assert sorted(margin, key=margin.get)[:2] == ["V10", "V6"] and sorted(covered)[:2] == [margin["V10"], margin["V6"]]
     gives(paragraph(LIMITS, "- Apart from the trials").replace("95% intervals", ""), [min(covered), max(covered)], PERCENT)

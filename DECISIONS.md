@@ -236,3 +236,17 @@ Decisions about the code outside the registration. Changes to the registered stu
   - Rule: the threshold is the smallest K of 5, 10, 15, 20 and 30 from which on this share stays at or below 5% plus three standard errors of the simulation in every purchase cell and kind: 7.1% of 1,000 trials and 8.3% of 400. Three, because more than 100 shares are judged at once and a true 5% passes 7.1% by chance in about 0.2% of the cases. If no K meets it, the threshold is 30 and the miss is reported and stays a limit in the README. One run, and no other K, world or trial count under this amendment.
   - Reported beside: the same for amounts, for the other versions of the main table, and, with an effect, how many right verdicts the threshold turns into `few`.
   - Before this entry the script was run on one trial of 16 cells at t = 9,000 to time it, and the signs of the true differences were computed on 3,000,000 rows. No rate was computed.
+  - Result (2026-12-22, run from 12:30:46Z to 15:06:48Z after the commit at 12:30:42Z, with the package and the script at 0db0e0a, Linux, Python 3.14.6, numpy 2.5.5 and pandas 3.1.2; `compare/simulation/arms.json`, its records `arms.jsonl` and log `arms.log`): the threshold is 20, and the bound is met. At K = 5, 10 and 15, V3 with 90% of the rows treated is wrong in 7.2% of the 1,000 trials of the cell with 30 expected outcomes, above 7.1%, and from 20 on every judged kind stays within the bound in every purchase cell. The largest share of trials with a wrong verdict over the cells of each kind:
+
+    | Outcome | Difference | no rule | K = 5 | K = 10 | K = 15 | K = 20 | K = 30 |
+    |---|---|---:|---:|---:|---:|---:|---:|
+    | purchase | a share against nobody | 8.6% | 5.7% | 5.6% | 4.3% | 4.3% | 4.3% |
+    | purchase | a share against everybody | 33.7% | 5.0% | 4.0% | 3.6% | 3.4% | 3.4% |
+    | purchase | two models at a share | 8.2% | 6.7% | 6.7% | 6.7% | 6.6% | 5.2% |
+    | purchase | two models under V3 | 11.2% | 7.2% | 7.2% | 7.2% | 6.5% | 2.8% |
+    | amount | a share against nobody | 28.0% | 17.5% | 15.5% | 12.0% | 11.5% | 9.5% |
+    | amount | a share against everybody | 49.5% | 17.5% | 12.5% | 12.0% | 11.5% | 7.5% |
+    | amount | two models at a share | 15.5% | 12.5% | 12.5% | 12.0% | 9.5% | 7.5% |
+    | amount | two models under V3 | 16.5% | 15.0% | 10.0% | 10.0% | 9.0% | 2.5% |
+
+    For amounts, reported and not judged, 20 leaves wrong verdicts in up to 11.5% of the 200 trials of a cell, and this stays a limit in the README. The other versions of the main table are wrong at 20 in at most 0.1% (V5) to 6.7% (V11) of the trials for purchases and 8.5% (V9) to 11.0% (V11) for amounts. What the rule costs, over the four treated shares of the purchase cells with an effect: with 5, 10, 20 and 30 outcomes of the control group expected in a fifth of the rows, it turns 94%, 29%, 6% and 1% of the right verdicts against nobody into `few`, 100%, 40%, 22% and 10% of those against everybody and 100%, 66%, 22% and 0% of those between models at a share; with as many expected in the file, 100%, 100%, 70% and 8% of those under V3. The command stopped 380 trials, all but a few in the smallest cells of the main table. The run was stopped after 44,616 trials by a time limit on the job and resumed from them, as the log records.

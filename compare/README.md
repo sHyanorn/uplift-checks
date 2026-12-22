@@ -98,7 +98,7 @@ The intervals hold for every model, share and comparison at once, since you choo
 
 A verdict needs outcomes in both groups, and when most people are treated the control group has few. An outcome is a row whose value differs from the most common one of its group, such as a purchase. Those inside a share decide its difference from nobody, those outside it its difference from everybody, those of the people whom only one of two models treats the difference between the two, and those of the whole file the first table.
 
-When fewer than 20 rows with an outcome in either group decide a difference, the verdict is `few`, and a note under the table names the difference. Its interval can be too narrow: with about 5 such rows in both groups together, the intervals covered the true differences in 88.0% of simulated trials for purchases and 74.7% for skewed amounts, and with about 20 in 93.7% and 91.7%. So with skewed amounts an interval without a note can be too narrow too. A larger control group brings more verdicts.
+When fewer than 20 outcomes of either group decide a difference, the verdict is `few`, and a note under the table names the difference, whose interval can be too narrow. In simulated trials with 50% to 95% of the people treated, verdicts without this rule were wrong in up to 33.7% of the trials for purchases and 49.5% for skewed amounts, and with it in at most 6.6% and 11.5%. So for skewed amounts an interval without a note can be too narrow too. A larger control group brings more verdicts.
 
 ## Limits
 

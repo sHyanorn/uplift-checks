@@ -335,13 +335,15 @@ def seed_rule(values):
 
 def family(point, replicates, seeds):
     """Simultaneous 95% intervals over a family, its separated differences (-1, 0 or +1) and its identical
-    ones (0 with SE 0, Section 5.5). Copied from propositions.py, without the marginal option.
+    ones (0 with SE 0, Section 5.5). Copied from propositions.py, without the marginal option, and with a
+    difference of SE 0 not separated (DECISIONS.md D025).
 
     `point` (P,), `replicates` (R, P), `seeds` (K, P): the K seed values of each difference."""
     c, se = critical_value(point, replicates)
     low, high = point - c * se, point + c * se
     rule = np.array([seed_rule(seeds[:, p]) for p in range(len(point))])
-    direction = np.where(rule & (low > 0), 1, np.where(rule & (high < 0), -1, 0))
+    live = rule & (se > 0)
+    direction = np.where(live & (low > 0), 1, np.where(live & (high < 0), -1, 0))
     return {"c": c, "se": se, "low": low, "high": high, "seed_rule": rule, "separated": direction,
             "identical": identical(point, se)}
 

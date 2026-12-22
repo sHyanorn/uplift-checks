@@ -29,6 +29,7 @@ Notable changes to `uplift-compare`, in the form of [Keep a Changelog](https://k
 
 ### Fixed
 
+- A difference with a standard error of 0, whose interval has width 0, is no longer separated (DECISIONS.md D025)
 - With the `libraries` extra, V12 and V13 no longer add two warnings of causalml per model to standard error, that the TOC is 0 at the cuts whose first rows hold only one arm; `docs/reference.md` states it
 - An empty file, a file that is not UTF-8 text and a file with a header row and no rows below it stop the command with the file's name and the cause, exit code 2, where they gave a traceback or a message from numpy
 - A file whose header row holds a semicolon and lacks a column named in the command stops with a message that the file looks separated by semicolons and the command reads columns separated by commas, where it named only the missing column

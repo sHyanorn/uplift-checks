@@ -244,6 +244,15 @@ def test_a_difference_that_no_half_sample_changes_has_se_zero_and_leaves_c_star_
     assert top["against"]["c"] == pytest.approx(resample.critical_value(point, changing)[0], rel=1e-9)
 
 
+def test_a_difference_with_se_zero_is_not_separated():
+    """With a cost, the share left out earns the cost in every half-sample: 0.1 x 0.003, with an interval of width 0."""
+    pairs = compare(no_outcome_below_the_cut(), "w", "y", {"a": "a", "b": "b"}, replicates=200, top=[0.9], cost=0.003)["top"][
+        "against"]["pairs"]
+    p = next(p for p in pairs if (p["a"], p["b"]) == ("a", "everybody"))
+    assert p["low"] == p["high"] == p["difference"] == pytest.approx(0.0003, abs=1e-15)
+    assert (p["se"], p["separated"], p["identical"]) == (0, 0, False)
+
+
 def test_a_cost_above_every_effect_puts_every_share_below_nobody_and_above_everybody(data):
     for p in run(data, top=[0.2, 0.6], cost=1)["top"]["against"]["pairs"]:
         assert p["separated"] == (-1 if p["b"] == "nobody" else 1)

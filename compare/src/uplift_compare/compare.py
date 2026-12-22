@@ -3,6 +3,7 @@ error, simultaneous 95% interval, seed rule and detectable differences (registra
 on request, the same for the value of treating each model's top share of rows (H5 of Section 8), between models and
 against treating nobody and treating everybody."""
 
+import functools
 import itertools
 import math
 import multiprocessing
@@ -14,7 +15,7 @@ import numpy as np
 import pandas as pd
 
 from . import resample
-from .metrics import LIBRARY, OWN
+from .metrics import LIBRARY, OWN, tie_blocks
 
 try:
     from . import libraries
@@ -114,17 +115,15 @@ def _outcomes(y, w):
     return out
 
 
-def _deciding(models, shares, outcomes):
-    """For each share, the number of rows of `outcomes` that decide each difference, in the arm with fewer of them: a row
-    decides the difference between two models if they treat different parts of it, which is all or none of it except in a
-    tie block at the cut. Treating nobody and everybody stand after the models."""
-    blocks = [[model.blocks(rows) for rows in outcomes] for model in models]
-    out = []
-    for share in shares:
-        treated = [[model.treated_part(share)[b] for b in of_arm] for model, of_arm in zip(models, blocks)]
-        treated += [[np.full(len(rows), part) for rows in outcomes] for part in (0.0, 1.0)]
-        out.append([[min(int(np.count_nonzero(x != y)) for x, y in zip(one, other)) for other in treated] for one in treated])
-    return out
+def _deciding(one, other, outcomes):
+    """For two sides, each the part of every row that it treats: the rows of `outcomes` that decide their difference, those
+    of which they treat different parts, in the arm with fewer, and whether they treat the same part of every row."""
+    return min(int(np.count_nonzero(one[rows] != other[rows])) for rows in outcomes), bool(np.array_equal(one, other))
+
+
+def _same_ranking(one, other):
+    """Whether two scores rank the rows alike, with the same ties."""
+    return all(map(np.array_equal, tie_blocks(one), tie_blocks(other)))
 
 
 def _whole(value, name, least):
@@ -244,8 +243,13 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
     ranked = lambda s: (resample.Ranked(scores[m][s], w, y, m0, m1, perm, e, top, reported) for m in names)
     seed0 = list(ranked(0))
     point = resample.point_values(seed0)
-    outcomes = _outcomes(y, w)
-    in_file, deciding = min(map(len, outcomes)), _deciding(seed0, top, outcomes) if top else []
+    pairs = list(itertools.combinations(range(len(names)), 2))
+    outcomes, decided_pairs, decided_references = _outcomes(y, w), [], []  # by share, then by pair or by model and reference
+    for share in top:
+        parts = [model.treated_part(share) for model in seed0]
+        decided_pairs.append([_deciding(parts[a], parts[b], outcomes) for a, b in pairs])
+        decided_references.append([[_deciding(part, np.full(len(w), all_or_none), outcomes) for all_or_none in (0.0, 1.0)]
+                                   for part in parts])
     required = [w == 1, w == 0] + ([y == 1] if binary else [])
     with np.errstate(divide="ignore", invalid="ignore"):
         replicated = resample.replicate_values(seed0, groups, seed, replicates, processes, required)
@@ -273,19 +277,21 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
         out["left out"] = {v: reason for v, reason in left_out.items() if v in OWN or library_versions}
         out["first value other than 0 and 1"] = first
 
-    def family(difference, labels):
+    def family(difference, labels, same):
         """c*, a record per difference, `difference` taking an array (..., model, statistic) to (..., difference) in the
-        order of `labels`, and a note on those that too few outcomes decide for a verdict."""
+        order of `labels`, and a note on those that too few outcomes decide for a verdict. `same(p)`: whether the two sides
+        of difference p treat the same rows, without which a difference of 0 with SE 0 is not identical."""
         d, by_seed = difference(point), difference(seeds)
         f = resample.family(d, difference(replicated), by_seed)
         rows = []
         for p, label in enumerate(labels):
             mdd, mdd_sim = resample.mdd(f["se"][p]), resample.mdd(f["se"][p], f["c"])
-            few = bool(label["outcomes"] < FEW_OUTCOMES and not f["identical"][p])
+            identical = bool(f["identical"][p]) and same(p)
+            few = label["outcomes"] < FEW_OUTCOMES and not identical
             rows.append(label | {"difference": float(d[p]), "se": float(f["se"][p]),
-                                 "low": float(f["low"][p]), "high": float(f["high"][p]), 
+                                 "low": float(f["low"][p]), "high": float(f["high"][p]),
                                  "separated": 0 if few else int(f["separated"][p]), "few": few,
-                                 "identical": bool(f["identical"][p]), "seed values": [float(x) for x in by_seed[:, p]],
+                                 "identical": identical, "seed values": [float(x) for x in by_seed[:, p]],
                                  "seed rule": bool(f["seed_rule"][p]) if k > 1 else None,
                                  "MDD": float(mdd), "MDD_sim": float(mdd_sim),
                                  "at sizes": [{"size": n, "MDD": float(resample.at_size(mdd, n_groups, n)),
@@ -296,10 +302,11 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
                 f"they get no verdict, and their intervals can be too narrow: {', '.join(few)}")
         return {"c": f["c"], "pairs": rows} | ({"note": note} if few else {})
 
-    pairs = list(itertools.combinations(range(len(names)), 2))
     i, j = [a for a, _ in pairs], [b for _, b in pairs]
-    labels = [{"a": names[a], "b": names[b], "outcomes": in_file} for a, b in pairs]
-    out["families"] = {v: family(lambda x, s=s: x[..., i, s] - x[..., j, s], labels) for s, v in enumerate(OWN) if v in reported}
+    labels = [{"a": names[a], "b": names[b], "outcomes": min(map(len, outcomes))} for a, b in pairs]
+    same_ranking = functools.cache(lambda p: _same_ranking(*(scores[names[m]][0] for m in pairs[p])))
+    out["families"] = {v: family(lambda x, s=s: x[..., i, s] - x[..., j, s], labels, same_ranking)
+                       for s, v in enumerate(OWN) if v in reported}
     if top:
         first_share, shares = len(OWN), np.array(top)
 
@@ -318,9 +325,15 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
                       "values": {m: [float(point[a, first_share + c] - cost * share) for c, share in enumerate(top)]
                                  for a, m in enumerate(names)},
                       "everybody": float(point[0, -1] - cost)}
-        out["top"] |= family(between, [{"a": names[a], "b": names[b], "share": share, "outcomes": deciding[c][a][b]}
-                                       for c, share in enumerate(top) for a, b in pairs])
-        out["top"]["against"] = family(against, [{"a": m, "b": b, "share": share, "outcomes": deciding[c][a][len(names) + side]}
-                                                 for a, m in enumerate(names) for side, b in enumerate(("nobody", "everybody"))
-                                                 for c, share in enumerate(top)])
+
+        def top_family(difference, sides):
+            """`sides`: the names of both, the share and what _deciding() gives for them, a tuple per difference."""
+            labels = [{"a": a, "b": b, "share": share, "outcomes": number} for a, b, share, (number, _) in sides]
+            return family(difference, labels, lambda p: sides[p][3][1])
+
+        out["top"] |= top_family(between, [(names[a], names[b], share, decided) for share, of_share in zip(top, decided_pairs)
+                                           for (a, b), decided in zip(pairs, of_share)])
+        out["top"]["against"] = top_family(against, [
+            (m, b, share, decided_references[c][a][side]) for a, m in enumerate(names)
+            for side, b in enumerate(("nobody", "everybody")) for c, share in enumerate(top)])
     return out

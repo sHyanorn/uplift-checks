@@ -108,7 +108,7 @@ A record holds:
 | `seed values`, `seed rule` | the difference on each score column; the rule holds when every value has the sign of the first. With one column per model it is `null` and not applied |
 | `separated` | 1 or -1 (the sign of the difference) when the interval excludes 0, the seed rule holds, the SE is above 0 and `few` is false, otherwise 0; the command prints `a > b`, `a < b` and `no` |
 | `few` | too few outcomes decide the difference for a verdict; the command prints `few` in place of one |
-| `identical` | the difference is 0 with SE 0 |
+| `identical` | the two sides treat the same part of every row, or in the table of a version the two models rank the rows alike with the same ties, so that the difference is 0 with SE 0 |
 | `MDD` | `2.80 SE`: the difference that a two-sided 5% test of this difference alone detects with 80% power |
 | `MDD_sim` | `(c* + 0.84) SE`: the same within the family's simultaneous intervals |
 | `at sizes` | `MDD` and `MDD_sim` at each planned test size `n'`, scaled by `sqrt(G / n')` |
@@ -128,7 +128,7 @@ An outcome is a row whose value differs from the most common one of its arm: a p
 - those of which two models treat different parts, for the two at a share
 - the whole file, for the versions.
 
-A tie block at the cut counts on both sides. With fewer than 20 the difference is `few`: it gets no verdict, the family's `note` names it with its number, and its interval can be too narrow.
+A tie block at the cut counts on both sides. With fewer than 20 the difference is `few`: it gets no verdict, the family's `note` names it with its number, and its interval can be too narrow. This includes a difference of 0 with SE 0 that no outcome decides, as when no purchase lies outside a share: it says nothing on the people left out. Only an `identical` pair is exempt.
 
 ## Versions
 

@@ -1,3 +1,4 @@
+import itertools
 import logging
 import multiprocessing
 import re
@@ -237,7 +238,7 @@ def test_a_difference_that_no_half_sample_changes_has_se_zero_and_leaves_c_star_
     against = {(p["a"], p["b"], p["share"]): p for p in top["against"]["pairs"]}
     for share in (0.6, 0.9):
         p = against["a", "everybody", share]
-        assert (p["difference"], p["se"], p["identical"], p["separated"]) == (0, 0, True, 0)
+        assert (p["difference"], p["se"], p["separated"]) == (0, 0, 0)
     value, everybody = kept[0][..., len(OWN):-1], kept[0][..., -1:]
     changing = np.concatenate([value.reshape(200, -1), (value - everybody)[:, 1]], axis=1)
     point = np.array([p["difference"] for key, p in against.items() if key[1] == "nobody" or key[0] == "b"])
@@ -271,11 +272,14 @@ def test_the_outcomes_that_decide_a_difference_are_counted_row_by_row_in_the_sma
         """The part of each row in the top share: rows with a higher score go first, and those of its own score share."""
         return [min(max((share * 60 - sum(score > s)) / sum(score == s), 0), 1) for s in score]
 
-    counts = MODULE._deciding(models, shares, outcomes)
-    for share, table in zip(shares, counts):
-        parts = [part(s, share) for s in scores] + [[0] * 60, [1] * 60]
-        assert table == [[min(sum(a[i] != b[i] for i in rows) for rows in outcomes) for b in parts] for a in parts]
-    assert counts[3][0][4] == counts[3][0][1] == 0 < counts[3][0][3] == min(map(len, outcomes))
+    for share in shares:
+        parts = [part(s, share) for s in scores]
+        for model, expected in zip(models, parts):
+            np.testing.assert_allclose(model.treated_part(share), expected, atol=1e-12)
+        sides = [model.treated_part(share) for model in models] + [np.zeros(60), np.ones(60)]
+        for one, a in zip(sides, parts + [[0] * 60, [1] * 60]):
+            for other, b in zip(sides, parts + [[0] * 60, [1] * 60]):
+                assert MODULE._deciding(one, other, outcomes) == (min(sum(a[i] != b[i] for i in rows) for rows in outcomes), a == b)
 
 
 def small_control(seed, rows=12_500):
@@ -314,6 +318,33 @@ def test_a_difference_that_too_few_outcomes_of_one_arm_decide_gets_no_verdict(mo
     assert not call()["families"]["V3"]["pairs"][0]["few"]
     monkeypatch.setattr(MODULE, "FEW_OUTCOMES", len(in_control) + 1)
     assert call()["families"]["V3"]["pairs"][0]["few"] and call()["families"]["V3"]["note"].endswith(f": a - constant ({len(in_control)})")
+
+
+def test_leaving_out_rows_without_an_outcome_is_few_and_not_identical():
+    """No outcome lies below a's cuts at 0.6 and 0.9, so the difference from everybody is 0 in every half-sample; the two
+    treat different rows all the same."""
+    top = compare(no_outcome_below_the_cut(), "w", "y", {"a": "a", "b": "b"}, replicates=50, top=[0.6, 0.9, 1])["top"]
+    a = [p for p in top["against"]["pairs"] if (p["a"], p["b"]) == ("a", "everybody")]
+    assert [(p["difference"], p["se"], p["outcomes"]) for p in a] == [(0, 0, 0)] * 3
+    assert [(p["identical"], p["few"]) for p in a] == [(False, True), (False, True), (True, False)]
+    assert "a - everybody at 0.6 (0), a - everybody at 0.9 (0)" in top["against"]["note"]
+
+
+def test_only_equal_rankings_are_identical():
+    """`same` ranks as a does, with other scores. `swapped` changes the places of two rows of one arm without an outcome that
+    follow each other, which changes no value of the first table and no half-sample's."""
+    data = no_outcome_below_the_cut()
+    last = data["a"].argsort()[:200]
+    first, second = next((i, j) for i, j in itertools.pairwise(last) if data["w"][i] == data["w"][j])
+    data["same"], data["swapped"] = data["a"] ** 3, data["a"]
+    data.loc[[first, second], "swapped"] = data["a"][[second, first]].to_numpy()
+    out = compare(data, "w", "y", {"a": "a", "same": "same", "swapped": "swapped"}, replicates=50, primary="V3", top=[0.5])
+    for table in (out["families"]["V3"], out["top"]):
+        same, swapped, _ = table["pairs"]
+        assert (same["b"], same["identical"], same["few"]) == ("same", True, False)
+        assert (swapped["b"], swapped["difference"], swapped["se"]) == ("swapped", 0, 0)
+    assert not out["families"]["V3"]["pairs"][1]["identical"]  # another ranking
+    assert out["top"]["pairs"][1]["identical"]  # the same half of the rows
 
 
 def test_a_cost_written_into_the_outcome_gives_the_counts_and_verdicts_of_cost():

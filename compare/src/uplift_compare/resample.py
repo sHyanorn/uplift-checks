@@ -196,16 +196,13 @@ class Ranked:
         in_data[rows] = gamma
         return [*values, in_data.sum() / n]
 
-    def blocks(self, rows):
-        """The place in the ranking of the tie block of each of `rows`."""
-        position = np.empty(self.rows, dtype=np.int32)
-        position[self.order] = np.arange(self.rows)
-        return np.searchsorted(self.ends, position[rows]).astype(np.int32)
-
     def treated_part(self, share):
-        """The part of each tie block that lies in the top `share` of the rows, from 0 to 1."""
+        """The part of each row that lies in the top `share` of the rows, 0 or 1 except in a tie block at the cut."""
         before = np.r_[0, self.ends[:-1] + 1]
-        return np.clip((share * self.rows - before) / (self.ends + 1 - before), 0, 1)
+        size = self.ends + 1 - before
+        part = np.empty(self.rows)
+        part[self.order] = np.repeat(np.clip((share * self.rows - before) / size, 0, 1), size)
+        return part
 
 
 def _replicates(models, job):

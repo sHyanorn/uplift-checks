@@ -30,6 +30,7 @@ Notable changes to `uplift-compare`, in the form of [Keep a Changelog](https://k
 
 ### Fixed
 
+- `identical` is only for two sides that treat the same rows, or two models that rank them alike. A difference of 0 with a standard error of 0 between sides that treat different rows, as when no outcome lies outside a share, was `identical` too and is now `few` with its number of outcomes (DECISIONS.md D025)
 - A difference with a standard error of 0, whose interval has width 0, is no longer separated (DECISIONS.md D025)
 - With the `libraries` extra, V12 and V13 no longer add two warnings of causalml per model to standard error, that the TOC is 0 at the cuts whose first rows hold only one arm; `docs/reference.md` states it
 - An empty file, a file that is not UTF-8 text and a file with a header row and no rows below it stop the command with the file's name and the cause, exit code 2, where they gave a traceback or a message from numpy

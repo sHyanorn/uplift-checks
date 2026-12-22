@@ -31,9 +31,10 @@ def blocks(text):
     return re.findall(r"```\w*\n(.*?)```", text, re.DOTALL)
 
 
-COMPARE, TREAT, RANDOM, PIPELINE, LIMITS = (section(README, t) for t in ("Compare models", "How many to treat",
-                                                                         "Better than random", "In a pipeline", "Limits"))
-REAL, CHECKS, TIME = (section(REFERENCE, t) for t in ("Real-valued outcomes", "Checks", "Run time"))
+COMPARE, TREAT, SMALL, LIMITS = (section(README, t) for t in ("Compare models", "How many to treat", "A small control group",
+                                                               "Limits"))
+PYTHON, RANDOM, PIPELINE, REAL, CHECKS, TIME = (section(REFERENCE, t) for t in (
+    "From Python", "Better than random", "In a pipeline", "Real-valued outcomes", "Checks", "Run time"))
 
 
 def python(*args, cwd):
@@ -101,8 +102,8 @@ PERCENT = r"(\d+(?:\.\d+)?)%"
 def test_the_sentences_after_the_blocks_give_the_output_s_numbers(runs):
     compare, top, margin = (runs[1][name][0] for name in ("compare", "top", "margin"))
     ab, ac = pair(compare["families"]["V3"], "A", "B"), pair(margin["families"]["V6"], "A", "C")
-    gives(paragraph(COMPARE, "- A ranks better than B").replace("V3", ""), [ab["difference"], ab["low"], ab["high"]])
-    gives(paragraph(COMPARE, "- `MDD`"), [ab["MDD"], ab["MDD_sim"], ab["at sizes"][0]["MDD"]])
+    gives(paragraph(COMPARE, "A ranks better than B"),
+          [ab["difference"], ab["low"], ab["high"], ab["MDD"], ab["at sizes"][0]["MDD"]])
     gives(paragraph(REAL, "The values are in units"), [ac["difference"], ac["low"], ac["high"]])
     assert ab["separated"] == ac["separated"] == 1 and pair(margin["families"]["V6"], "A", "B")["separated"] == 0
 
@@ -128,6 +129,8 @@ def test_the_pipeline_fails_a_build_for_a_worse_model_only(runs):
     assert '"new": ["c0", "c1", "c2"]' in code
     worse, better = (python("-c", code.replace('"c', f'"{m}'), cwd=runs[0]) for m in "ca")
     assert (worse.returncode, worse.stderr, better.returncode, better.stderr) == (1, "", 0, "")
+    few = python("-c", code.replace('"c', '"a').replace('read_csv("example.csv")', 'read_csv("example.csv", nrows=60)'), cwd=runs[0])
+    assert (few.returncode, few.stderr) == (1, "")  # A is no worse, and 60 rows hold too few outcomes to say so
     assert worse.stdout.startswith("old - new: 0.0085 [") and better.stdout.startswith("old - new: -0.0027 [")
 
 
@@ -138,7 +141,7 @@ def test_the_command_exits_with_0_when_the_new_model_is_worse(runs):
 
 
 def test_the_python_example_runs(runs):
-    done = python("-c", blocks(COMPARE)[2] + "print(list(out['families']))", cwd=runs[0])
+    done = python("-c", blocks(PYTHON)[0] + "print(list(out['families']))", cwd=runs[0])
     assert (done.stdout, done.stderr) == ("['V3']\n", "")
 
 
@@ -155,7 +158,7 @@ def test_the_checks_give_the_numbers_of_their_records():
     assert alone["V3"] == alone["V6"] and (alone["V5"], alone["V11"]) == (min(others), max(others))
     gives(paragraph(CHECKS, "- Separations by chance"),
           [alone["V3"], *(100 * x for x in null["band"]), min(others), max(others), any_version], PERCENT)
-    gives(paragraph(README, "Choose the version"), [any_version, min(alone.values()), max(alone.values())], PERCENT)
+    gives(paragraph(README, "`--primary` names"), [any_version, min(alone.values()), max(alone.values())], PERCENT)
     ratios = [x for v in OWN for x in ratio["mean SE / SD of the difference"][v]]
     gives(paragraph(CHECKS, "- Standard errors"), [min(ratios), max(ratios), *ratio["band"]])
 
@@ -183,8 +186,8 @@ def test_the_checks_give_the_numbers_of_their_records():
     cells = {(t["outcome"], t["expected below the cut"]): 100 * t["share of trials whose intervals cover all four differences"]
              for t in few["table"]}
     gives(paragraph(CHECKS, "- Few outcomes").replace("both reach 93%", ""), list(cells.values()), PERCENT)
-    gives(paragraph(TREAT, "- When fewer than"), [cells[o, k] for k in (5, 20) for o in ("purchase", "amount")], PERCENT)
-    assert few["threshold"] == compare_module.FEW_OUTCOMES == int(re.search(r"fewer than (\d+) rows", TREAT)[1])
+    gives(paragraph(SMALL, "When fewer than"), [cells[o, k] for k in (5, 20) for o in ("purchase", "amount")], PERCENT)
+    assert few["threshold"] == compare_module.FEW_OUTCOMES == int(re.search(r"fewer than (\d+) rows", SMALL)[1])
     covered = [100 * top[every], *margin.values(), *heavy, *against, *pairs]
     assert sorted(margin, key=margin.get)[:2] == ["V10", "V6"] and sorted(covered)[:2] == [margin["V10"], margin["V6"]]
     gives(paragraph(LIMITS, "- Apart from the trials").replace("95% intervals", ""), [min(covered), max(covered)], PERCENT)

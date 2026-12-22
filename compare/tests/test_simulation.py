@@ -54,3 +54,20 @@ def test_the_differences_of_a_trial_lie_near_their_true_values(name, monkeypatch
     assert record["zeros"] == pytest.approx({"visit, effect": 0.856, "revenue, effect": 0.971}.get(name, 0.976), abs=0.004)
     for family, contrast in (("against", module.against), ("pairs", module.between)):
         assert np.all(np.abs(record[family]["difference"] - contrast(true)) < 5 * np.array(record[family]["se"]))
+
+
+def test_the_threshold_is_the_level_from_which_on_every_coverage_is_enough():
+    module = script("few")
+    enough = dict.fromkeys(module.ROWS, 0.95)
+    assert module.threshold({"purchase": enough | {1: 0.7, 3: 0.92}, "amount": enough | {1: 0.7}}) == (5, True)
+    assert module.threshold({"purchase": enough | {5: 0.929}, "amount": enough}) == (10, True)  # 1 and 3 do not count alone
+    assert module.threshold({"purchase": enough, "amount": enough | {20: 0.92}}) == (20, False)
+
+
+@pytest.mark.parametrize("outcome", ["purchase", "amount"])
+def test_the_differences_with_few_outcomes_lie_near_their_true_values(outcome, monkeypatch):
+    module = script("few")
+    monkeypatch.setattr(module, "REPLICATES", 20)
+    monkeypatch.setitem(module.ROWS, 20, 200_000)
+    record, true = module.trial((outcome, 20, 7)), module.true_differences(outcome)
+    assert np.all(np.abs(record["difference"] - true) < 5 * np.array(record["se"])) and 60 < record["below"] < 120

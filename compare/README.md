@@ -68,9 +68,24 @@ B - C    0.1     0.01123  0.002719   0.004247   0.01822      a > b      holds  0
 A - B    0.3    0.009104  0.003181  0.0009298   0.01728      a > b      holds  0.008908   0.01085           0.00126
 A - C    0.3     0.02897  0.004313    0.01788   0.04005      a > b      holds   0.01208    0.0147          0.001708
 B - C    0.3     0.01986  0.004324   0.008751   0.03097      a > b      holds   0.01211   0.01474          0.001712
+
+Treating each model's top share against treating nobody, worth 0 per row, and everybody, worth 0.08764: simultaneous 95% intervals over 12 differences, c* = 2.833
+pair           share  difference        SE       low      high  separated  seed rule       MDD   MDD_sim  MDD at 1,000,000
+A - nobody       0.1     0.01955  0.002063   0.01371    0.0254      a > b      holds  0.005777  0.007578          0.000817
+A - nobody       0.3     0.05107  0.003422   0.04138   0.06077      a > b      holds  0.009582   0.01257          0.001355
+A - everybody    0.1    -0.06809  0.005813  -0.08456  -0.05162      a < b      holds   0.01628   0.02135          0.002302
+A - everybody    0.3    -0.03657   0.00514  -0.05113  -0.02201      a < b      holds   0.01439   0.01888          0.002035
+B - nobody       0.1     0.01823  0.001976   0.01263   0.02382      a > b      holds  0.005532  0.007257         0.0007823
+B - nobody       0.3     0.04197  0.003364   0.03244    0.0515      a > b      holds  0.009419   0.01236          0.001332
+B - everybody    0.1    -0.06941  0.005849  -0.08598  -0.05284      a < b      holds   0.01638   0.02148          0.002316
+B - everybody    0.3    -0.04567  0.005298  -0.06068  -0.03066      a < b      holds   0.01483   0.01946          0.002098
+C - nobody       0.1    0.006993  0.002073  0.001119   0.01287      a > b      holds  0.005805  0.007615         0.0008209
+C - nobody       0.3     0.02211  0.003776   0.01141   0.03281      a > b      holds   0.01057   0.01387          0.001495
+C - everybody    0.1    -0.08065  0.005763  -0.09698  -0.06432      a < b      holds   0.01614   0.02117          0.002282
+C - everybody    0.3    -0.06553  0.005072   -0.0799  -0.05117      a < b      holds    0.0142   0.01863          0.002008
 ```
 
-Treating the tenth of the rows that A scores highest is worth 0.0196 per row after the cost, 19.6 per 1,000 rows in units of the outcome. At a tenth A and B are not separated; at three tenths A gains 0.0091 per row more than B, with the interval [0.0009, 0.0173].
+Treating the tenth of the rows that A scores highest is worth 0.0196 per row after the cost, 19.6 per 1,000 rows in units of the outcome. At a tenth A and B are not separated; at three tenths A gains 0.0091 per row more than B, with the interval [0.0009, 0.0173]. The last table sets each model's shares against treating nobody and treating everybody, in one family of their own ([`DECISIONS.md`](https://github.com/sHyanorn/uplift-checks/blob/main/DECISIONS.md) D025).
 
 From Python, `compare()` returns the dict that `--json` prints:
 

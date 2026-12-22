@@ -1,7 +1,7 @@
 """Half-sample replicates, standard errors, simultaneous intervals and detectable differences (Section 5.5).
 
 Copied from ranking/src/uplift_ranking/resample.py at 2c8dcb0, with the budget values of H5 at the shares
-given (`top`) from the scores of V6 and V11 only, without the unused `interval` and `separated`, with
+given (`top`) and the value of treating every row, from the scores of V6 and V11 only, without the unused `interval` and `separated`, with
 `family` from propositions.py, with each call's models passed to its own workers in place of a module
 variable, with row weights from a propensity when one is given, with V2* and V5 left as NaN for an outcome
 with values other than 0 and 1, and with the test of the treated share that compare() runs before the
@@ -54,9 +54,9 @@ class Ranked:
     With `propensity`, each row's probability of treatment e, every count of rows and sum of outcomes is weighted:
     a treated row by s / e and a control row by (1 - s) / (1 - e), s the treated share of all rows. Positions in
     the ranking still count rows. `top`: shares of the rows; after STATISTICS, statistics() gives the value of
-    treating each share of the rows with the highest scores (H5). `versions`: those of STATISTICS to compute; the
-    others are NaN, and the arrays that only they use are left out. With an outcome other than 0 or 1, V2* and V5 are
-    NaN (DECISIONS.md D020).
+    treating each share of the rows with the highest scores (H5), then that of treating every row. `versions`: those of
+    STATISTICS to compute; the others are NaN, and the arrays that only they use are left out. With an outcome other
+    than 0 or 1, V2* and V5 are NaN (DECISIONS.md D020).
     """
 
     def __init__(self, score, w, y, mu0, mu1, perm, propensity=None, top=(), versions=STATISTICS):
@@ -96,8 +96,8 @@ class Ranked:
         return not set(versions).isdisjoint(self.versions)
 
     def statistics(self, rows):
-        """The values of STATISTICS, NaN for those not in `versions`, then of the `top` shares, on the rows where `rows`
-        (boolean, file order) is True."""
+        """The values of STATISTICS, NaN for those not in `versions`, then of the `top` shares and of everybody, on the
+        rows where `rows` (boolean, file order) is True."""
         values, shares = dict.fromkeys(STATISTICS, math.nan), []
         if self.columns:
             kept = np.flatnonzero(rows[self.order])
@@ -179,7 +179,7 @@ class Ranked:
     def _top_values(self, kept, at, columns):
         """H5: (1/n) times the sum of the scores of V6 and V11 over the first share x n rows, the row or tie block at
         the cut in proportion. Each row's weight in the share times its score is summed in the order of the rows in the
-        data, so models that treat the same rows have equal values."""
+        data, so models that treat the same rows have equal values. Then the value of treating every row, the mean score."""
         in_data = np.zeros(self.rows)  # a value per row in the order of the data, 0 for rows not kept
         rows = self.order[kept]
         in_data[rows] = columns["n_t"]
@@ -192,14 +192,15 @@ class Ranked:
         for share in self.top:
             in_data[rows] = np.repeat(np.clip((share * n - before) / size, 0, 1), size) * gamma
             values.append(in_data.sum() / n)
-        return values
+        return [*values, gamma.sum() / n]
 
 
 def _replicates(models, job):
     """The replicates of `job`, NaN where a replicate has no row of a kind in `required`, and the seconds they took."""
     group, required, unit, start, stop = job
     began = time.perf_counter()
-    out = np.full((stop - start, len(models), len(STATISTICS) + len(models[0].top)), math.nan)
+    shares = len(models[0].top)
+    out = np.full((stop - start, len(models), len(STATISTICS) + shares + (shares > 0)), math.nan)
     for i, r in enumerate(range(start, stop)):
         rows = replicate_rows(group, unit, r)
         if all((rows & kind).any() for kind in required):

@@ -16,7 +16,7 @@ import pytest
 from uplift_compare import compare, resample
 from uplift_compare.example import rct
 
-TOP = (0.1, 0.35, 1.0)  # shares of the rows whose values follow the statistics
+TOP = (0.1, 0.35, 1.0)  # shares of the rows whose values, then that of everybody, follow the statistics
 
 
 def tied(values, rng, levels, noise=0.0):
@@ -127,8 +127,8 @@ def slow_top(score, gamma, share):
 
 
 def slow_values(score, w, y, mu0, mu1, perm, weight=None, shares=()):
-    """V2*, V3, V4, V5, V6, V9, V10, V11 and the values of the top `shares` from their definitions; `perm` orders V4's
-    ties, `weight` weights rows. V2* and V5 are NaN for an outcome with values other than 0 and 1 (DECISIONS.md D020)."""
+    """V2*, V3, V4, V5, V6, V9, V10, V11 and, with `shares`, the values of those top shares and that of treating
+    everybody from their definitions; `perm` orders V4's ties, `weight` weights rows. V2* and V5 are NaN for an outcome with values other than 0 and 1 (DECISIONS.md D020)."""
     n = len(w)
     binary = set(np.unique(y)) <= {0, 1}
     weight = np.ones(n) if weight is None else weight
@@ -144,7 +144,7 @@ def slow_values(score, w, y, mu0, mu1, perm, weight=None, shares=()):
     v6 = sum(k / n * toc[k - 1] for k in range(1, n + 1)) / n
     return np.array([v3 / perfect if binary else np.nan, v3, v4, (v3 / q1 if q1 else 0.0) if binary else np.nan, v6,
                      slow_area(blocks, slow_u, w, y, weight), slow_separate(score, w, y, weight), sum(toc) / n,
-                     *(slow_top(score, gamma, k) for k in shares)])
+                     *(slow_top(score, gamma, k) for k in shares), *([np.sum(gamma) / n] if shares else [])])
 
 
 @pytest.mark.parametrize("real", [False, True])

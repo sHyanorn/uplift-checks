@@ -57,10 +57,12 @@ def test_every_pair_of_every_version(n_models):
 
 
 def test_a_0_1_outcome_keeps_c_star(data, monkeypatch):
-    kept = []
+    kept, shares = [], []
     replicate_values = resample.replicate_values
-    monkeypatch.setattr(resample, "replicate_values", lambda *args: kept.append(replicate_values(*args)) or kept[0])
-    out = run(data, top=(0.2, 0.5))
+    monkeypatch.setattr(resample, "replicate_values", lambda *args: shares.extend(list(model.top) for model in args[0]) or
+                        kept.append(replicate_values(*args)) or kept[0])
+    out = run(data, top=(0.2, 0.5), cost=0.1)
+    assert shares == [[0.2, 0.5]] * 3  # the value of everybody comes without a share of its own
     pairs = [(0, 1), (0, 2), (1, 2)]
     columns = {v: [OWN.index(v)] for v in OWN} | {"top": [len(OWN), len(OWN) + 1]}
     for name, at in columns.items():
@@ -68,6 +70,10 @@ def test_a_0_1_outcome_keeps_c_star(data, monkeypatch):
         point = np.array([p["difference"] for p in family["pairs"]])
         values = np.array([kept[0][:, a, s] - kept[0][:, b, s] for s in at for a, b in pairs]).T
         assert family["c"] == resample.critical_value(point, values)[0]
+    against, top, everybody = out["top"]["against"], kept[0][..., len(OWN):-1], kept[0][..., -1:]
+    values = np.stack([top, top - everybody], axis=2).reshape(20, -1)  # by model, then against nobody and everybody
+    point = np.array([p["difference"] for p in against["pairs"]]) + 0.1 * np.array(3 * [0.2, 0.5, -0.8, -0.5])
+    assert against["c"] == pytest.approx(resample.critical_value(point, values)[0], rel=1e-9)
 
 
 def test_one_seed_column_has_no_seed_rule(data):
@@ -177,6 +183,35 @@ def test_top_shares_give_each_models_value_and_one_family_over_pairs_and_shares(
         assert free["values"][m] == pytest.approx([v + 0.02 * k for v, k in zip(top["values"][m], top["shares"])], abs=1e-15)
     alone = run(data, top=[0.1], primary="V6")["top"]  # c* holds for every pair at every share at once
     assert alone["pairs"][0]["se"] == top["pairs"][0]["se"] and alone["c"] <= top["c"]
+
+
+def test_top_shares_give_each_models_difference_from_treating_nobody_and_everybody(data):
+    shares, cost = [0.1, 0.5, 1.0], 0.02
+    top = run(data, top=shares, cost=cost)["top"]
+    pairs = top["against"]["pairs"]
+    assert [(p["a"], p["b"], p["share"]) for p in pairs] == [(m, b, k) for m in MODELS for b in ("nobody", "everybody") for k in shares]
+    w, y, mu0, mu1 = (data[c].to_numpy() for c in ("w", "y", "mu0", "mu1"))
+    gamma = mu1 - mu0 + w * (y - mu1) / w.mean() - (1 - w) * (y - mu0) / (1 - w.mean())
+    assert top["everybody"] == pytest.approx(gamma.mean() - cost, abs=1e-15)
+    for p in pairs:
+        value = top["values"][p["a"]][shares.index(p["share"])]
+        assert p["difference"] == pytest.approx(value - (top["everybody"] if p["b"] == "everybody" else 0), abs=1e-15)
+        assert p["low"] <= p["difference"] <= p["high"] and p["MDD_sim"] == (top["against"]["c"] + 0.84) * p["se"]
+        assert p["seed values"][0] == p["difference"] and len(p["seed values"]) == 3
+        assert p["identical"] == (p["b"] == "everybody" and p["share"] == 1), p  # the top 100% are everybody
+    # a cost C per treated row takes C x share off the difference from nobody, adds C x (1 - share) to that from
+    # everybody, and leaves the standard errors and c* as they are
+    free = run(data, top=shares)["top"]["against"]
+    assert free["c"] == pytest.approx(top["against"]["c"], rel=1e-9)
+    for p, q in zip(free["pairs"], pairs):
+        shift = cost * p["share"] if p["b"] == "nobody" else -cost * (1 - p["share"])
+        assert q["difference"] == pytest.approx(p["difference"] - shift, abs=1e-15) and q["se"] == pytest.approx(p["se"], rel=1e-9)
+    assert run(data, top=shares, cost=cost, primary="V4")["top"] == top  # whichever version is computed
+
+
+def test_a_cost_above_every_effect_puts_every_share_below_nobody_and_above_everybody(data):
+    for p in run(data, top=[0.2, 0.6], cost=1)["top"]["against"]["pairs"]:
+        assert p["separated"] == (-1 if p["b"] == "nobody" else 1)
 
 
 def capped(seed, rows=3000):

@@ -38,7 +38,8 @@ def parser():
                         "real-valued outcome the six other than V2* and V5; with none named before the results, "
                         "read V3")
     p.add_argument("--top", action="append", type=float, default=[], metavar="SHARE",
-                   help="a share of the rows, above 0 and at most 1: the value of treating each model's top SHARE; repeatable")
+                   help="a share of the rows, above 0 and at most 1: the value of treating each model's top SHARE, and its "
+                        "difference from treating nobody and from treating everybody; repeatable")
     p.add_argument("--cost", type=float, default=0.0, metavar="C",
                    help="the cost of treating a row, in units of the outcome, taken off the values of --top (default 0)")
     p.add_argument("--size", action="append", type=int, default=[], metavar="N",
@@ -78,6 +79,9 @@ def table(out):
         for m in out["models"]:
             lines.append(f"{m:<{width}} " + " ".join(f"{number(x):>10}" for x in t["values"][m]))
         lines += pairs(f"Top shares: simultaneous 95% intervals over {len(t['pairs'])} differences", t, share=True)
+        lines += pairs("Treating each model's top share against treating nobody, worth 0 per row, and everybody, worth "
+                       f"{number(t['everybody'])}: simultaneous 95% intervals over {len(t['against']['pairs'])} differences",
+                       t["against"], share=True)
     return "\n".join(lines)
 
 

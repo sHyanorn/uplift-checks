@@ -74,6 +74,10 @@ def test_top_shares(path, capsys):
     assert ("\nValue per row of treating each model's top share of rows, from the scores of V6 and V11, less 0.01 per "
             "treated row\n") in out
     assert "\nTop shares: simultaneous 95% intervals over 6 differences, c* = " in out and "\nA - B    0.5 " in out
+    everybody = printed["top"]["everybody"]
+    assert (f"\nTreating each model's top share against treating nobody, worth 0 per row, and everybody, worth {everybody:.4g}: "
+            "simultaneous 95% intervals over 12 differences, c* = ") in out
+    assert "\nA - nobody       0.1 " in out and "\nC - everybody    0.5 " in out
 
 
 @pytest.mark.parametrize("args, message", [

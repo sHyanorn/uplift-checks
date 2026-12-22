@@ -1,6 +1,7 @@
 """compare(): the own versions of each model and, per version, every paired difference with its standard
 error, simultaneous 95% interval, seed rule and detectable differences (registration Sections 5.2 and 5.5);
-on request, the same for the value of treating each model's top share of rows (H5 of Section 8)."""
+on request, the same for the value of treating each model's top share of rows (H5 of Section 8), between models and
+against treating nobody and treating everybody."""
 
 import itertools
 import math
@@ -139,7 +140,8 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
     `primary`: optional name of one of the eight own versions, chosen before the results are seen; the output then
     holds only its values and its family. `top`: optional shares of the rows, above 0 and at most 1; for each, every
     model's value of treating that share of the rows with its highest scores, per row of the test set and less `cost`
-    for each treated row (in units of the outcome), and the family of every pair at every share.
+    for each treated row (in units of the outcome), the family of every pair at every share, and the family of each model's
+    differences from treating nobody and from treating everybody at every share (DECISIONS.md D025).
     """
     names = list(models)
     if len(names) < 2:
@@ -218,7 +220,7 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
     required = [w == 1, w == 0] + ([y == 1] if binary else [])
     with np.errstate(divide="ignore", invalid="ignore"):
         replicated = resample.replicate_values(seed0, groups, seed, replicates, processes, required)
-    computed = [OWN.index(v) for v in reported] + list(range(len(OWN), len(OWN) + len(top)))
+    computed = [OWN.index(v) for v in reported] + list(range(len(OWN), replicated.shape[-1]))
     if not np.isfinite(replicated[..., computed]).all():
         lacks = "treated rows, control rows or outcomes of 1" if binary else "treated rows or control rows"
         raise ValueError(f"a half-sample of {n_groups // 2} of the {n_groups} groups lacks {lacks}, so a statistic is "
@@ -242,33 +244,46 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
         out["left out"] = {v: reason for v, reason in left_out.items() if v in OWN or library_versions}
         out["first value other than 0 and 1"] = first
 
-    pairs = list(itertools.combinations(range(len(names)), 2))
-    i, j = [a for a, _ in pairs], [b for _, b in pairs]
-
-    def family(statistics):
-        """c* and a record per pair, every pair for the first of `statistics`, then for the next, and so on."""
-        difference = lambda x: np.concatenate([x[..., i, s] - x[..., j, s] for s in statistics], axis=-1)
+    def family(difference, labels):
+        """c* and a record per difference, `difference` taking an array (..., model, statistic) to (..., difference)
+        in the order of `labels`."""
         d, by_seed = difference(point), difference(seeds)
         f = resample.family(d, difference(replicated), by_seed)
         rows = []
-        for p, (a, b) in enumerate(pairs * len(statistics)):
+        for p, label in enumerate(labels):
             mdd, mdd_sim = resample.mdd(f["se"][p]), resample.mdd(f["se"][p], f["c"])
-            rows.append({"a": names[a], "b": names[b], "difference": float(d[p]), "se": float(f["se"][p]),
-                         "low": float(f["low"][p]), "high": float(f["high"][p]), "separated": int(f["separated"][p]),
-                         "identical": bool(f["identical"][p]), "seed values": [float(x) for x in by_seed[:, p]],
-                         "seed rule": bool(f["seed_rule"][p]) if k > 1 else None,
-                         "MDD": float(mdd), "MDD_sim": float(mdd_sim),
-                         "at sizes": [{"size": n, "MDD": float(resample.at_size(mdd, n_groups, n)),
-                                       "MDD_sim": float(resample.at_size(mdd_sim, n_groups, n))} for n in sizes]})
+            rows.append(label | {"difference": float(d[p]), "se": float(f["se"][p]),
+                                 "low": float(f["low"][p]), "high": float(f["high"][p]), "separated": int(f["separated"][p]),
+                                 "identical": bool(f["identical"][p]), "seed values": [float(x) for x in by_seed[:, p]],
+                                 "seed rule": bool(f["seed_rule"][p]) if k > 1 else None,
+                                 "MDD": float(mdd), "MDD_sim": float(mdd_sim),
+                                 "at sizes": [{"size": n, "MDD": float(resample.at_size(mdd, n_groups, n)),
+                                               "MDD_sim": float(resample.at_size(mdd_sim, n_groups, n))} for n in sizes]})
         return {"c": f["c"], "pairs": rows}
 
-    out["families"] = {v: family([s]) for s, v in enumerate(OWN) if v in reported}
+    pairs = list(itertools.combinations(range(len(names)), 2))
+    i, j = [a for a, _ in pairs], [b for _, b in pairs]
+    labels = [{"a": names[a], "b": names[b]} for a, b in pairs]
+    out["families"] = {v: family(lambda x, s=s: x[..., i, s] - x[..., j, s], labels) for s, v in enumerate(OWN) if v in reported}
     if top:
-        shares = family(range(len(OWN), len(OWN) + len(top)))
+        first_share, shares = len(OWN), np.array(top)
+
+        def between(x):
+            """Every pair of models at the first share, then at the next, and so on."""
+            return np.concatenate([x[..., i, s] - x[..., j, s] for s in range(first_share, first_share + len(top))], axis=-1)
+
+        def against(x):
+            """Each model's shares against treating nobody, then against treating everybody, less the cost. The top 100% are
+            everybody, so that difference is set to 0: two sums in different orders would leave an SE near 1e-17."""
+            value, everybody = x[..., first_share:-1] - cost * shares, x[..., -1:] - cost
+            both = np.stack([value, np.where(shares == 1, 0, value - everybody)], axis=-2)
+            return both.reshape(*x.shape[:-2], -1)
+
         out["top"] = {"shares": top, "cost": cost,
-                      "values": {m: [float(point[a, len(OWN) + c] - cost * share) for c, share in enumerate(top)]
+                      "values": {m: [float(point[a, first_share + c] - cost * share) for c, share in enumerate(top)]
                                  for a, m in enumerate(names)},
-                      "c": shares["c"],
-                      "pairs": [{"a": r["a"], "b": r["b"], "share": top[p // len(pairs)]} | r
-                                for p, r in enumerate(shares["pairs"])]}
+                      "everybody": float(point[0, -1] - cost)}
+        out["top"] |= family(between, [r | {"share": share} for share in top for r in labels])
+        out["top"]["against"] = family(against, [{"a": m, "b": b, "share": share} for m in names
+                                                 for b in ("nobody", "everybody") for share in top])
     return out

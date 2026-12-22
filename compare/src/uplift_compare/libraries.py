@@ -43,7 +43,7 @@ def library_versions(score, w, y, perm, versions=LIBRARY):
 
 def rate(frame, weighting):
     """causalml's `rate_score`, with its logger at ERROR during the call: for every model it warns that the TOC is 0
-    at the cuts whose first rows hold one arm, which the README states."""
+    at the cuts whose first rows hold one arm, which docs/reference.md states."""
     log = logging.getLogger("causalml")
     level = log.level
     log.setLevel(logging.ERROR)

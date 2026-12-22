@@ -1,3 +1,4 @@
+import logging
 import multiprocessing
 import re
 import subprocess
@@ -434,6 +435,17 @@ def test_v2_star_equals_scikit_uplift(data):
         library = sklift.qini_auc_score(data["y"], data[columns[0]], data["w"], negative_effect=True)
         assert abs(out["values"]["V2*"][m] - library) <= 1e-12
         assert out["values"]["V2"][m] == library
+
+
+def test_the_log_level_of_causalml_is_restored(data):
+    pytest.importorskip("causalml.metrics")
+    log = logging.getLogger("causalml")
+    before = log.level
+    log.setLevel(logging.INFO)
+    try:
+        assert "V12" in run(data)["values"] and log.level == logging.INFO
+    finally:
+        log.setLevel(before)
 
 
 def margins(data, seed=0):

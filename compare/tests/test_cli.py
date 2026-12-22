@@ -101,6 +101,13 @@ def test_a_file_separated_by_semicolons(path, tmp_path, capsys):
         "reads columns separated by commas")
 
 
+def test_a_missing_column_of_a_file_separated_by_commas_gives_no_hint_on_semicolons(path, capsys):
+    with pytest.raises(SystemExit) as stop:
+        cli.main([str(path), *ARGS, "--group", "zz"])
+    assert stop.value.code == 2 and capsys.readouterr().err.splitlines()[-1] == (
+        f"uplift-compare: error: {path} has no column 'zz'")
+
+
 def test_propensity(path, tmp_path, capsys):
     data = pd.read_csv(path)
     p = np.where(data["a0"] > data["a0"].median(), 0.7, 0.3)

@@ -98,19 +98,21 @@ The intervals hold for every model, share and comparison at once, since you choo
 
 A verdict needs outcomes in both groups, and when most people are treated the control group has few. An outcome is a row whose value differs from the most common one of its group, such as a purchase. Those inside a share decide its difference from nobody, those outside it its difference from everybody, those of the people whom only one of two models treats the difference between the two, and those of the whole file the first table.
 
-When fewer than 20 outcomes of either group decide a difference, the verdict is `few`, and a note under the table names the difference, whose interval can be too narrow. In simulated trials with 50% to 95% of the people treated, verdicts without this rule were wrong in up to 33.7% of the trials for purchases and 49.5% for skewed amounts, and with it in at most 6.6% and 11.5%. So for skewed amounts an interval without a note can be too narrow too. A larger control group brings more verdicts.
+When fewer than 20 outcomes of either group decide a difference, the verdict is `few`, and a note under the table names the difference, whose interval can be too narrow. In simulated trials with 50% to 95% of the people treated, verdicts without this rule were wrong in up to 33.7% of the trials for purchases and 49.5% for skewed amounts, and with it in at most 6.6% and 11.5%. For skewed amounts an interval without a note can be too narrow too. A larger control group brings more verdicts.
+
+The count needs a common value. Without one, as for a profit with cents in every row, `few` says nothing: give the rows without an order the same value, or read the intervals as too narrow when the control group is small.
 
 ## Limits
 
-- The intervals cover the sampling of the test rows. They do not cover retraining; the seed rule checks the sign of each difference over the score columns, and nothing more.
+- The intervals cover the sampling of the test rows. They do not cover retraining; the seed rule checks the sign of each difference over the score columns.
 - Without `--propensity` the command stops when the treated share differs between the deciles of a score. It cannot see unequal probabilities that are unrelated to the scores, and the rows against nobody and everybody are then wrong.
 - When a few rows hold most of the outcome's total, the values describe those rows. Look at the largest outcomes first.
-- Apart from the trials with few outcomes, the simulated trials had at least 4,000 rows, every row its own group and one probability of treatment, and the intervals of a table covered every true difference in 92.7% to 96.1% of them, lowest under V10 and V6 with a skewed amount ([checks](https://github.com/sHyanorn/uplift-checks/blob/main/compare/docs/reference.md#checks)). With very unequal probabilities and a skewed amount they can be too narrow.
+- Apart from the trials with few outcomes, the simulated trials had at least 4,000 rows, every row its own group and one probability of treatment, and the intervals of a table covered every true difference in 92.7% to 96.1% of them, lowest under V10 and V6 with a skewed amount ([checks](https://github.com/sHyanorn/uplift-checks/blob/main/compare/docs/reference.md#checks)). With very unequal probabilities they can be too narrow, for purchases as for amounts, and `few` does not show it.
 - At 1,000,000 rows and two models under V3 the command takes about 7 minutes in one process. After the first 1% it prints the time left.
 
 ## More
 
 - [Is a model better than random?](https://github.com/sHyanorn/uplift-checks/blob/main/compare/docs/reference.md#better-than-random) Compare it with a column of one constant value.
-- [Fail a build when the new model is worse](https://github.com/sHyanorn/uplift-checks/blob/main/compare/docs/reference.md#in-a-pipeline): the command itself exits with 0 also then.
+- [Fail a build when the new model is worse](https://github.com/sHyanorn/uplift-checks/blob/main/compare/docs/reference.md#in-a-pipeline): the command exits with 0 also then.
 - [Reference](https://github.com/sHyanorn/uplift-checks/blob/main/compare/docs/reference.md): every option and output field, the Python call, the definitions, the simulation checks and run times
 - [Changelog](https://github.com/sHyanorn/uplift-checks/blob/main/compare/CHANGELOG.md) and [decisions](https://github.com/sHyanorn/uplift-checks/blob/main/DECISIONS.md)

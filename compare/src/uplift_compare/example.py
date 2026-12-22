@@ -2,9 +2,10 @@
 
     python -m uplift_compare.example example.csv [--rows N] [--seed S]
 
-Columns: w (treatment), y (outcome), mu0 and mu1 (true outcome probabilities), and three score
-columns per model, one per training seed: a0-a2 (the true effect plus a little noise), b0-b2 (plus
-more noise) and c0-c2 (a feature that drives the outcome but not the effect).
+Columns: w (treatment), y (outcome), mu0 and mu1 (true outcome probabilities), three score columns per
+model, one per training seed: a0-a2 (the true effect plus a little noise), b0-b2 (plus more noise) and
+c0-c2 (a feature that drives the outcome but not the effect), and constant (0 in every row, the scores of
+a model that ranks at random).
 """
 
 import argparse
@@ -39,6 +40,7 @@ def example(rows=20_000, seed=0):
         data[f"a{s}"] = mu1 - mu0 + 0.03 * rng.normal(size=rows)
         data[f"b{s}"] = mu1 - mu0 + 0.10 * rng.normal(size=rows)
         data[f"c{s}"] = x[:, 0] + 0.10 * rng.normal(size=rows)
+    data["constant"] = 0
     return pd.DataFrame(data)
 
 

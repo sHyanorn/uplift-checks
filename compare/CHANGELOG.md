@@ -15,6 +15,7 @@ Notable changes to `uplift-compare`, in the form of [Keep a Changelog](https://k
 
 ### Changed
 
+- A call with one model still stops, and the message now says how to test a model against ranking at random: a column of one constant value as the second model. The example file has such a column, `constant`
 - With `primary` (`--primary`), only the version named is computed, where all eight were; the output is the same to the last bit. At 1,000,000 rows and two models a replicate takes 0.21 seconds under V3, and 0.08 (V4) to 0.28 (V11) under the others, against 0.68 before (`timing/primary.json`). Without it a replicate takes 0.53 seconds
 - An outcome column with a value other than 0 and 1 no longer stops the call with `expected 0 or 1`: it is read as real-valued, and the output names the versions it leaves out (D020)
 - Breaking: with `processes` above 1, worker processes start from a fork server in place of a fork of the calling process, which can deadlock when that process has threads (Python 3.12 and later warn of it) and on macOS. A script that calls `compare()` with more than one process must do so under `if __name__ == "__main__":`, or the call stops with a RuntimeError that says so. The script's top level runs again in the fork server when it starts or, on Python versions whose fork server does not import the script (3.11.18 and 3.12.3 among those tried), in each worker as it starts, so the guard covers all of the script's work, such as reading data, as well as the call of `compare()` (D019)

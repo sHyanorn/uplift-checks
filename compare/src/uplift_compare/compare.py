@@ -145,7 +145,8 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
     """
     names = list(models)
     if len(names) < 2:
-        raise ValueError(f"compare needs at least two models; got {len(names)}")
+        raise ValueError(f"compare needs at least two models; got {len(names)}; to test a model against ranking at random, "
+                         "give a column of one constant value, such as 0 in every row, as the second model")
     columns = {m: [c] if isinstance(c, str) else list(c) for m, c in models.items()}
     counts = {m: len(c) for m, c in columns.items()}
     if not all(isinstance(m, str) for m in names):

@@ -102,6 +102,19 @@ def test_identical_models_are_identical_with_se_zero(data):
         assert (p["a"], p["b"], p["difference"], p["se"], p["identical"], p["separated"]) == ("A", "copy of A", 0, 0, True, 0)
 
 
+@pytest.mark.parametrize("value", [0, 0.7])
+def test_a_constant_score_is_a_model_that_ranks_at_random(data, value):
+    """Its V3 is 0 in every half-sample, so a model's difference from it is the model's V3 with the SE of that V3."""
+    frame = data.assign(constant=value, noise=np.random.default_rng(8).normal(size=len(data)))
+    out = run(frame, {"A": "a0", "noise": "noise", "random": "constant", "again": "constant"}, replicates=200, primary="V3")
+    assert out["values"]["V3"]["random"] == 0
+    pairs = {(p["a"], p["b"]): p for p in out["families"]["V3"]["pairs"]}
+    assert (pairs["random", "again"]["se"], pairs["random", "again"]["identical"]) == (0, True)
+    for m, separated in (("A", 1), ("noise", 0)):
+        p = pairs[m, "random"]
+        assert (p["difference"], p["separated"]) == (out["values"]["V3"][m], separated) and p["se"] > 0
+
+
 def test_detectable_differences_at_planned_sizes():
     data, models = many(3, 2, rows=1000)
     data["g"] = np.arange(1000) // 10  # 100 groups
@@ -562,7 +575,8 @@ def bad(data, column, value, row=5):
     (lambda d: (d, {"propensity": "zz"}), "propensity column 'zz' is not in the data"),
     (lambda d: (bad(d.assign(g=np.arange(len(d)) // 3), "g", None), {"group": "g"}), "group column 'g' has value None at row 5"),
     (lambda d: (d.assign(g=1), {"group": "g"}), "at least two resampling groups are needed; got 1"),
-    (lambda d: (d, {"models": {"A": MODELS["A"]}}), "compare needs at least two models; got 1"),
+    (lambda d: (d, {"models": {"A": MODELS["A"]}}), ("compare needs at least two models; got 1; to test a model "
+     "against ranking at random, give a column of one constant value, such as 0 in every row, as the second model")),
     (lambda d: (d, {"models": {"A": MODELS["A"], "B": ["b0"]}}), "every model needs the same number of score columns"),
     (lambda d: (d, {"models": {"A": MODELS["A"], "B": []}}), "every model needs the same number of score columns"),
     (lambda d: (d, {"models": {"A": "a0", "B": "zz"}}), "score of model B: column 'zz' is not in the data"),

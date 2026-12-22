@@ -1,14 +1,14 @@
 """Half-sample replicates, standard errors, simultaneous intervals and detectable differences (Section 5.5).
 
 Copied from ranking/src/uplift_ranking/resample.py at 2c8dcb0, with the budget values of H5 at the shares
-given (`top`) and the value of treating every row, from the scores of V6 and V11 only, without the unused `interval` and `separated`, with
-`family` from propositions.py, with each call's models passed to its own workers in place of a module
-variable, with row weights from a propensity when one is given, with V2* and V5 left as NaN for an outcome
-with values other than 0 and 1, and with the test of the treated share that compare() runs before the
-replicates (`share_test`), and with the statistics computed only for the versions asked for. Each
-model is ranked once on the full set of rows. A replicate keeps a subset of the rows in that ranking,
-and every statistic is recomputed on it (including the treated share and the perfect curve of V2*) from
-cumulative sums over the kept rows.
+given (`top`) and the value of treating every row, from the scores of V6 and V11 only, without the unused
+`interval` and `separated`, with `family` from propositions.py, with each call's models passed to its own
+workers in place of a module variable, with row weights from a propensity when one is given, with V2* and V5
+left as NaN for an outcome with values other than 0 and 1, with the test of the treated share that compare()
+runs before the replicates (`share_test`), and with only the versions asked for computed. Each model is
+ranked once on the full set of rows. A replicate keeps a subset of the rows in that ranking, and every
+statistic is recomputed on it (including the treated share and the perfect curve of V2*) from cumulative sums
+over the kept rows.
 """
 
 import itertools

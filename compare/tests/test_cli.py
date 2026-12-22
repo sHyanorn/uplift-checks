@@ -80,15 +80,16 @@ def test_top_shares(path, capsys):
     assert "\nA - nobody       0.1 " in out and "\nC - everybody    0.5 " in out
 
 
-def test_a_note_on_few_outcomes_follows_the_table(path, tmp_path, capsys):
+def test_few_outcomes_print_few_and_a_note_under_the_table(path, tmp_path, capsys):
     data, file = pd.read_csv(path), tmp_path / "few.csv"
     data.assign(y=data["y"].where(data["a0"] > data["a0"].quantile(0.2), 0)).to_csv(file, index=False)
     cli.main([str(file), *ARGS, "--primary", "V3", "--top", "0.9"])
-    out = capsys.readouterr().out
-    assert out.count("Note: ") == 1 and "\n\nNote: fewer than " in out
-    assert "too narrow: A - everybody at 0.9 (0)" in out.splitlines()[-1]
-    cli.main([str(path), *ARGS, "--primary", "V3", "--top", "0.9"])
-    assert "Note: " not in capsys.readouterr().out
+    lines = capsys.readouterr().out.splitlines()
+    assert next(line for line in lines if line.startswith("A - everybody")).split()[8] == "few"
+    assert lines[-1].startswith("few: fewer than ") and "too narrow: A - everybody at 0.9 (0)" in lines[-1]
+    assert not any("few" in line for line in lines[:lines.index("model        0.9")])  # V3's table counts the whole file
+    cli.main([str(path), *ARGS, "--primary", "V3", "--top", "0.5"])
+    assert "few" not in capsys.readouterr().out
 
 
 @pytest.mark.parametrize("args, message", [

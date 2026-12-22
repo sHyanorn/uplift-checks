@@ -82,8 +82,6 @@ def table(out):
         lines += pairs("Treating each model's top share against treating nobody, worth 0 per row, and everybody, worth "
                        f"{number(t['everybody'])}: simultaneous 95% intervals over {len(t['against']['pairs'])} differences",
                        t["against"], share=True)
-        if "note" in t["against"]:
-            lines += ["", f"Note: {t['against']['note']}"]
     return "\n".join(lines)
 
 
@@ -93,13 +91,13 @@ def pairs(title, f, share=False):
     rows = [head]
     for p in f["pairs"]:
         seeds = {None: "n/a", True: "holds", False: "fails"}[p["seed rule"]]
-        mark = "identical" if p["identical"] else {1: "a > b", -1: "a < b", 0: "no"}[p["separated"]]
+        mark = "identical" if p["identical"] else "few" if p["few"] else {1: "a > b", -1: "a < b", 0: "no"}[p["separated"]]
         rows.append([f"{p['a']} - {p['b']}", *([f"{p['share']:g}"] if share else []),
                      *(number(p[x]) for x in ("difference", "se", "low", "high")), mark,
                      seeds, number(p["MDD"]), number(p["MDD_sim"]), *(number(s["MDD"]) for s in p["at sizes"])])
     widths = [max(len(r[c]) for r in rows) for c in range(len(head))]
-    return ["", f"{title}, c* = {f['c']:.3f}"] + [
-        "  ".join(c.rjust(wd) if k else c.ljust(wd) for k, (c, wd) in enumerate(zip(r, widths))) for r in rows]
+    lines = ["  ".join(c.rjust(wd) if k else c.ljust(wd) for k, (c, wd) in enumerate(zip(r, widths))) for r in rows]
+    return ["", f"{title}, c* = {f['c']:.3f}", *lines, *([f["note"]] if "note" in f else [])]
 
 
 def read(p, path, **options):

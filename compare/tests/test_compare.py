@@ -253,25 +253,80 @@ def test_a_difference_with_se_zero_is_not_separated():
     assert (p["se"], p["separated"], p["identical"]) == (0, 0, False)
 
 
-def test_few_outcomes_on_the_side_that_decides_a_difference_get_a_note(monkeypatch):
-    """Ten rows with scores 10 to 1, or two values, a tie block at the cut counting on both sides."""
-    y = np.array([1, 1, 1, 0, 0, 1, 0, 0, 0, 1])
-    w = np.array([1, 0] * 5)
-    ranked = lambda score: resample.Ranked(score, w, y, *np.zeros((2, 10)), np.arange(10), None, (0.25, 0.3, 0.6, 1.0))
-    distinct, tied = ranked(np.arange(10.0, 0, -1)), ranked(np.repeat([2.0, 1.0], 5))
-    assert [list(x) for x in distinct.outcomes(y)] == [[3, 3, 4, 5], [3, 2, 1, 0]]
-    assert [list(x) for x in tied.outcomes(y)] == [[3, 3, 5, 5], [5, 5, 2, 0]]
+MODULE = sys.modules["uplift_compare.compare"]
 
-    data = no_outcome_below_the_cut()
-    data.loc[data["a"].argsort()[:4], "y"] = 1  # four of the lowest scores
-    monkeypatch.setattr(sys.modules["uplift_compare.compare"], "FEW_OUTCOMES", 5)
-    call = lambda frame: compare(frame, "w", "y", {"a": "a", "b": "b"}, replicates=50, top=[0.9, 1])["top"]["against"]
-    against = call(data)
-    assert [p["outcomes"] for p in against["pairs"][:4]] == [data["y"].sum() - 4, data["y"].sum(), 4, 0]
-    assert against["note"] == ("fewer than 5 rows with an outcome other than 0 decide these differences, and their intervals can "
-                               "be too narrow: a - everybody at 0.9 (4)")
-    monkeypatch.setattr(sys.modules["uplift_compare.compare"], "FEW_OUTCOMES", 4)
-    assert "note" not in call(data)
+
+def test_the_outcomes_that_decide_a_difference_are_counted_row_by_row_in_the_smaller_arm():
+    """Against the count written out: a row decides if the two sides treat different parts of it."""
+    rng = np.random.default_rng(6)
+    w, y = (rng.random(60) < 0.7).astype(int), rng.choice([0, 0, 0, 1, -2], 60).astype(float)
+    y[w == 1] -= 0.5  # a cost in the outcome: the treated arm's most common value is -0.5
+    scores = [rng.normal(size=60), rng.integers(0, 3, 60).astype(float), np.zeros(60)]
+    shares = (0.1, 0.333, 0.5, 1.0)
+    models = [resample.Ranked(s, w, y, np.zeros(60), np.zeros(60), np.arange(60), None, shares) for s in scores]
+    outcomes = MODULE._outcomes(y, w)
+    assert [set(y[rows]) for rows in outcomes] == [{1, -2}, {0.5, -2.5}]
+
+    def part(score, share):
+        """The part of each row in the top share: rows with a higher score go first, and those of its own score share."""
+        return [min(max((share * 60 - sum(score > s)) / sum(score == s), 0), 1) for s in score]
+
+    counts = MODULE._deciding(models, shares, outcomes)
+    for share, table in zip(shares, counts):
+        parts = [part(s, share) for s in scores] + [[0] * 60, [1] * 60]
+        assert table == [[min(sum(a[i] != b[i] for i in rows) for rows in outcomes) for b in parts] for a in parts]
+    assert counts[3][0][4] == counts[3][0][1] == 0 < counts[3][0][3] == min(map(len, outcomes))
+
+
+def small_control(seed, rows=12_500):
+    """No effect, 2% purchases, 95% of the rows treated: about 1.25 purchases of the control arm in a tenth of the rows."""
+    r = np.random.default_rng(seed)
+    w = (r.random(rows) < 0.95).astype(int)
+    return pd.DataFrame({"w": w, "y": (r.random(rows) < 0.02).astype(int), "a": r.normal(size=rows), "constant": 0, "e": w.mean()})
+
+
+def test_a_difference_that_too_few_outcomes_of_one_arm_decide_gets_no_verdict(monkeypatch):
+    call = lambda: compare(small_control(18), "w", "y", {"a": "a", "constant": "constant"}, replicates=100, propensity="e",
+                           primary="V3", top=[0.1, 0.9])
+    monkeypatch.setattr(MODULE, "FEW_OUTCOMES", 0)
+    without = call()
+    monkeypatch.setattr(MODULE, "FEW_OUTCOMES", 15)
+    out = call()
+    data = small_control(18)
+    in_control = data[(data["w"] == 0) & (data["y"] == 1)]
+    top = data["a"].rank(ascending=False) <= 1250
+    families = [(f["families"]["V3"], f["top"], f["top"]["against"]) for f in (without, out)]
+    first = families[1][2]["pairs"][0]
+    assert (first["a"], first["b"], first["share"]) == ("a", "nobody", 0.1)
+    assert first["outcomes"] == top[in_control.index].sum() < 5
+    assert families[0][2]["pairs"][0]["separated"] == 1  # a wrong verdict, as nothing has an effect
+    assert (first["separated"], first["few"]) == (0, True)
+    assert families[1][0]["pairs"][0]["outcomes"] == len(in_control) >= 15
+    for before, after in zip(*families):
+        assert "note" not in before and before["c"] == after["c"]
+        for p, q in zip(before["pairs"], after["pairs"]):
+            assert q["few"] == (q["outcomes"] < 15) and not p["few"]
+            assert q == p | {"few": q["few"], "separated": 0 if q["few"] else p["separated"]}
+    named = [f"{p['a']} - {p['b']} at {p['share']:g} ({p['outcomes']})" for p in families[1][2]["pairs"] if p["few"]]
+    assert families[1][2]["note"] == ("few: fewer than 15 outcomes in the treated or in the control group decide these differences, "
+                                      f"so they get no verdict, and their intervals can be too narrow: {', '.join(named)}")
+    monkeypatch.setattr(MODULE, "FEW_OUTCOMES", len(in_control) + 1)  # the main table counts the whole file
+    assert call()["families"]["V3"]["pairs"][0]["few"] and call()["families"]["V3"]["note"].endswith(f": a - constant ({len(in_control)})")
+
+
+def test_a_cost_written_into_the_outcome_gives_the_counts_and_verdicts_of_cost():
+    """Treated rows without a purchase then have a negative outcome, the most common one of their arm."""
+    r = np.random.default_rng(2)
+    a, w = r.normal(size=4000), r.integers(0, 2, 4000)
+    y = (r.random(4000) < 0.02 * np.exp(a - 0.5) + 0.01 * w).astype(int)
+    data = pd.DataFrame({"w": w, "y": y, "net": y - 0.003 * w, "a": a, "b": r.normal(size=4000), "e": 0.5})
+    call = lambda outcome, cost: compare(data, "w", outcome, {"a": "a", "b": "b"}, replicates=100, primary="V3", top=[0.3, 0.9],
+                                         cost=cost)["top"]
+    given, written = call("y", 0.003), call("net", 0)
+    keys = ("a", "b", "share", "outcomes", "few", "separated")
+    for before, after in ((given, written), (given["against"], written["against"])):
+        assert [[p[k] for k in keys] for p in before["pairs"]] == [[p[k] for k in keys] for p in after["pairs"]]
+    assert any(p["few"] for p in given["against"]["pairs"]) and not all(p["few"] for p in given["against"]["pairs"])
 
 
 def test_a_cost_above_every_effect_puts_every_share_below_nobody_and_above_everybody(data):

@@ -25,7 +25,7 @@ except ModuleNotFoundError as error:  # the `libraries` extra is not installed
 
 REPLICATES = resample.REPLICATES
 SHARE_LEVEL = 0.005  # of the share test, over all models of a call (DECISIONS.md D014)
-FEW_OUTCOMES = 20  # the rows with an outcome other than 0 below which a difference gets a note (DECISIONS.md D025)
+FEW_OUTCOMES = 20  # in the arm with fewer: with fewer that decide it, a difference gets no verdict (DECISIONS.md D025)
 LEFT_OUT = {  # versions left out for an outcome with values other than 0 and 1, and why (DECISIONS.md D020)
     "V2*": "its perfect ranking needs an outcome of 0 or 1",
     "V5": "it divides by q(1), which such an outcome can put near or below 0",
@@ -104,6 +104,29 @@ def _groups(data, name):
     return codes.astype(np.int64)
 
 
+def _outcomes(y, w):
+    """For each arm, the rows whose outcome differs from the arm's most common one, such as those with a purchase."""
+    out = []
+    for arm in (0, 1):
+        rows = np.flatnonzero(w == arm)
+        values, counts = np.unique(y[rows], return_counts=True)
+        out.append(rows[y[rows] != values[np.argmax(counts)]])
+    return out
+
+
+def _deciding(models, shares, outcomes):
+    """For each share, the number of rows of `outcomes` that decide each difference, in the arm with fewer of them: a row
+    decides the difference between two models if they treat different parts of it, which is all or none of it except in a
+    tie block at the cut. Treating nobody and everybody stand after the models."""
+    blocks = [[model.blocks(rows) for rows in outcomes] for model in models]
+    out = []
+    for share in shares:
+        treated = [[model.treated_part(share)[b] for b in of_arm] for model, of_arm in zip(models, blocks)]
+        treated += [[np.full(len(rows), part) for rows in outcomes] for part in (0.0, 1.0)]
+        out.append([[min(int(np.count_nonzero(x != y)) for x, y in zip(one, other)) for other in treated] for one in treated])
+    return out
+
+
 def _whole(value, name, least):
     if isinstance(value, bool) or int(value) != value or value < least:
         raise ValueError(f"{name} must be a whole number of at least {least}; got {value!r}")
@@ -142,8 +165,9 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
     holds only its values and its family. `top`: optional shares of the rows, above 0 and at most 1; for each, every
     model's value of treating that share of the rows with its highest scores, per row of the test set and less `cost`
     for each treated row (in units of the outcome), the family of every pair at every share, and the family of each model's
-    differences from treating nobody and from treating everybody at every share, with a note on those that few rows with an
-    outcome other than 0 decide (DECISIONS.md D025).
+    differences from treating nobody and from treating everybody at every share. A difference that fewer than FEW_OUTCOMES
+    outcomes decide in the treated or in the control group gets no verdict, `few` in place of a separation, and its family a
+    `note` (DECISIONS.md D025).
     """
     names = list(models)
     if len(names) < 2:
@@ -220,7 +244,8 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
     ranked = lambda s: (resample.Ranked(scores[m][s], w, y, m0, m1, perm, e, top, reported) for m in names)
     seed0 = list(ranked(0))
     point = resample.point_values(seed0)
-    outcomes = [dict(zip(("nobody", "everybody"), model.outcomes(y))) for model in seed0] if top else []
+    outcomes = _outcomes(y, w)
+    in_file, deciding = min(map(len, outcomes)), _deciding(seed0, top, outcomes) if top else []
     required = [w == 1, w == 0] + ([y == 1] if binary else [])
     with np.errstate(divide="ignore", invalid="ignore"):
         replicated = resample.replicate_values(seed0, groups, seed, replicates, processes, required)
@@ -249,25 +274,31 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
         out["first value other than 0 and 1"] = first
 
     def family(difference, labels):
-        """c* and a record per difference, `difference` taking an array (..., model, statistic) to (..., difference)
-        in the order of `labels`."""
+        """c*, a record per difference, `difference` taking an array (..., model, statistic) to (..., difference) in the
+        order of `labels`, and a note on those that too few outcomes decide for a verdict."""
         d, by_seed = difference(point), difference(seeds)
         f = resample.family(d, difference(replicated), by_seed)
         rows = []
         for p, label in enumerate(labels):
             mdd, mdd_sim = resample.mdd(f["se"][p]), resample.mdd(f["se"][p], f["c"])
+            few = bool(label["outcomes"] < FEW_OUTCOMES and not f["identical"][p])
             rows.append(label | {"difference": float(d[p]), "se": float(f["se"][p]),
-                                 "low": float(f["low"][p]), "high": float(f["high"][p]), "separated": int(f["separated"][p]),
+                                 "low": float(f["low"][p]), "high": float(f["high"][p]), 
+                                 "separated": 0 if few else int(f["separated"][p]), "few": few,
                                  "identical": bool(f["identical"][p]), "seed values": [float(x) for x in by_seed[:, p]],
                                  "seed rule": bool(f["seed_rule"][p]) if k > 1 else None,
                                  "MDD": float(mdd), "MDD_sim": float(mdd_sim),
                                  "at sizes": [{"size": n, "MDD": float(resample.at_size(mdd, n_groups, n)),
                                                "MDD_sim": float(resample.at_size(mdd_sim, n_groups, n))} for n in sizes]})
-        return {"c": f["c"], "pairs": rows}
+        few = [f"{r['a']} - {r['b']}" + (f" at {r['share']:g}" if "share" in r else "") + f" ({r['outcomes']})"
+               for r in rows if r["few"]]
+        note = (f"few: fewer than {FEW_OUTCOMES} outcomes in the treated or in the control group decide these differences, so "
+                f"they get no verdict, and their intervals can be too narrow: {', '.join(few)}")
+        return {"c": f["c"], "pairs": rows} | ({"note": note} if few else {})
 
     pairs = list(itertools.combinations(range(len(names)), 2))
     i, j = [a for a, _ in pairs], [b for _, b in pairs]
-    labels = [{"a": names[a], "b": names[b]} for a, b in pairs]
+    labels = [{"a": names[a], "b": names[b], "outcomes": in_file} for a, b in pairs]
     out["families"] = {v: family(lambda x, s=s: x[..., i, s] - x[..., j, s], labels) for s, v in enumerate(OWN) if v in reported}
     if top:
         first_share, shares = len(OWN), np.array(top)
@@ -287,13 +318,9 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
                       "values": {m: [float(point[a, first_share + c] - cost * share) for c, share in enumerate(top)]
                                  for a, m in enumerate(names)},
                       "everybody": float(point[0, -1] - cost)}
-        out["top"] |= family(between, [r | {"share": share} for share in top for r in labels])
-        labels = [{"a": m, "b": b, "share": share, "outcomes": int(outcomes[a][b][c])} for a, m in enumerate(names)
-                  for b in ("nobody", "everybody") for c, share in enumerate(top)]
-        out["top"]["against"] = family(against, labels)
-        few = [f"{r['a']} - {r['b']} at {r['share']:g} ({r['outcomes']})" for r in labels
-               if r["outcomes"] < FEW_OUTCOMES and (r["b"], r["share"]) != ("everybody", 1)]
-        if few:
-            out["top"]["against"]["note"] = (f"fewer than {FEW_OUTCOMES} rows with an outcome other than 0 decide these "
-                                             f"differences, and their intervals can be too narrow: {', '.join(few)}")
+        out["top"] |= family(between, [{"a": names[a], "b": names[b], "share": share, "outcomes": deciding[c][a][b]}
+                                       for c, share in enumerate(top) for a, b in pairs])
+        out["top"]["against"] = family(against, [{"a": m, "b": b, "share": share, "outcomes": deciding[c][a][len(names) + side]}
+                                                 for a, m in enumerate(names) for side, b in enumerate(("nobody", "everybody"))
+                                                 for c, share in enumerate(top)])
     return out

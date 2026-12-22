@@ -210,17 +210,16 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
                              "as the propensity column")
 
     k = counts[names[0]]
+    reported = [v for v in own if primary in (None, v)]
     perm = np.random.default_rng([20261115, 4, seed]).permutation(len(w))
-    ranked = lambda s: (resample.Ranked(scores[m][s], w, y, m0, m1, perm, e, top) for m in names)
+    ranked = lambda s: (resample.Ranked(scores[m][s], w, y, m0, m1, perm, e, top, reported) for m in names)
     seed0 = list(ranked(0))
     point = resample.point_values(seed0)
-    try:
-        with np.errstate(divide="ignore", invalid="ignore"):
-            replicated = resample.replicate_values(seed0, groups, seed, replicates, processes)
-    except ZeroDivisionError:  # V2* of a replicate with no treated row or no outcome of 1
-        replicated = None
-    reported = [OWN.index(v) for v in own] + list(range(len(OWN), len(OWN) + len(top)))
-    if replicated is None or not np.isfinite(replicated[..., reported]).all():
+    required = [w == 1, w == 0] + ([y == 1] if binary else [])
+    with np.errstate(divide="ignore", invalid="ignore"):
+        replicated = resample.replicate_values(seed0, groups, seed, replicates, processes, required)
+    computed = [OWN.index(v) for v in reported] + list(range(len(OWN), len(OWN) + len(top)))
+    if not np.isfinite(replicated[..., computed]).all():
         lacks = "treated rows, control rows or outcomes of 1" if binary else "treated rows or control rows"
         raise ValueError(f"a half-sample of {n_groups // 2} of the {n_groups} groups lacks {lacks}, so a statistic is "
                          "undefined on it; the test set is too small")
@@ -234,7 +233,7 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
            "treatment probabilities": e is not None,
            "software": software | (libraries.VERSIONS if library_versions else {}),
            "values": {v: {m: float(point[a, s]) for a, m in enumerate(names)} for s, v in enumerate(OWN)
-                      if v in own and primary in (None, v)}}
+                      if v in reported}}
     library = [v for v in LIBRARY if v not in left_out]
     if library_versions:
         lib = {m: libraries.library_versions(scores[m][0], w, y, perm, library) for m in names}
@@ -263,7 +262,7 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
                                        "MDD_sim": float(resample.at_size(mdd_sim, n_groups, n))} for n in sizes]})
         return {"c": f["c"], "pairs": rows}
 
-    out["families"] = {v: family([s]) for s, v in enumerate(OWN) if v in own and primary in (None, v)}
+    out["families"] = {v: family([s]) for s, v in enumerate(OWN) if v in reported}
     if top:
         shares = family(range(len(OWN), len(OWN) + len(top)))
         out["top"] = {"shares": top, "cost": cost,

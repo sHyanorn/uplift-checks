@@ -138,8 +138,15 @@ def test_without_outcome_predictions_v6_and_v11_use_ipw_scores(data):
 
 
 def test_a_named_version_gives_only_its_values_and_family(data):
-    every, named = own(run(data)), run(data, primary="V6")
-    assert named == every | {"values": {"V6": every["values"]["V6"]}, "families": {"V6": every["families"]["V6"]}}
+    every = own(run(data, top=[0.2]))
+    for v in OWN:
+        assert run(data, primary=v, top=[0.2]) == every | {"values": {v: every["values"][v]}, "families": {v: every["families"][v]}}
+
+
+@pytest.mark.parametrize("primary", [None, *OWN])
+def test_a_half_sample_without_an_outcome_of_1_stops_whatever_the_version(data, primary):
+    with pytest.raises(ValueError, match="a half-sample of 750 of the 1500 groups lacks treated rows, control rows or outcomes of 1"):
+        run(data.assign(y=(data.index < 1).astype(int)), primary=primary)
 
 
 def test_an_unknown_version_names_the_versions(data):

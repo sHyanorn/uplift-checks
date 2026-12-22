@@ -5,7 +5,7 @@ given (`top`) from the scores of V6 and V11 only, without the unused `interval` 
 `family` from propositions.py, with each call's models passed to its own workers in place of a module
 variable, with row weights from a propensity when one is given, with V2* and V5 left as NaN for an outcome
 with values other than 0 and 1, and with the test of the treated share that compare() runs before the
-replicates (`share_test`). Each
+replicates (`share_test`), and with the statistics computed only for the versions asked for. Each
 model is ranked once on the full set of rows. A replicate keeps a subset of the rows in that ranking,
 and every statistic is recomputed on it (including the treated share and the perfect curve of V2*) from
 cumulative sums over the kept rows.
@@ -29,6 +29,8 @@ from .metrics import OWN, area, permuted_order, ratio, tie_blocks
 REPLICATES = 2000
 log = logging.getLogger("uplift_compare")
 STATISTICS = OWN
+CURVES = ("V2*", "V3", "V5", "V9")  # the versions computed from the counts of rows and the sums of outcomes in a ranking
+RATES = ("V6", "V11")  # those computed from the AIPW scores in a ranking
 PERCENT = np.arange(1, 101) / 100
 
 
@@ -52,74 +54,118 @@ class Ranked:
     With `propensity`, each row's probability of treatment e, every count of rows and sum of outcomes is weighted:
     a treated row by s / e and a control row by (1 - s) / (1 - e), s the treated share of all rows. Positions in
     the ranking still count rows. `top`: shares of the rows; after STATISTICS, statistics() gives the value of
-    treating each share of the rows with the highest scores (H5). With an outcome other than 0 or 1, V2* and V5 are
+    treating each share of the rows with the highest scores (H5). `versions`: those of STATISTICS to compute; the
+    others are NaN, and the arrays that only they use are left out. With an outcome other than 0 or 1, V2* and V5 are
     NaN (DECISIONS.md D020).
     """
 
-    def __init__(self, score, w, y, mu0, mu1, perm, propensity=None, top=()):
+    def __init__(self, score, w, y, mu0, mu1, perm, propensity=None, top=(), versions=STATISTICS):
         w, y = w.astype(float), y.astype(float)
         self.binary = bool(np.isin(y, (0.0, 1.0)).all())
+        self.rows = len(w)
         self.top = np.array(top, dtype=float)
+        self.versions = tuple(versions)
         self.weighted = propensity is not None
         weight = np.where(w == 1, w.mean() / propensity, (1 - w.mean()) / (1 - propensity)) if self.weighted else 1.0
-        self.order, self.ends = tie_blocks(score)
-        # N_T, Y_T, Y_C, the AIPW terms and, with weights, N_C, which is k - N_T without them
-        columns = [weight * w, weight * w * y, weight * (1 - w) * y, mu1 - mu0, weight * w * (y - mu1),
-                   weight * (1 - w) * (y - mu0)] + ([weight * (1 - w)] if self.weighted else [])
-        columns = np.stack(columns)
-        self.columns = columns[:, self.order]
-        self.order4 = permuted_order(score, perm)
-        self.columns4 = columns[[0, 1, 2, 6] if self.weighted else [0, 1, 2]][:, self.order4]
-        self.arms = []
-        for arm in (1, 0):
-            rows = np.flatnonzero(w == arm)
-            order, ends = tie_blocks(score[rows])
-            rows = rows[order]
-            if self.weighted:
-                self.arms.append((rows, ends, weight[rows] * y[rows], weight[rows]))
-            else:
-                self.arms.append((rows, ends, y[rows], None))
+        # N_T, Y_T, Y_C and, with weights, N_C, which is k - N_T without them; then the AIPW terms
+        counts = {"n_t": lambda: weight * w, "y_t": lambda: weight * w * y, "y_c": lambda: weight * (1 - w) * y}
+        if self.weighted:
+            counts["n_c"] = lambda: weight * (1 - w)
+        terms = {"n_t": counts["n_t"], "s_a": lambda: mu1 - mu0, "s_b": lambda: weight * w * (y - mu1),
+                 "s_c": lambda: weight * (1 - w) * (y - mu0)}
+        summed = (counts if self._wants(*CURVES) else {}) | (terms if self._wants(*RATES) else {})
+        self.summed = list(summed)  # the columns whose cumulative sums the versions use
+        self.columns = self.columns4 = self.arms = None
+        if summed or len(self.top):
+            self.order, self.ends = tie_blocks(score)
+            self.columns = {name: column()[self.order] for name, column in
+                            (summed | (terms if len(self.top) else {})).items()}
+        if self._wants("V4"):
+            self.order4 = permuted_order(score, perm)
+            self.columns4 = {name: column()[self.order4] for name, column in counts.items()}
+        if self._wants("V10"):
+            self.arms = []
+            for arm in (1, 0):
+                rows = np.flatnonzero(w == arm)
+                order, ends = tie_blocks(score[rows])
+                rows = rows[order]
+                self.arms.append((rows, ends, weight[rows] * y[rows], weight[rows]) if self.weighted
+                                 else (rows, ends, y[rows], None))
+
+    def _wants(self, *versions):
+        return not set(versions).isdisjoint(self.versions)
 
     def statistics(self, rows):
-        """The values of STATISTICS, then of the `top` shares, on the rows where `rows` (boolean, file order) is True."""
-        kept = np.flatnonzero(rows[self.order])
-        at = kept_ends(kept, self.ends)
-        sums = np.cumsum(self.columns[:, kept], axis=1)[:, at]
-        n_t, y_t, y_c, s_a, s_b, s_c = sums[:6]
+        """The values of STATISTICS, NaN for those not in `versions`, then of the `top` shares, on the rows where `rows`
+        (boolean, file order) is True."""
+        values, shares = dict.fromkeys(STATISTICS, math.nan), []
+        if self.columns:
+            kept = np.flatnonzero(rows[self.order])
+            at = kept_ends(kept, self.ends)
+            columns = {name: column[kept] for name, column in self.columns.items()}
+            sums = {name: np.cumsum(columns[name])[at] for name in self.summed}
+            if self._wants(*CURVES):
+                values |= self._curves(at, sums)
+            if self._wants(*RATES):
+                values |= self._rates(at, sums)
+            if len(self.top):
+                shares = self._top_values(kept, at, columns)
+        if self.columns4:
+            values["V4"] = self._v4(rows)
+        if self.arms:
+            values["V10"] = self._v10(rows)
+        return np.array([*values.values(), *shares])
+
+    def _curves(self, at, sums):
+        """V3, V2*, V5 and V9, those in `versions`."""
         k = at + 1.0
-        n, treated = k[-1], n_t[-1]
-        n_c, e = sums[6] if self.weighted else k - n_t, treated / n
+        n, values = k[-1], {}
+        n_t, y_t, y_c = sums["n_t"], sums["y_t"], sums["y_c"]
+        n_c, treated = sums["n_c"] if self.weighted else k - n_t, n_t[-1]
+        if self._wants("V2*", "V3", "V5"):
+            q = (y_t - y_c * ratio(n_t, n_c)) / n
+            v3 = area(k / n, q)
+            if self._wants("V3"):
+                values["V3"] = v3
+            if self.binary and self._wants("V2*"):
+                # The perfect ranking: treated responders first, control responders last; its blocks are as wide as
+                # their weight, which is their number of rows without a propensity.
+                total = treated + n_c[-1]
+                perfect_k = np.array([y_t[-1], total - y_c[-1], total])
+                perfect_q = np.array([y_t[-1], y_t[-1], y_t[-1] - y_c[-1] * ratio(treated, n_c[-1])]) / total
+                values["V2*"] = v3 / area(perfect_k / total, perfect_q)
+            if self.binary and self._wants("V5"):
+                values["V5"] = ratio(v3, q[-1])
+        if self._wants("V9"):
+            values["V9"] = area(k / n, (ratio(y_t, n_t) - ratio(y_c, n_c)) * k / n)
+        return values
 
-        q = (y_t - y_c * ratio(n_t, n_c)) / n
-        v3 = area(k / n, q)
-        if self.binary:
-            # The perfect ranking: treated responders first, control responders last; its blocks are as wide as their
-            # weight, which is their number of rows without a propensity.
-            total = treated + n_c[-1]
-            perfect_k = np.array([y_t[-1], total - y_c[-1], total])
-            perfect_q = np.array([y_t[-1], y_t[-1], y_t[-1] - y_c[-1] * ratio(treated, n_c[-1])]) / total
-            v2, v5 = v3 / area(perfect_k / total, perfect_q), ratio(v3, q[-1])
-        else:
-            v2 = v5 = math.nan
-        v9 = area(k / n, (ratio(y_t, n_t) - ratio(y_c, n_c)) * k / n)
-
-        # Tie blocks at their mean gamma, summed row by row in closed form: block b holds rows
-        # before + 1, ..., before + size, where the cumulative sum is g_before + j * mean.
-        g = s_a + s_b / e - s_c / (1 - e)
+    def _rates(self, at, sums):
+        """V6 and V11, those in `versions`: tie blocks at their mean gamma, summed row by row in closed form: block b
+        holds rows before + 1, ..., before + size, where the cumulative sum is g_before + j * mean."""
+        k = at + 1.0
+        n, values = k[-1], {}
+        e = sums["n_t"][-1] / n
+        g = sums["s_a"] + sums["s_b"] / e - sums["s_c"] / (1 - e)
         size = np.diff(k, prepend=0)
         before, g_before = k - size, g - np.diff(g, prepend=0)
         mean, g_all = (g - g_before) / size, g[-1] / n
-        triangle = size * (size + 1) / 2
-        v6 = np.sum(size * g_before + mean * triangle - g_all * (size * before + triangle)) / n**2
-        harmonic = np.diff(np.cumsum(1.0 / np.arange(1, len(kept) + 1))[at], prepend=0)
-        v11 = np.sum(size * mean + (g_before - before * mean) * harmonic - size * g_all) / n
+        if self._wants("V6"):
+            triangle = size * (size + 1) / 2
+            values["V6"] = np.sum(size * g_before + mean * triangle - g_all * (size * before + triangle)) / n**2
+        if self._wants("V11"):
+            harmonic = np.diff(np.cumsum(1.0 / np.arange(1, at[-1] + 2))[at], prepend=0)
+            values["V11"] = np.sum(size * mean + (g_before - before * mean) * harmonic - size * g_all) / n
+        return values
 
-        kept4 = np.flatnonzero(rows[self.order4])
-        sums4 = np.cumsum(self.columns4[:, kept4], axis=1)
-        n_t4, y_t4, y_c4 = sums4[:3]
-        k4 = np.arange(1.0, len(kept4) + 1)
-        v4 = area(k4 / n, (y_t4 - y_c4 * ratio(n_t4, sums4[3] if self.weighted else k4 - n_t4)) / n)
+    def _v4(self, rows):
+        kept = np.flatnonzero(rows[self.order4])
+        sums = {name: np.cumsum(column[kept]) for name, column in self.columns4.items()}
+        k = np.arange(1.0, len(kept) + 1)
+        n_c = sums["n_c"] if self.weighted else k - sums["n_t"]
+        return area(k / len(kept), (sums["y_t"] - sums["y_c"] * ratio(sums["n_t"], n_c)) / len(kept))
 
+    def _v10(self, rows):
         v = np.zeros(100)
         for (arm_rows, ends, y_arm, weight), sign in zip(self.arms, (1.0, -1.0)):
             kept_arm = np.flatnonzero(rows[arm_rows])
@@ -128,24 +174,18 @@ class Ranked:
             # rows, or their weight, up to each block end
             size = np.r_[0.0, last + 1.0 if weight is None else np.cumsum(weight[kept_arm])[last]]
             v += sign * ratio(np.interp(PERCENT * size[-1], size, np.r_[0.0, responders]), size[-1])
-        v10 = np.mean(v - PERCENT * v[-1])
+        return np.mean(v - PERCENT * v[-1])
 
-        # H5: (1/n) times the sum of the scores of V6 and V11 over the first share x n rows, the row or tie block at the
-        # cut in proportion. Each row's weight in the share times its score is summed in the order of the rows in the
-        # data, so models that treat the same rows have equal values.
-        return np.array([v2, v3, v4, v5, v6, v9, v10, v11,
-                         *self._top_values(kept, at)])
-
-    def _top_values(self, kept, at):
-        if not len(self.top):
-            return []
-        in_data = np.zeros(len(self.order))  # a value per row in the order of the data, 0 for rows not kept
+    def _top_values(self, kept, at, columns):
+        """H5: (1/n) times the sum of the scores of V6 and V11 over the first share x n rows, the row or tie block at
+        the cut in proportion. Each row's weight in the share times its score is summed in the order of the rows in the
+        data, so models that treat the same rows have equal values."""
+        in_data = np.zeros(self.rows)  # a value per row in the order of the data, 0 for rows not kept
         rows = self.order[kept]
-        n_t, s_a, s_b, s_c = self.columns[np.ix_([0, 3, 4, 5], kept)]
-        in_data[rows] = n_t
+        in_data[rows] = columns["n_t"]
         n = len(kept)
         e = in_data.sum() / n
-        gamma = s_a + s_b / e - s_c / (1 - e)
+        gamma = columns["s_a"] + columns["s_b"] / e - columns["s_c"] / (1 - e)
         size = np.diff(at, prepend=-1)  # rows per tie block
         before = at + 1.0 - size
         values = []
@@ -156,13 +196,14 @@ class Ranked:
 
 
 def _replicates(models, job):
-    """The replicates of `job` and the seconds they took."""
-    group, unit, start, stop = job
+    """The replicates of `job`, NaN where a replicate has no row of a kind in `required`, and the seconds they took."""
+    group, required, unit, start, stop = job
     began = time.perf_counter()
-    out = np.empty((stop - start, len(models), len(STATISTICS) + len(models[0].top)))
+    out = np.full((stop - start, len(models), len(STATISTICS) + len(models[0].top)), math.nan)
     for i, r in enumerate(range(start, stop)):
         rows = replicate_rows(group, unit, r)
-        out[i] = [model.statistics(rows) for model in models]
+        if all((rows & kind).any() for kind in required):
+            out[i] = [model.statistics(rows) for model in models]
     return out, time.perf_counter() - began
 
 
@@ -220,8 +261,9 @@ def _worker_replicates(job):
     return _replicates(_worker_models, _load(job))
 
 
-def replicate_values(models, group, unit, replicates=REPLICATES, processes=1):
-    """Array (replicate, model, statistic) for a list of Ranked models on the same rows.
+def replicate_values(models, group, unit, replicates=REPLICATES, processes=1, required=()):
+    """Array (replicate, model, statistic) for a list of Ranked models on the same rows. `required`: boolean arrays, one
+    per kind of row, such as the treated ones; a replicate without a row of each kind is NaN.
 
     Workers start from a fork server, a process without threads, since a fork of the calling process
     can deadlock when it has threads (Python 3.12 and later warn of it) and on macOS. The models' arrays
@@ -235,14 +277,14 @@ def replicate_values(models, group, unit, replicates=REPLICATES, processes=1):
     first = min(replicates, max(processes, replicates // 100))  # a short first batch, timed to tell the time left
     bounds = np.r_[np.linspace(0, first, processes + 1).astype(int), np.linspace(first, replicates, 4 * processes + 1)
                    .astype(int)[1:]]
-    jobs = [(group, unit, a, b) for a, b in itertools.pairwise(bounds) if b > a]
+    jobs = [(group, required, unit, a, b) for a, b in itertools.pairwise(bounds) if b > a]
     if processes == 1:
         return _gather((_replicates(models, job) for job in jobs), replicates, first, processes)
     directory = tempfile.mkdtemp(prefix="uplift-compare-")
     try:
         saved = [_save(vars(model), directory, f"model{m}") for m, model in enumerate(models)]
-        group = _save(group, directory, "group")
-        jobs = [(group, *job[1:]) for job in jobs]
+        shared = _save((group, tuple(required)), directory, "rows")
+        jobs = [(*shared, *job[2:]) for job in jobs]
         try:
             with ProcessPoolExecutor(processes, multiprocessing.get_context("forkserver"), _keep_models, (saved,)) as pool:
                 return _gather(pool.map(_worker_replicates, jobs), replicates, first, processes)
@@ -255,7 +297,7 @@ def replicate_values(models, group, unit, replicates=REPLICATES, processes=1):
 
 
 def point_values(models):
-    return np.array([model.statistics(np.ones(len(model.order), dtype=bool)) for model in models])
+    return np.array([model.statistics(np.ones(model.rows, dtype=bool)) for model in models])
 
 
 def standard_error(values):

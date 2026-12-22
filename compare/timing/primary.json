@@ -1,0 +1,74 @@
+{
+ "machine": {
+  "cpu": "Intel(R) Xeon(R) Processor @ 2.80GHz",
+  "logical cpus": 4,
+  "memory kB": 16473336,
+  "kernel": "6.18.44-fc-v4990",
+  "python": "3.14.6",
+  "uplift-compare": "0.3.0",
+  "numpy": "2.5.5",
+  "pandas": "3.1.2",
+  "threads per process": {
+   "OMP_NUM_THREADS": "1",
+   "MKL_NUM_THREADS": "1",
+   "OPENBLAS_NUM_THREADS": "1"
+  }
+ },
+ "rows": 1000000,
+ "models": 2,
+ "rounds": 25,
+ "median ms per replicate, two models": {
+  "before": 678.9,
+  "after, every version": 534.4,
+  "after, V2*": 204.3,
+  "after, V3": 206.1,
+  "after, V4": 82.7,
+  "after, V5": 201.5,
+  "after, V6": 258.9,
+  "after, V9": 227.9,
+  "after, V10": 150.0,
+  "after, V11": 277.3
+ },
+ "smallest and largest ms": {
+  "before": [
+   503.2,
+   872.1
+  ],
+  "after, every version": [
+   434.1,
+   736.3
+  ],
+  "after, V2*": [
+   157.9,
+   293.3
+  ],
+  "after, V3": [
+   144.2,
+   269.5
+  ],
+  "after, V4": [
+   60.9,
+   110.7
+  ],
+  "after, V5": [
+   144.7,
+   276.4
+  ],
+  "after, V6": [
+   184.3,
+   344.1
+  ],
+  "after, V9": [
+   162.3,
+   277.1
+  ],
+  "after, V10": [
+   100.6,
+   221.4
+  ],
+  "after, V11": [
+   194.9,
+   357.4
+  ]
+ }
+}

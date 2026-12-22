@@ -172,6 +172,28 @@ def test_statistics_follow_the_definitions(seed, levels, propensity, real):
         np.testing.assert_allclose(ranked.statistics(rows), expected, rtol=1e-10, atol=1e-12)
 
 
+@pytest.mark.parametrize("propensity", [False, True])
+@pytest.mark.parametrize("version", resample.STATISTICS)
+def test_a_named_version_is_computed_alone_and_bit_for_bit(version, propensity):
+    w, y, mu0, mu1, score = sample(400, 6, 12)
+    e = np.random.default_rng(7).uniform(0.1, 0.9, len(w)) if propensity else None
+    every, named = (resample.Ranked(score, w, y, mu0, mu1, np.arange(400), e, TOP, versions)
+                    for versions in (resample.STATISTICS, (version,)))
+    rows = resample.replicate_rows(np.arange(400), 1, 0)
+    expected = every.statistics(rows)
+    expected[[i for i, v in enumerate(resample.STATISTICS) if v != version]] = np.nan
+    np.testing.assert_array_equal(named.statistics(rows), expected)
+
+
+@pytest.mark.parametrize("version, held", [("V2*", 3), ("V3", 3), ("V4", 0), ("V5", 3), ("V6", 4), ("V9", 3), ("V10", 0),
+                                           ("V11", 4)])
+def test_a_named_version_holds_only_the_arrays_it_needs(version, held):
+    w, y, mu0, mu1, score = sample(400, 6, 12)
+    model = resample.Ranked(score, w, y, mu0, mu1, np.arange(400), versions=(version,))
+    assert len(model.columns or ()) == held
+    assert [name for name, a in (("V4", model.columns4), ("V10", model.arms)) if a] == [v for v in ("V4", "V10") if v == version]
+
+
 REAL = ("V3", "V4", "V6", "V9", "V10", "V11")  # the own versions of a real-valued outcome (D020)
 
 
@@ -332,7 +354,7 @@ def test_workers_map_the_models_arrays_from_files(tmp_path, weighted):
     saved = [resample._save(vars(model), tmp_path, "model0")]
     with multiprocessing.get_context("forkserver").Pool(1, resample._keep_models, (saved,)) as pool:
         mapped = pool.apply(worker_arrays)
-    assert len(mapped) == len(arrays(vars(model))) == (14 if weighted else 12)
+    assert len(mapped) == len(arrays(vars(model))) == (23 if weighted else 19)
     assert all(kind is np.memmap and Path(name).parent == tmp_path for kind, name in mapped)
 
 
@@ -355,7 +377,7 @@ def worker_view():
     out = []
     for model in resample._worker_models:
         for key, value in sorted(vars(model).items()):
-            items = value if isinstance(value, list) else [value]
+            items = value if isinstance(value, list) else list(value.values()) if isinstance(value, dict) else [value]
             for i, item in enumerate(items):
                 for j, a in enumerate(item if isinstance(item, tuple) else (item,)):
                     out.append((key, i, j, None if a is None else (a.dtype.str, a.shape, a.tobytes())

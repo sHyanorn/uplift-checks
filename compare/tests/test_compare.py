@@ -61,7 +61,7 @@ def test_a_0_1_outcome_keeps_c_star(data, monkeypatch):
     replicate_values = resample.replicate_values
     monkeypatch.setattr(resample, "replicate_values", lambda *args: shares.extend(list(model.top) for model in args[0]) or
                         kept.append(replicate_values(*args)) or kept[0])
-    out = run(data, top=(0.2, 0.5), cost=0.1)
+    out = run(data, top=(0.2, 0.5), cost=0.1, seed=3)  # a seed at which no part of the last family has its c*
     assert shares == [[0.2, 0.5]] * 3  # the value of everybody comes without a share of its own
     pairs = [(0, 1), (0, 2), (1, 2)]
     columns = {v: [OWN.index(v)] for v in OWN} | {"top": [len(OWN), len(OWN) + 1]}

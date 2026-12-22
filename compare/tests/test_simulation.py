@@ -93,7 +93,7 @@ def test_the_threshold_holds_in_every_purchase_cell_for_every_judged_kind():
     low = cell("purchase", "nobody", 0.2, 0.06, 0.05, 0.04, 0.03)
     assert module.threshold([low, cell("amount", "V3", *[0.5] * 5), cell("purchase", "V11", *[0.5] * 5)]) == (10, True)
     assert module.threshold([low, cell("purchase", "V3", 0.3, 0.2, 0.09, 0.07, 0.01)]) == (20, True)
-    assert module.threshold([low, cell("purchase", "V3", 0.06, 0.08, 0.05, 0.05, 0.05)]) == (15, True)  # 5 does not count alone
+    assert module.threshold([low, cell("purchase", "V3", 0.3, 0.06, 0.08, 0.05, 0.05)]) == (20, True)  # 10 does not count alone
     assert module.threshold([low, cell("purchase", "models", *[0.08] * 5)]) == (30, False)
 
 

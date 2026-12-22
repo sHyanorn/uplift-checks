@@ -71,3 +71,37 @@ def test_the_differences_with_few_outcomes_lie_near_their_true_values(outcome, m
     monkeypatch.setitem(module.ROWS, 20, 200_000)
     record, true = module.trial((outcome, 20, 7)), module.true_differences(outcome)
     assert np.all(np.abs(record["difference"] - true) < 5 * np.array(record["se"])) and 60 < record["below"] < 120
+
+
+def test_a_verdict_with_enough_outcomes_counts_as_wrong_on_the_wrong_side_only():
+    module = script("arms")
+    cell = ("purchase", True, 0.9, "shares", 10)  # true signs of the first three differences: 1, 1, -1
+    trials = [{"verdict": [1, 0, 1] + 7 * [0], "outcomes": [30, 9, 12] + 7 * [40]},
+              {"verdict": [-1, 0, -1] + 7 * [0], "outcomes": [9, 9, 30] + 7 * [40]}, {"stopped": True}, {"stopped": True}]
+    kinds = module.rates(cell, trials)
+    assert kinds["nobody"]["wrong"] == {0: 0.25, 5: 0.25, 10: 0, 15: 0, 20: 0, 30: 0}
+    assert kinds["everybody"]["wrong"] == {0: 0.25, 5: 0.25, 10: 0.25, 15: 0, 20: 0, 30: 0}
+    assert kinds["nobody"]["right"][0] == kinds["everybody"]["right"][30] == 1 / 16  # of four trials with four differences
+    without = module.rates(("purchase", False, 0.9, "shares", 10), trials)
+    assert without["nobody"]["wrong"][0] == 0.5 and without["nobody"]["right"][0] == 0
+
+
+def test_the_threshold_holds_in_every_purchase_cell_for_every_judged_kind():
+    module = script("arms")
+    cell = lambda outcome, kind, *wrong: {"outcome": outcome, "bound": 0.07,
+                                          "kinds": {kind: {"wrong": dict(zip(module.CANDIDATES, wrong))}}}
+    low = cell("purchase", "nobody", 0.2, 0.06, 0.05, 0.04, 0.03)
+    assert module.threshold([low, cell("amount", "V3", *[0.5] * 5), cell("purchase", "V11", *[0.5] * 5)]) == (10, True)
+    assert module.threshold([low, cell("purchase", "V3", 0.3, 0.2, 0.09, 0.07, 0.01)]) == (20, True)
+    assert module.threshold([low, cell("purchase", "models", *[0.08] * 5)]) == (30, False)
+
+
+@pytest.mark.parametrize("outcome", ["purchase", "amount"])
+def test_the_signs_of_the_true_differences(outcome, monkeypatch):
+    """On 400,000 rows, half of them treated, every interval that excludes 0 lies on the side of SIGNS, and most do."""
+    module = script("arms")
+    monkeypatch.setattr(module, "REPLICATES", 30)
+    monkeypatch.setattr(module, "rows", lambda *args: 400_000)
+    cell = module.CELLS.index((outcome, True, 0.5, "shares", 30))
+    verdict = np.array(module.trial((cell, 9_001))["verdict"])
+    assert set(verdict * module.SIGNS) <= {0, 1} and np.count_nonzero(verdict) >= 7

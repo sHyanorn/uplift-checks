@@ -8,7 +8,7 @@ A second registration, [`efin/PREREGISTRATION.md`](efin/PREREGISTRATION.md), com
 
 Write-up of both studies: the technical report [How Many Uplift Model Differences Can a Randomised Test Set Detect? A Pre-Registered Check on Criteo, Lazada and Hillstrom](ranking/report.pdf), not peer-reviewed.
 
-To compare your own models the same way on a randomised test set, one score column per training seed: `pip install "uplift-compare @ git+https://github.com/sHyanorn/uplift-checks#subdirectory=compare"`, then `uplift-compare test.csv --treatment w --outcome y --model A=a0,a1 --model B=b0,b1` ([Compare your own models](#compare-your-own-models)).
+To compare your own models the same way on a randomised test set, one score column per training seed: `pip install uplift-compare`, then `uplift-compare test.csv --treatment w --outcome y --model A=a0,a1 --model B=b0,b1` ([Compare your own models](#compare-your-own-models)).
 
 ## What it is
 
@@ -73,11 +73,11 @@ The steps of each dataset's run, how an interrupted read is rerun, how the regis
 [`compare/`](compare) holds `uplift-compare`, a package that runs this study's comparison on any randomised test set with a binary treatment and an outcome of 0 or 1 or a real-valued one such as a margin, given each row's probability of treatment when that probability differs between rows. For each of the eight versions the study computes itself (V2*, V3, V4, V5, V6, V9, V10 and V11), six of them for a real-valued outcome, it gives every pairwise difference between models with a 95% interval that holds for all pairs at once, and the smallest difference the test set detects with 80% power, at its own size and at planned sizes. causalml 0.18.0 gives each model's Qini, AUUC and RATE a separate half-sample interval (`return_ci=True`), and the R package grf's `rank_average_treatment_effect` gives a paired standard error for two rules; neither gives intervals over all pairs of several models or detectable differences.
 
 ```
-pip install "uplift-compare @ git+https://github.com/sHyanorn/uplift-checks#subdirectory=compare"
+pip install uplift-compare
 uplift-compare your-test-set.csv --treatment w --outcome y --model A=a0,a1 --model B=b0,b1 --size 1000000
 ```
 
-This installs main. [Releases](https://github.com/sHyanorn/uplift-checks/releases) from 0.3.0 on are on PyPI too.
+This installs the newest [release](https://github.com/sHyanorn/uplift-checks/releases).
 
 The package was added on 2026-12-05, after the three test reads of the first study, and enters none of that study's results; the second study computes its registered statistics with version 0.2.0 ([`efin/PREREGISTRATION.md`](efin/PREREGISTRATION.md), Section 6). Its code is copied from `ranking/src/uplift_ranking`, which is unchanged, and a CI test requires the two to give equal values ([`compare/README.md`](compare/README.md), [`DECISIONS.md`](DECISIONS.md)).
 

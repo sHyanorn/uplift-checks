@@ -25,7 +25,7 @@ except ModuleNotFoundError as error:  # the `libraries` extra is not installed
 
 REPLICATES = resample.REPLICATES
 SHARE_LEVEL = 0.005  # of the share test, over all models of a call (DECISIONS.md D014)
-SKEW = 0.25  # the largest at which a difference gets a verdict (DECISIONS.md D028)
+MISSES = 2  # the largest `misses` at which a difference gets a verdict (DECISIONS.md D028)
 LEFT_OUT = {  # versions left out for an outcome with values other than 0 and 1, and why (DECISIONS.md D020)
     "V2*": "its perfect ranking needs an outcome of 0 or 1",
     "V5": "it divides by q(1), which such an outcome can put near or below 0",
@@ -131,6 +131,13 @@ def _skewness(one, other, terms, groups):
     return float(np.sqrt((np.sum(u**2 * mean)**2 + np.sum((u**2 * spread)**2)) / second**3)) if second else None
 
 
+def _misses(skewness, c):
+    """How many times as often as it says an interval of c standard errors misses on one side, for a difference with this
+    skewness: 1 plus the first term of the Edgeworth expansion of the studentised mean (Hall 1992) over the normal tail."""
+    density, tail = math.exp(-c**2 / 2) / math.sqrt(2 * math.pi), math.erfc(c / math.sqrt(2)) / 2
+    return 1 + skewness * (2 * c**2 + 1) / 6 * density / tail
+
+
 def _whole(value, name, least):
     if isinstance(value, bool) or int(value) != value or value < least:
         raise ValueError(f"{name} must be a whole number of at least {least}; got {value!r}")
@@ -170,8 +177,8 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
     model's value of treating that share of the rows with its highest scores, per row of the test set and less `cost`
     for each treated row (in units of the outcome), the family of every pair at every share, and the family of each model's
     differences from treating nobody and from treating everybody at every share. A difference whose outcomes are so few or so
-    skewed that they can move a bound of its interval by more than SKEW of the half-width gets no verdict, `few` in place of a
-    separation, and its family a `note` (DECISIONS.md D028).
+    skewed that its interval misses on one side more than MISSES times as often as it says gets no verdict, `few` in place of
+    a separation, and its family a `note` (DECISIONS.md D028).
     """
     names = list(models)
     if len(names) < 2:
@@ -295,10 +302,9 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
         for p, (label, (skewness, same)) in enumerate(zip(labels, decided, strict=True)):
             mdd, mdd_sim = resample.mdd(f["se"][p]), resample.mdd(f["se"][p], c)
             identical = bool(f["identical"][p]) and same
-            # the shift of a bound by the skewness (Johnson 1978), over the half-width c SE
-            skew = None if skewness is None or c == 0 else skewness * (2 * c**2 + 1) / (6 * c)
-            few = not identical and (skew is None or skew > SKEW)
-            rows.append(label | {"skew": skew, "difference": float(d[p]), "se": float(f["se"][p]),
+            misses = None if skewness is None or c == 0 else _misses(skewness, c)
+            few = not identical and (misses is None or misses > MISSES)
+            rows.append(label | {"misses": misses, "difference": float(d[p]), "se": float(f["se"][p]),
                                  "low": float(f["low"][p]), "high": float(f["high"][p]),
                                  "separated": 0 if few else int(f["separated"][p]), "few": few,
                                  "identical": identical, "seed values": [float(x) for x in by_seed[:, p]],
@@ -307,9 +313,9 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
                                  "at sizes": [{"size": n, "MDD": float(resample.at_size(mdd, n_groups, n)),
                                                "MDD_sim": float(resample.at_size(mdd_sim, n_groups, n))} for n in sizes]})
         few = [f"{r['a']} - {r['b']}" + (f" at {r['share']:g}" if "share" in r else "")
-               + (" (no outcome)" if r["skew"] is None else f" ({r['skew']:.0%})") for r in rows if r["few"]]
-        note = ("few: the outcomes that decide these differences are too few or too skewed for a verdict, as they can move a bound "
-                f"of the interval by more than {SKEW:.0%} of its half-width: {', '.join(few)}")
+               + (" (no outcome)" if r["misses"] is None else f" ({r['misses']:.1f})") for r in rows if r["few"]]
+        note = ("few: the outcomes that decide these differences are too few or too skewed for a verdict, as the interval misses on "
+                f"one side more than {MISSES:g} times as often as it says: {', '.join(few)}")
         return {"c": c, "pairs": rows} | ({"note": note} if few else {})
 
     i, j = [a for a, _ in pairs], [b for _, b in pairs]

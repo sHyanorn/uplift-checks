@@ -1,5 +1,5 @@
 """The commands of README.md and docs/reference.md print the output blocks shown, line by line, the sentences give the
-numbers of the output and of the committed records."""
+numbers of the output and of the committed records, and the README's pipeline fails a build for a worse model."""
 
 import json
 import re
@@ -29,7 +29,8 @@ def blocks(text):
     return re.findall(r"```\w*\n(.*?)```", text, re.DOTALL)
 
 
-COMPARE, TREAT, RANDOM = (section(README, t) for t in ("Compare models", "How many to treat", "Better than random"))
+COMPARE, TREAT, RANDOM, PIPELINE = (section(README, t) for t in ("Compare models", "How many to treat", "Better than random",
+                                                                 "In a pipeline"))
 REAL, CHECKS, TIME = (section(REFERENCE, t) for t in ("Real-valued outcomes", "Checks", "Run time"))
 
 
@@ -118,6 +119,20 @@ def test_a_constant_column_is_a_model_that_ranks_at_random(runs):
     better = {m: pair(out["families"]["V3"], m, "random") for m in "AC"}
     assert [better[m]["difference"] for m in "AC"] == [out["values"]["V3"][m] for m in "AC"]
     assert [better[m]["separated"] for m in "AC"] == [1, 0]
+
+
+def test_the_pipeline_fails_a_build_for_a_worse_model_only(runs):
+    code = blocks(PIPELINE)[0]
+    assert '"new": ["c0", "c1", "c2"]' in code
+    worse, better = (python("-c", code.replace('"c', f'"{m}'), cwd=runs[0]) for m in "ca")
+    assert (worse.returncode, worse.stderr, better.returncode, better.stderr) == (1, "", 0, "")
+    assert worse.stdout.startswith("old - new: 0.0085 [") and better.stdout.startswith("old - new: -0.0027 [")
+
+
+def test_the_command_exits_with_0_when_the_new_model_is_worse(runs):
+    done = python("-m", "uplift_compare.cli", "example.csv", "--treatment", "w", "--outcome", "y", "--model", "new=c0",
+                  "--model", "old=b0", "--primary", "V3", "--replicates", "200", cwd=runs[0])
+    assert done.returncode == 0 and "a < b" in done.stdout
 
 
 def test_the_python_example_runs(runs):

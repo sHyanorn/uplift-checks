@@ -128,6 +128,24 @@ C - random  -0.0009019  0.0009549  -0.003054  0.001251         no      holds  0.
 
 A is better than random and C is not shown to be. Read V3 for this question: V4 orders tied rows by a random permutation, so a constant column gets a value other than 0.
 
+## In a pipeline
+
+The command exits with 0 whenever it could make the comparison, also when the new model is worse (`a < b`), and with 2 on bad input. To fail a build when the new model is worse, test `separated` in Python:
+
+```python
+import sys
+import pandas as pd
+from uplift_compare import compare
+
+models = {"old": ["b0", "b1", "b2"], "new": ["c0", "c1", "c2"]}
+out = compare(pd.read_csv("example.csv"), "w", "y", models, primary="V3")
+pair = out["families"]["V3"]["pairs"][0]
+print(f"old - new: {pair['difference']:.4f} [{pair['low']:.4f}, {pair['high']:.4f}], MDD {pair['MDD']:.4f}")
+sys.exit(1 if pair["separated"] == 1 else 0)
+```
+
+With C as the new model this exits with 1, and with A it exits with 0. Read the MDD next to every pass: it is the loss that this check finds in 80% of test sets, and a smaller one often goes unfound. If the MDD is larger than the loss you would mind, the test set is too small for the check, and `sizes` gives the MDD at a larger one.
+
 ## Limits
 
 - The intervals cover the sampling of the test rows with the models fixed. They do not cover retraining: with several score columns the seed rule checks that every seed gives the difference the same sign, and nothing more.

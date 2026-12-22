@@ -3,7 +3,6 @@ error, simultaneous 95% interval, seed rule and detectable differences (registra
 on request, the same for the value of treating each model's top share of rows (H5 of Section 8), between models and
 against treating nobody and treating everybody."""
 
-import functools
 import itertools
 import math
 import multiprocessing
@@ -26,7 +25,7 @@ except ModuleNotFoundError as error:  # the `libraries` extra is not installed
 
 REPLICATES = resample.REPLICATES
 SHARE_LEVEL = 0.005  # of the share test, over all models of a call (DECISIONS.md D014)
-FEW_OUTCOMES = 20  # in the arm with fewer: with fewer that decide it, a difference gets no verdict (DECISIONS.md D025)
+SKEW = 0.25  # the largest at which a difference gets a verdict (DECISIONS.md D028)
 LEFT_OUT = {  # versions left out for an outcome with values other than 0 and 1, and why (DECISIONS.md D020)
     "V2*": "its perfect ranking needs an outcome of 0 or 1",
     "V5": "it divides by q(1), which such an outcome can put near or below 0",
@@ -105,25 +104,31 @@ def _groups(data, name):
     return codes.astype(np.int64)
 
 
-def _outcomes(y, w):
-    """For each arm, the rows whose outcome differs from the arm's most common one, such as those with a purchase."""
-    out = []
-    for arm in (0, 1):
-        rows = np.flatnonzero(w == arm)
-        values, counts = np.unique(y[rows], return_counts=True)
-        out.append(rows[y[rows] != values[np.argmax(counts)]])
-    return out
+def _position(score):
+    """Each row's place in the ranking from 0 to 1, that of the middle row for a tie block: the average over all shares of
+    the part of the row that lies outside the top share."""
+    order, ends = tie_blocks(score)
+    first = np.r_[0, ends[:-1] + 1]
+    place = np.empty(len(score))
+    place[order] = np.repeat((first + ends + 1) / (2 * len(score)), ends + 1 - first)
+    return place
 
 
-def _deciding(one, other, outcomes):
-    """For two sides, each the part of every row that it treats: the rows of `outcomes` that decide their difference, those
-    of which they treat different parts, in the arm with fewer, and whether they treat the same part of every row."""
-    return min(int(np.count_nonzero(one[rows] != other[rows])) for rows in outcomes), bool(np.array_equal(one, other))
+def _terms(y, w, e):
+    """For _skewness(): each row's outcome less its arm's median, over the standard deviation of its treatment, and the
+    same times the mean and the standard deviation of the cube that a new draw of its treatment gives."""
+    v = e * (1 - e)
+    outcome = (y - np.where(w == 1, np.median(y[w == 1]), np.median(y[w == 0]))) / np.sqrt(v)
+    return outcome, outcome * (1 - 2 * e) / np.sqrt(v), outcome * (1 - 3 * v) / v
 
 
-def _same_ranking(one, other):
-    """Whether two scores rank the rows alike, with the same ties."""
-    return all(map(np.array_equal, tie_blocks(one), tie_blocks(other)))
+def _skewness(one, other, terms, groups):
+    """For two sides, each the part of every row that it treats: the skewness of their difference over the square root of
+    the number of groups, as the root mean square over new draws of the treatments, the outcomes as they are (DECISIONS.md
+    D028); None if no outcome decides the difference."""
+    u, mean, spread = (np.bincount(groups, (one - other) * term) for term in terms)
+    second = np.sum(u**2)
+    return float(np.sqrt((np.sum(u**2 * mean)**2 + np.sum((u**2 * spread)**2)) / second**3)) if second else None
 
 
 def _whole(value, name, least):
@@ -164,9 +169,9 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
     holds only its values and its family. `top`: optional shares of the rows, above 0 and at most 1; for each, every
     model's value of treating that share of the rows with its highest scores, per row of the test set and less `cost`
     for each treated row (in units of the outcome), the family of every pair at every share, and the family of each model's
-    differences from treating nobody and from treating everybody at every share. A difference that fewer than FEW_OUTCOMES
-    outcomes decide in the treated or in the control group gets no verdict, `few` in place of a separation, and its family a
-    `note` (DECISIONS.md D025).
+    differences from treating nobody and from treating everybody at every share. A difference whose outcomes are so few or so
+    skewed that they can move a bound of its interval by more than SKEW of the half-width gets no verdict, `few` in place of a
+    separation, and its family a `note` (DECISIONS.md D028).
     """
     names = list(models)
     if len(names) < 2:
@@ -244,12 +249,15 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
     seed0 = list(ranked(0))
     point = resample.point_values(seed0)
     pairs = list(itertools.combinations(range(len(names)), 2))
-    outcomes, decided_pairs, decided_references = _outcomes(y, w), [], []  # by share, then by pair or by model and reference
+    terms = _terms(y, w, np.full(len(w), w.mean()) if e is None else e)
+    decide = lambda one, other: (_skewness(one, other, terms, groups), np.array_equal(one, other))
+    places = [_position(scores[m][0]) for m in names]
+    ranked_pairs = [decide(places[a], places[b]) for a, b in pairs]
+    top_pairs, references = [], []  # by share, then by pair or by model and reference
     for share in top:
         parts = [model.treated_part(share) for model in seed0]
-        decided_pairs.append([_deciding(parts[a], parts[b], outcomes) for a, b in pairs])
-        decided_references.append([[_deciding(part, np.full(len(w), all_or_none), outcomes) for all_or_none in (0.0, 1.0)]
-                                   for part in parts])
+        top_pairs.append([decide(parts[a], parts[b]) for a, b in pairs])
+        references.append([[decide(part, np.full(len(w), all_or_none)) for all_or_none in (0.0, 1.0)] for part in parts])
     required = [w == 1, w == 0] + ([y == 1] if binary else [])
     with np.errstate(divide="ignore", invalid="ignore"):
         replicated = resample.replicate_values(seed0, groups, seed, replicates, processes, required)
@@ -277,18 +285,20 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
         out["left out"] = {v: reason for v, reason in left_out.items() if v in OWN or library_versions}
         out["first value other than 0 and 1"] = first
 
-    def family(difference, labels, same):
+    def family(difference, labels, decided):
         """c*, a record per difference, `difference` taking an array (..., model, statistic) to (..., difference) in the
-        order of `labels`, and a note on those that too few outcomes decide for a verdict. `same(p)`: whether the two sides
-        of difference p treat the same rows, without which a difference of 0 with SE 0 is not identical."""
+        order of `labels`, and a note on those that get no verdict. `decided`: for each, its _skewness() and whether its two
+        sides treat the same rows, without which a difference of 0 with SE 0 is not identical."""
         d, by_seed = difference(point), difference(seeds)
         f = resample.family(d, difference(replicated), by_seed)
-        rows = []
-        for p, label in enumerate(labels):
-            mdd, mdd_sim = resample.mdd(f["se"][p]), resample.mdd(f["se"][p], f["c"])
-            identical = bool(f["identical"][p]) and same(p)
-            few = label["outcomes"] < FEW_OUTCOMES and not identical
-            rows.append(label | {"difference": float(d[p]), "se": float(f["se"][p]),
+        c, rows = f["c"], []
+        for p, (label, (skewness, same)) in enumerate(zip(labels, decided, strict=True)):
+            mdd, mdd_sim = resample.mdd(f["se"][p]), resample.mdd(f["se"][p], c)
+            identical = bool(f["identical"][p]) and same
+            # the shift of a bound by the skewness (Johnson 1978), over the half-width c SE
+            skew = None if skewness is None or c == 0 else skewness * (2 * c**2 + 1) / (6 * c)
+            few = not identical and (skew is None or skew > SKEW)
+            rows.append(label | {"skew": skew, "difference": float(d[p]), "se": float(f["se"][p]),
                                  "low": float(f["low"][p]), "high": float(f["high"][p]),
                                  "separated": 0 if few else int(f["separated"][p]), "few": few,
                                  "identical": identical, "seed values": [float(x) for x in by_seed[:, p]],
@@ -296,16 +306,15 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
                                  "MDD": float(mdd), "MDD_sim": float(mdd_sim),
                                  "at sizes": [{"size": n, "MDD": float(resample.at_size(mdd, n_groups, n)),
                                                "MDD_sim": float(resample.at_size(mdd_sim, n_groups, n))} for n in sizes]})
-        few = [f"{r['a']} - {r['b']}" + (f" at {r['share']:g}" if "share" in r else "") + f" ({r['outcomes']})"
-               for r in rows if r["few"]]
-        note = (f"few: fewer than {FEW_OUTCOMES} outcomes in the treated or in the control group decide these differences, so "
-                f"they get no verdict, and their intervals can be too narrow: {', '.join(few)}")
-        return {"c": f["c"], "pairs": rows} | ({"note": note} if few else {})
+        few = [f"{r['a']} - {r['b']}" + (f" at {r['share']:g}" if "share" in r else "")
+               + (" (no outcome)" if r["skew"] is None else f" ({r['skew']:.0%})") for r in rows if r["few"]]
+        note = ("few: the outcomes that decide these differences are too few or too skewed for a verdict, as they can move a bound "
+                f"of the interval by more than {SKEW:.0%} of its half-width: {', '.join(few)}")
+        return {"c": c, "pairs": rows} | ({"note": note} if few else {})
 
     i, j = [a for a, _ in pairs], [b for _, b in pairs]
-    labels = [{"a": names[a], "b": names[b], "outcomes": min(map(len, outcomes))} for a, b in pairs]
-    same_ranking = functools.cache(lambda p: _same_ranking(*(scores[names[m]][0] for m in pairs[p])))
-    out["families"] = {v: family(lambda x, s=s: x[..., i, s] - x[..., j, s], labels, same_ranking)
+    labels = [{"a": names[a], "b": names[b]} for a, b in pairs]
+    out["families"] = {v: family(lambda x, s=s: x[..., i, s] - x[..., j, s], labels, ranked_pairs)
                        for s, v in enumerate(OWN) if v in reported}
     if top:
         first_share, shares = len(OWN), np.array(top)
@@ -326,14 +335,10 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
                                  for a, m in enumerate(names)},
                       "everybody": float(point[0, -1] - cost)}
 
-        def top_family(difference, sides):
-            """`sides`: the names of both, the share and what _deciding() gives for them, a tuple per difference."""
-            labels = [{"a": a, "b": b, "share": share, "outcomes": number} for a, b, share, (number, _) in sides]
-            return family(difference, labels, lambda p: sides[p][3][1])
-
-        out["top"] |= top_family(between, [(names[a], names[b], share, decided) for share, of_share in zip(top, decided_pairs)
-                                           for (a, b), decided in zip(pairs, of_share)])
-        out["top"]["against"] = top_family(against, [
-            (m, b, share, decided_references[c][a][side]) for a, m in enumerate(names)
-            for side, b in enumerate(("nobody", "everybody")) for c, share in enumerate(top)])
+        out["top"] |= family(between, [label | {"share": share} for share in top for label in labels],
+                             list(itertools.chain(*top_pairs)))
+        sides = [(a, side, c) for a in range(len(names)) for side in range(2) for c in range(len(top))]
+        out["top"]["against"] = family(
+            against, [{"a": names[a], "b": ("nobody", "everybody")[side], "share": top[c]} for a, side, c in sides],
+            [references[c][a][side] for a, side, c in sides])
     return out

@@ -274,10 +274,10 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
             return np.concatenate([x[..., i, s] - x[..., j, s] for s in range(first_share, first_share + len(top))], axis=-1)
 
         def against(x):
-            """Each model's shares against treating nobody, then against treating everybody, less the cost. The top 100% are
-            everybody, so that difference is set to 0: two sums in different orders would leave an SE near 1e-17."""
-            value, everybody = x[..., first_share:-1] - cost * shares, x[..., -1:] - cost
-            both = np.stack([value, np.where(shares == 1, 0, value - everybody)], axis=-2)
+            """Each model's shares against treating nobody, then against treating everybody, less the cost, which enters the
+            second after the difference of the two sums, so that a difference no replicate changes stays constant."""
+            value, everybody = x[..., first_share:-1], x[..., -1:]
+            both = np.stack([value - cost * shares, value - everybody + cost * (1 - shares)], axis=-2)
             return both.reshape(*x.shape[:-2], -1)
 
         out["top"] = {"shares": top, "cost": cost,

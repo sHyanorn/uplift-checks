@@ -222,6 +222,28 @@ def test_top_shares_give_each_models_difference_from_treating_nobody_and_everybo
     assert run(data, top=shares, cost=cost, primary="V4")["top"] == top  # whichever version is computed
 
 
+def no_outcome_below_the_cut(rows=2000):
+    """A trial whose outcomes of 1 all lie in the top half by the score a, and a second score b that spreads them."""
+    r = np.random.default_rng(5)
+    a, w = r.normal(size=rows), r.integers(0, 2, rows)
+    return pd.DataFrame({"w": w, "y": ((r.random(rows) < 0.04) & (a > 0)).astype(int), "a": a, "b": r.normal(size=rows)})
+
+
+def test_a_difference_that_no_half_sample_changes_has_se_zero_and_leaves_c_star_as_it_is(monkeypatch):
+    """No outcome lies below a's cuts at 0.6 and 0.9, so everybody earns what the top shares do in every half-sample."""
+    kept, replicate_values = [], resample.replicate_values
+    monkeypatch.setattr(resample, "replicate_values", lambda *args: kept.append(replicate_values(*args)) or kept[-1])
+    top = compare(no_outcome_below_the_cut(), "w", "y", {"a": "a", "b": "b"}, replicates=200, top=[0.6, 0.9])["top"]
+    against = {(p["a"], p["b"], p["share"]): p for p in top["against"]["pairs"]}
+    for share in (0.6, 0.9):
+        p = against["a", "everybody", share]
+        assert (p["difference"], p["se"], p["identical"], p["separated"]) == (0, 0, True, 0)
+    value, everybody = kept[0][..., len(OWN):-1], kept[0][..., -1:]
+    changing = np.concatenate([value.reshape(200, -1), (value - everybody)[:, 1]], axis=1)
+    point = np.array([p["difference"] for key, p in against.items() if key[1] == "nobody" or key[0] == "b"])
+    assert top["against"]["c"] == pytest.approx(resample.critical_value(point, changing)[0], rel=1e-9)
+
+
 def test_a_cost_above_every_effect_puts_every_share_below_nobody_and_above_everybody(data):
     for p in run(data, top=[0.2, 0.6], cost=1)["top"]["against"]["pairs"]:
         assert p["separated"] == (-1 if p["b"] == "nobody" else 1)

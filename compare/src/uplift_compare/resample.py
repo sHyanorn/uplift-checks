@@ -179,7 +179,8 @@ class Ranked:
     def _top_values(self, kept, at, columns):
         """H5: (1/n) times the sum of the scores of V6 and V11 over the first share x n rows, the row or tie block at
         the cut in proportion. Each row's weight in the share times its score is summed in the order of the rows in the
-        data, so models that treat the same rows have equal values. Then the value of treating every row, the mean score."""
+        data, so models that treat the same rows have equal values. Then the value of treating every row, the mean score,
+        summed in the same order, so that it equals the value of a share whose left-out rows all have a score of 0."""
         in_data = np.zeros(self.rows)  # a value per row in the order of the data, 0 for rows not kept
         rows = self.order[kept]
         in_data[rows] = columns["n_t"]
@@ -192,7 +193,8 @@ class Ranked:
         for share in self.top:
             in_data[rows] = np.repeat(np.clip((share * n - before) / size, 0, 1), size) * gamma
             values.append(in_data.sum() / n)
-        return [*values, gamma.sum() / n]
+        in_data[rows] = gamma
+        return [*values, in_data.sum() / n]
 
 
 def _replicates(models, job):
@@ -302,8 +304,9 @@ def point_values(models):
 
 
 def standard_error(values):
-    """Standard deviation over replicates (ddof 1), without rescaling."""
-    return np.std(values, axis=0, ddof=1)
+    """Standard deviation over replicates (ddof 1), without rescaling. It is 0 when all replicates are equal, where the
+    rounding of their mean would leave a value near 1e-18."""
+    return np.where(np.ptp(values, axis=0) > 0, np.std(values, axis=0, ddof=1), 0.0)
 
 
 def critical_value(point, values):

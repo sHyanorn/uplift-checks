@@ -253,6 +253,27 @@ def test_a_difference_with_se_zero_is_not_separated():
     assert (p["se"], p["separated"], p["identical"]) == (0, 0, False)
 
 
+def test_few_outcomes_on_the_side_that_decides_a_difference_get_a_note(monkeypatch):
+    """Ten rows with scores 10 to 1, or two values, a tie block at the cut counting on both sides."""
+    y = np.array([1, 1, 1, 0, 0, 1, 0, 0, 0, 1])
+    w = np.array([1, 0] * 5)
+    ranked = lambda score: resample.Ranked(score, w, y, *np.zeros((2, 10)), np.arange(10), None, (0.25, 0.3, 0.6, 1.0))
+    distinct, tied = ranked(np.arange(10.0, 0, -1)), ranked(np.repeat([2.0, 1.0], 5))
+    assert [list(x) for x in distinct.outcomes(y)] == [[3, 3, 4, 5], [3, 2, 1, 0]]
+    assert [list(x) for x in tied.outcomes(y)] == [[3, 3, 5, 5], [5, 5, 2, 0]]
+
+    data = no_outcome_below_the_cut()
+    data.loc[data["a"].argsort()[:4], "y"] = 1  # four of the lowest scores
+    monkeypatch.setattr(sys.modules["uplift_compare.compare"], "FEW_OUTCOMES", 5)
+    call = lambda frame: compare(frame, "w", "y", {"a": "a", "b": "b"}, replicates=50, top=[0.9, 1])["top"]["against"]
+    against = call(data)
+    assert [p["outcomes"] for p in against["pairs"][:4]] == [data["y"].sum() - 4, data["y"].sum(), 4, 0]
+    assert against["note"] == ("fewer than 5 rows with an outcome other than 0 decide these differences, and their intervals can "
+                               "be too narrow: a - everybody at 0.9 (4)")
+    monkeypatch.setattr(sys.modules["uplift_compare.compare"], "FEW_OUTCOMES", 4)
+    assert "note" not in call(data)
+
+
 def test_a_cost_above_every_effect_puts_every_share_below_nobody_and_above_everybody(data):
     for p in run(data, top=[0.2, 0.6], cost=1)["top"]["against"]["pairs"]:
         assert p["separated"] == (-1 if p["b"] == "nobody" else 1)

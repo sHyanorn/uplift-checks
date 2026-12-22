@@ -1,0 +1,116 @@
+{
+ "software": {
+  "uplift-compare": "0.3.0",
+  "numpy": "2.5.5",
+  "pandas": "3.1.2",
+  "python": "3.14.6"
+ },
+ "trials": 300,
+ "replicates": 500,
+ "share": 0.9,
+ "bound": 0.93,
+ "threshold": 20,
+ "bound met at the threshold and above": false,
+ "table": [
+  {
+   "outcome": "purchase",
+   "expected below the cut": 1,
+   "rows": 2300,
+   "mean below the cut": 1.01,
+   "share of trials whose intervals cover all four differences": 0.6166666666666667,
+   "coverage of x - everybody": 0.6666666666666666,
+   "share of trials with a verdict on the wrong side": 0.03333333333333333,
+   "share of trials with x - everybody at SE 0": 0.2966666666666667
+  },
+  {
+   "outcome": "purchase",
+   "expected below the cut": 3,
+   "rows": 6900,
+   "mean below the cut": 3.203333333333333,
+   "share of trials whose intervals cover all four differences": 0.9033333333333333,
+   "coverage of x - everybody": 0.9233333333333333,
+   "share of trials with a verdict on the wrong side": 0.03,
+   "share of trials with x - everybody at SE 0": 0.03333333333333333
+  },
+  {
+   "outcome": "purchase",
+   "expected below the cut": 5,
+   "rows": 11500,
+   "mean below the cut": 4.68,
+   "share of trials whose intervals cover all four differences": 0.88,
+   "coverage of x - everybody": 0.9233333333333333,
+   "share of trials with a verdict on the wrong side": 0.02,
+   "share of trials with x - everybody at SE 0": 0.006666666666666667
+  },
+  {
+   "outcome": "purchase",
+   "expected below the cut": 10,
+   "rows": 23000,
+   "mean below the cut": 10.033333333333333,
+   "share of trials whose intervals cover all four differences": 0.9333333333333333,
+   "coverage of x - everybody": 0.9533333333333334,
+   "share of trials with a verdict on the wrong side": 0.0033333333333333335,
+   "share of trials with x - everybody at SE 0": 0.0
+  },
+  {
+   "outcome": "purchase",
+   "expected below the cut": 20,
+   "rows": 46000,
+   "mean below the cut": 20.223333333333333,
+   "share of trials whose intervals cover all four differences": 0.9366666666666666,
+   "coverage of x - everybody": 0.9666666666666667,
+   "share of trials with a verdict on the wrong side": 0.0,
+   "share of trials with x - everybody at SE 0": 0.0
+  },
+  {
+   "outcome": "amount",
+   "expected below the cut": 1,
+   "rows": 2300,
+   "mean below the cut": 1.0133333333333334,
+   "share of trials whose intervals cover all four differences": 0.5866666666666667,
+   "coverage of x - everybody": 0.6,
+   "share of trials with a verdict on the wrong side": 0.05333333333333334,
+   "share of trials with x - everybody at SE 0": 0.30333333333333334
+  },
+  {
+   "outcome": "amount",
+   "expected below the cut": 3,
+   "rows": 6900,
+   "mean below the cut": 2.95,
+   "share of trials whose intervals cover all four differences": 0.7133333333333334,
+   "coverage of x - everybody": 0.7466666666666667,
+   "share of trials with a verdict on the wrong side": 0.11,
+   "share of trials with x - everybody at SE 0": 0.03
+  },
+  {
+   "outcome": "amount",
+   "expected below the cut": 5,
+   "rows": 11500,
+   "mean below the cut": 4.766666666666667,
+   "share of trials whose intervals cover all four differences": 0.7466666666666667,
+   "coverage of x - everybody": 0.81,
+   "share of trials with a verdict on the wrong side": 0.06,
+   "share of trials with x - everybody at SE 0": 0.006666666666666667
+  },
+  {
+   "outcome": "amount",
+   "expected below the cut": 10,
+   "rows": 23000,
+   "mean below the cut": 10.11,
+   "share of trials whose intervals cover all four differences": 0.86,
+   "coverage of x - everybody": 0.9166666666666666,
+   "share of trials with a verdict on the wrong side": 0.01,
+   "share of trials with x - everybody at SE 0": 0.0
+  },
+  {
+   "outcome": "amount",
+   "expected below the cut": 20,
+   "rows": 46000,
+   "mean below the cut": 19.906666666666666,
+   "share of trials whose intervals cover all four differences": 0.9166666666666666,
+   "coverage of x - everybody": 0.94,
+   "share of trials with a verdict on the wrong side": 0.01,
+   "share of trials with x - everybody at SE 0": 0.0
+  }
+ ]
+}

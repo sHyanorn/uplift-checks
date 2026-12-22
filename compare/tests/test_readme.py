@@ -14,6 +14,8 @@ import pytest
 from uplift_compare import cli
 from uplift_compare.metrics import OWN
 
+compare_module = sys.modules["uplift_compare.compare"]
+
 ROOT = Path(__file__).resolve().parents[1]
 README, REFERENCE = ((ROOT / path).read_text("utf-8") for path in ("README.md", "docs/reference.md"))
 # the command without the `libraries` extra, whose versions the blocks leave out
@@ -177,9 +179,15 @@ def test_the_checks_give_the_numbers_of_their_records():
     gives(paragraph(CHECKS, "- Shares against treating nobody").replace("0 in 97% of the rows", ""),
           [*against, 93, 97, min(pairs), max(pairs), *above, *wrong], PERCENT)
     gives(paragraph(TREAT, "- Act on a share"), [above[1], above[0], wrong[1], wrong[0]], PERCENT)
+    few = record("simulation/few.json")
+    cells = {(t["outcome"], t["expected below the cut"]): 100 * t["share of trials whose intervals cover all four differences"]
+             for t in few["table"]}
+    gives(paragraph(CHECKS, "- Few outcomes").replace("both reach 93%", ""), list(cells.values()), PERCENT)
+    gives(paragraph(TREAT, "- When fewer than"), [cells[o, k] for k in (5, 20) for o in ("purchase", "amount")], PERCENT)
+    assert few["threshold"] == compare_module.FEW_OUTCOMES == int(re.search(r"fewer than (\d+) rows", TREAT)[1])
     covered = [100 * top[every], *margin.values(), *heavy, *against, *pairs]
     assert sorted(margin, key=margin.get)[:2] == ["V10", "V6"] and sorted(covered)[:2] == [margin["V10"], margin["V6"]]
-    gives(paragraph(LIMITS, "- In simulated trials").replace("95% intervals", ""), [min(covered), max(covered)], PERCENT)
+    gives(paragraph(LIMITS, "- Apart from the trials").replace("95% intervals", ""), [min(covered), max(covered)], PERCENT)
 
     shares = record("simulation/shares.json")
     refused = sum(shares["refused, by level and kind"]["0.005"].values())
@@ -190,8 +198,8 @@ def test_the_run_times_are_those_of_their_records():
     ms = record("timing/primary.json")["median ms per replicate, two models"]
     second = lambda v: ms[f"after, {v}"] / 1000
     gives(paragraph(TIME, "Seconds per replicate at").split("json)): ")[1],
-          [second(v) for v in ("every version", "V3", "V2*", "V4", "V6", "V10", "V11", "V3 and five top shares")])
-    assert round(second("V5"), 2) == round(second("V9"), 2) == round(second("V2*"), 2)
+          [second(v) for v in ("every version", "V3", "V5", "V4", "V6", "V10", "V11", "V3 and five top shares")])
+    assert round(second("V3"), 2) == round(second("V2*"), 2) and round(second("V5"), 2) == round(second("V9"), 2)
     assert f"about {2000 * second('V3') / 60:.0f} minutes in one process" in README
     rows = [line.split(" | ") for line in TIME.splitlines() if re.match(r"\| [\d,]+ \| \d", line)]
     runs = record("timing/record.json")["runs"]

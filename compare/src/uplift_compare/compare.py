@@ -25,6 +25,7 @@ except ModuleNotFoundError as error:  # the `libraries` extra is not installed
 
 REPLICATES = resample.REPLICATES
 SHARE_LEVEL = 0.005  # of the share test, over all models of a call (DECISIONS.md D014)
+FEW_OUTCOMES = 20  # the rows with an outcome other than 0 below which a difference gets a note (DECISIONS.md D025)
 LEFT_OUT = {  # versions left out for an outcome with values other than 0 and 1, and why (DECISIONS.md D020)
     "V2*": "its perfect ranking needs an outcome of 0 or 1",
     "V5": "it divides by q(1), which such an outcome can put near or below 0",
@@ -141,7 +142,8 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
     holds only its values and its family. `top`: optional shares of the rows, above 0 and at most 1; for each, every
     model's value of treating that share of the rows with its highest scores, per row of the test set and less `cost`
     for each treated row (in units of the outcome), the family of every pair at every share, and the family of each model's
-    differences from treating nobody and from treating everybody at every share (DECISIONS.md D025).
+    differences from treating nobody and from treating everybody at every share, with a note on those that few rows with an
+    outcome other than 0 decide (DECISIONS.md D025).
     """
     names = list(models)
     if len(names) < 2:
@@ -218,6 +220,7 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
     ranked = lambda s: (resample.Ranked(scores[m][s], w, y, m0, m1, perm, e, top, reported) for m in names)
     seed0 = list(ranked(0))
     point = resample.point_values(seed0)
+    outcomes = [dict(zip(("nobody", "everybody"), model.outcomes(y))) for model in seed0] if top else []
     required = [w == 1, w == 0] + ([y == 1] if binary else [])
     with np.errstate(divide="ignore", invalid="ignore"):
         replicated = resample.replicate_values(seed0, groups, seed, replicates, processes, required)
@@ -285,6 +288,12 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
                                  for a, m in enumerate(names)},
                       "everybody": float(point[0, -1] - cost)}
         out["top"] |= family(between, [r | {"share": share} for share in top for r in labels])
-        out["top"]["against"] = family(against, [{"a": m, "b": b, "share": share} for m in names
-                                                 for b in ("nobody", "everybody") for share in top])
+        labels = [{"a": m, "b": b, "share": share, "outcomes": int(outcomes[a][b][c])} for a, m in enumerate(names)
+                  for b in ("nobody", "everybody") for c, share in enumerate(top)]
+        out["top"]["against"] = family(against, labels)
+        few = [f"{r['a']} - {r['b']} at {r['share']:g} ({r['outcomes']})" for r in labels
+               if r["outcomes"] < FEW_OUTCOMES and (r["b"], r["share"]) != ("everybody", 1)]
+        if few:
+            out["top"]["against"]["note"] = (f"fewer than {FEW_OUTCOMES} rows with an outcome other than 0 decide these "
+                                             f"differences, and their intervals can be too narrow: {', '.join(few)}")
     return out

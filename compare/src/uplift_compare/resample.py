@@ -196,6 +196,15 @@ class Ranked:
         in_data[rows] = gamma
         return [*values, in_data.sum() / n]
 
+    def outcomes(self, y):
+        """For each top share, the number of rows whose outcome `y` is not 0 inside the share and outside it, those of a
+        tie block at the cut on both sides."""
+        up_to = np.r_[0, self.ends + 1]  # rows, and those with an outcome other than 0, up to each block end
+        outcomes = np.r_[0, np.cumsum(y[self.order] != 0)][up_to]
+        cuts = self.top * self.rows
+        inside = outcomes[np.searchsorted(up_to, cuts)]
+        return inside, outcomes[-1] - outcomes[np.searchsorted(up_to, cuts, side="right") - 1]
+
 
 def _replicates(models, job):
     """The replicates of `job`, NaN where a replicate has no row of a kind in `required`, and the seconds they took."""

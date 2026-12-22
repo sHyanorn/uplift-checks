@@ -82,6 +82,8 @@ def table(out):
         lines += pairs("Treating each model's top share against treating nobody, worth 0 per row, and everybody, worth "
                        f"{number(t['everybody'])}: simultaneous 95% intervals over {len(t['against']['pairs'])} differences",
                        t["against"], share=True)
+        if "note" in t["against"]:
+            lines += ["", f"Note: {t['against']['note']}"]
     return "\n".join(lines)
 
 

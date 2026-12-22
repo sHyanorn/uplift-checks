@@ -36,7 +36,7 @@ The test is a Wald test of equal shares whose covariance counts each group as on
 
 - `values`: each model's value of each version on its first score column, or of the version named with `--primary`.
 - `families`: for each version, `c` and a record per pair of models in `pairs`.
-- `top`, with `--top`: the `shares`, the `cost`, each model's `values` at the shares, the value of treating `everybody`, one family of every pair of models at every share (`c` and `pairs`), and one family of each model's shares `against` treating nobody and treating everybody (its own `c` and `pairs`, with the model as `a` and `nobody` or `everybody` as `b`).
+- `top`, with `--top`: the `shares`, the `cost`, each model's `values` at the shares, the value of treating `everybody`, one family of every pair of models at every share (`c` and `pairs`), and one family of each model's shares `against` treating nobody and treating everybody (its own `c` and `pairs`, with the model as `a` and `nobody` or `everybody` as `b`, and a `note` when few outcomes decide some of them).
 - `left out` and `first value other than 0 and 1`, for a real-valued outcome: each version left out with the reason, and the row and value of the first outcome that is neither 0 nor 1.
 
 A record holds:
@@ -44,12 +44,13 @@ A record holds:
 | Field | Meaning |
 |---|---|
 | `a`, `b`, `share` | what is compared, `a` minus `b`; the share only in `top` |
+| `outcomes` | only in `against`: the rows with an outcome other than 0 that decide the difference |
 | `difference` | value of `a` minus value of `b` |
 | `se` | standard deviation (ddof 1) of the difference over the replicates. Replicate `r` keeps half of the `G` groups, `default_rng([20261115, 1, seed, r]).choice(G, G // 2, replace=False)`, and recomputes every statistic on them, the treated share included, with the scores and row weights fixed (half-sample bootstrap, Section 5.5) |
 | `c` | c*, one for the family: the 95th percentile over replicates of the largest `\|d*_r - d\| / SE` over its differences; those with SE 0 are left out |
 | `low`, `high` | `d - c* SE` and `d + c* SE`: 95% intervals that hold for all differences of the family at once |
 | `seed values`, `seed rule` | the difference on each score column; the rule holds when every value has the sign of the first. With one column per model it is `null` and not applied |
-| `separated` | 1 or -1 (the sign of the difference) when the interval excludes 0 and the seed rule holds, otherwise 0; the command prints `a > b`, `a < b` and `no` |
+| `separated` | 1 or -1 (the sign of the difference) when the interval excludes 0, the seed rule holds and the SE is above 0, otherwise 0; the command prints `a > b`, `a < b` and `no` |
 | `identical` | the difference is 0 with SE 0 |
 | `MDD` | `2.80 SE`: the difference that a two-sided 5% test of this difference alone detects with 80% power |
 | `MDD_sim` | `(c* + 0.84) SE`: the same within the family's simultaneous intervals |
@@ -60,6 +61,8 @@ A record holds:
 The value at share `s` is `(1/n) Σ_i a_i Γ_i - cost × s`, the budget value of Section 8 (H5) less the cost: the outcome gained per row of the test set by treating those rows and no others. `Γ_i` are the scores of V6 and V11, and `a_i` is 1 for the first `s n` rows by the model's first score column and 0 for the others, the row or tie block at the cut entering in proportion. The value of treating nobody is 0 and that of everybody `(1/n) Σ_i Γ_i - cost`. Models that treat the same rows at a share, as all do at share 1, have the same value and their pair is identical; so is the difference between share 1 and everybody.
 
 The pairs of models form one family over all shares (D017), and the differences from nobody and everybody another, over all models, shares and both comparisons (D025). Each family has a 5% error of its own.
+
+The difference of a share from nobody rests on the outcomes of the rows inside the share, and its difference from everybody on those of the rows outside it. `outcomes` counts the rows with an outcome other than 0 on that side, a tie block at the cut on both, and the `note` names each difference with fewer than 20. Its interval can be too narrow, and with none its SE is 0 and it is never separated.
 
 ## Versions
 
@@ -144,12 +147,13 @@ Each band below was committed before its run, and `DECISIONS.md` reports every r
 - Standard errors (D005): in 400 trials with four models of different quality, the mean standard error divided by the standard deviation of the difference lay between 0.96 and 1.08 for every pair and version, within the band of 0.85 to 1.15.
 - Models at the top shares (D017, [`top.json`](https://github.com/sHyanorn/uplift-checks/blob/main/compare/simulation/top.json)): in 1,000 trials of 4,000 rows with three models at three shares, an outcome of 0 or 1 and the true outcome predictions, the simultaneous intervals covered all nine true differences in 94.6% of the trials, within the band of 93% to 97%, and each difference's interval covered it in 98.6% to 99.7%.
 - Real-valued outcomes (D020, [`margin-rerun.json`](https://github.com/sHyanorn/uplift-checks/blob/main/compare/simulation/margin-rerun.json)): in 1,000 trials of 10,000 rows with a skewed margin, 0 in about 64% of the rows, the intervals covered every true difference in 92.9% of the trials under V6 and 92.7% under V10, below the band of 93% to 97%, and in 93.2% to 94.9% under the other versions and at the top shares. In 2,000 more trials, half of them with a heavier tail, they covered 93.7% to 95.6% in each of 14 families (D023, [`heavy.json`](https://github.com/sHyanorn/uplift-checks/blob/main/compare/simulation/heavy.json)).
+- Few outcomes (D025, [`few.json`](https://github.com/sHyanorn/uplift-checks/blob/main/compare/simulation/few.json)): 300 trials in each of ten cells, with two models at the share 0.9 and treating everybody best. With about 1, 3, 5, 10 and 20 purchases below the cut, the intervals covered all four true differences in 61.7%, 90.3%, 88.0%, 93.3% and 93.7% of the trials, and with skewed amounts as the outcome in 58.7%, 71.3%, 74.7%, 86.0% and 91.7%. The threshold of the note is the smallest of these numbers from which on both reach 93%; amounts do not reach it, so it is the largest, 20, and with skewed amounts an interval without a note can still be too narrow.
 - Test of the treated share (D014, [`shares.json`](https://github.com/sHyanorn/uplift-checks/blob/main/compare/simulation/shares.json)): in 1,680 runs on six kinds of data in which every row had the same probability of treatment, it stopped 10.
 - Shares against treating nobody and everybody (D025, [`treat.json`](https://github.com/sHyanorn/uplift-checks/blob/main/compare/simulation/treat.json)): 1,000 trials of 20,000 rows in each of four worlds, with three models at five shares and no outcome predictions. The simultaneous intervals covered all 30 true differences in 94.8% of the trials with a visit as the outcome, 93.4% with a visit that the treatment did not change, 94.5% with revenue, 0 in 97% of the rows, and 95.1% with revenue that the treatment did not change, all within the band of 93% to 97%. The intervals of the pairs of models covered all 15 in 94.2% to 96.1%. Where the treatment changed nothing and each treated row had a cost, the largest value of a share was above 0 in 20.8% of the trials for a visit and 70.0% for revenue, and some difference was separated on the wrong side of 0 in 0.0% and 0.6%.
 
 ## Run time
 
-Seconds per replicate at 1,000,000 rows and two models, in one process on an Intel Xeon at 2.80 GHz with Python 3.14.6 and numpy 2.5.5 ([`timing/primary.json`](https://github.com/sHyanorn/uplift-checks/blob/main/compare/timing/primary.json)): 0.64 with all eight versions, and with one named 0.23 under V3, 0.24 under V2*, V5 and V9, 0.09 under V4, 0.28 under V6, 0.14 under V10 and 0.30 under V11. V3 with five top shares takes 0.48.
+Seconds per replicate at 1,000,000 rows and two models, in one process on an Intel Xeon at 2.80 GHz with Python 3.14.6 and numpy 2.5.5 ([`timing/primary.json`](https://github.com/sHyanorn/uplift-checks/blob/main/compare/timing/primary.json)): 0.57 with all eight versions, and with one named 0.20 under V3 and V2*, 0.21 under V5 and V9, 0.08 under V4, 0.26 under V6, 0.15 under V10 and 0.27 under V11. V3 with five top shares takes 0.46.
 
 At other sizes, with all eight versions, five models, 200 replicates and one score column each, with the code of version 0.2.0 (Intel Core Ultra 7 256V, Python 3.14.6, numpy 2.5.5; [`timing/record.json`](https://github.com/sHyanorn/uplift-checks/blob/main/compare/timing/record.json)):
 

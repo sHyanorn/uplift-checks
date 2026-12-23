@@ -10,8 +10,12 @@ from importlib import metadata
 
 import pandas as pd
 
+from .answer import PER, beside, version
+from .answer import number as short
 from .compare import REPLICATES, _first_other, _names, compare
 from .metrics import OWN
+
+SEEDS = "no (seeds)"  # a verdict that the training seeds take back
 
 
 def model(text):
@@ -48,9 +52,14 @@ def parser():
                    help="the cost of treating a row, in units of the outcome, taken off the values of --top (default 0)")
     p.add_argument("--size", action="append", type=int, default=[], metavar="N",
                    help="a planned test size in groups (rows, without --group) for the detectable differences; repeatable")
+    p.add_argument("--detect", action="append", type=float, default=[], metavar="X",
+                   help="a difference: how many people (groups, with --group) the next test needs to find it in 80%% of such tests; in units of "
+                        "the outcome per person for --top, and of the version for the models; repeatable")
     p.add_argument("--replicates", type=int, default=REPLICATES, help=f"half-sample replicates (default {REPLICATES})")
     p.add_argument("--seed", type=int, default=0, help="the unit's place in the random keys (default 0)")
     p.add_argument("--processes", type=int, default=1, help="worker processes, Linux and macOS only (default 1)")
+    p.add_argument("--details", action="store_true",
+                   help="print every row with its standard error, seed rule and detectable differences, and the models' values")
     p.add_argument("--json", action="store_true", help="print the full result as JSON")
     p.add_argument("--version", action="version", version=f"%(prog)s {metadata.version('uplift-compare')}")
     return p
@@ -60,19 +69,93 @@ def number(x):
     return "" if x is None else f"{x:.4g}"
 
 
-def table(out, index=None):
-    """The result as text. `index`: the label of each row of the data, by default its number from 0."""
-    index = range(out["rows"]) if index is None else index
+def head(out, index):
+    """The first lines: the size of the test, and an outcome with values other than 0 and 1."""
     lines = [f"{out['rows']} rows, {out['treated']} treated, {out['groups']} resampling groups, "
              f"{out['replicates']} replicates, seed {out['seed']}; V6 and V11 use "
              + ("AIPW scores" if out["outcome predictions"] else "IPW scores (no mu0, mu1)")
-             + ("; rows weighted by their probability of treatment" if out["treatment probabilities"] else ""), ""]
+             + ("; rows weighted by their probability of treatment" if out["treatment probabilities"] else "")]
     if "left out" in out:
-        lines.insert(1, f"Outcome with values other than 0 and 1 ({_first_other(out['first value other than 0 and 1'], index)}), "
+        lines.append(f"Outcome with values other than 0 and 1 ({_first_other(out['first value other than 0 and 1'], index)}), "
                      "so left out: " + "; ".join(f"{v} ({reason})" for v, reason in out["left out"].items()))
+    return lines
+
+
+def aligned(rows, left=1):
+    """Lines of cells in columns, the first `left` of them flush left."""
+    widths = [max(len(r[c]) for r in rows) for c in range(len(rows[0]))]
+    return ["  ".join(c.ljust(wd) if k < left else c.rjust(wd) for k, (c, wd) in enumerate(zip(r, widths))).rstrip() for r in rows]
+
+
+def mark(p):
+    return "identical" if p["identical"] else "few" if p["few"] else {1: "a > b", -1: "a < b", 0: "no"}[p["separated"]]
+
+
+def planned(p, scale=1):
+    """The columns of --detect, or without it those of --size: their heads and the row's cells."""
+    if p["to detect"]:
+        return [(f"people for {short(scale * x['difference'])}", "" if x["size"] is None else f"{x['size']:,}") for x in p["to detect"]]
+    return [(f"MDD at {x['size']:,}", "" if x["MDD"] is None else short(scale * x["MDD"])) for x in p["at sizes"]]
+
+
+def verdict(p):
+    """The verdict, and whether only the training seeds stand against one."""
+    return SEEDS if mark(p) == "no" and not p["low"] <= 0 <= p["high"] else mark(p)
+
+
+def cells(p, scale=1):
+    """A row's difference, its interval, the verdict, and the columns of --detect or --size."""
+    return [*("" if p[x] is None else short(scale * p[x]) for x in ("difference", "low", "high")), verdict(p), *(cell for _, cell in planned(p, scale))]
+
+
+def verdicts(title, records, columns):
+    """The verdict of every pair in each of `columns`, from (column, record)."""
+    of = {(f"{p['a']} - {p['b']}", column): verdict(p) for column, p in records}
+    return ["", title, *aligned([["pair", *columns], *([pair, *(of[pair, c] for c in columns)] for pair in dict.fromkeys(pair for pair, _ in of))])]
+
+
+def table(out, index=None, details=False):
+    """The result as text, the answer in words last. `index`: the label of each row of the data, by default its number from 0."""
+    lines = head(out, range(out["rows"]) if index is None else index)
+    lines += every_row(out) if details else verdict_rows(out)
+    return "\n".join([*lines, *(["", *(f"Note: {text}." for text in out["notes"])] if out["notes"] else []), "", out["answer"]])
+
+
+def verdict_rows(out):
+    """Every verdict: the version to read and the shares against nobody and everybody with their intervals, the others without."""
+    hold = lambda f: f"95% intervals that hold for all {len(f['pairs'])} differences at once"
+    heads = lambda first, p, scale=1: [first, "low", "high", "separated", *(name for name, _ in planned(p, scale))]
+    v = version(out)
+    f, others = out["families"][v], [x for x in out["families"] if x != v]
+    lines = ["", f"Models by {v}: {hold(f)}",
+             *aligned([["pair", *heads("difference", f["pairs"][0])], *([f"{p['a']} - {p['b']}", *cells(p)] for p in f["pairs"])])]
+    if others:
+        lines += verdicts("The same pairs by the other versions, each with intervals of its own",
+                          [(x, p) for x in others for p in out["families"][x]["pairs"]], others)
+    records = [p for family in out["families"].values() for p in family["pairs"]]
+    if "top" in out:
+        t = out["top"]
+        *rows, everybody = t["against"]["pairs"]
+        plans = [["plan", "share", *heads("- nobody", everybody, PER), *heads("- everybody", everybody, PER)],
+                 ["everybody", "1", *cells(everybody, PER), *[""] * len(cells(everybody))],
+                 *([p["a"], f"{p['share']:g}", *cells(p, PER), *cells(beside(out, p), PER)] for p in rows if p["b"] == "nobody")]
+        unit = "people" if out["groups"] == out["rows"] else "rows"
+        title = f"Top shares, per {PER:,} {unit}, less {short(PER * t['cost'])} per {PER:,} treated: {hold(t['against'])}"
+        lines += ["", title, *aligned(plans)]
+        lines += verdicts(f"Two models at the same share: {hold(t)}", [(f"{p['share']:g}", p) for p in t["pairs"]],
+                          [f"{share:g}" for share in t["shares"]])
+        records += t["against"]["pairs"] + t["pairs"]
+    said = {verdict(p) for p in records}
+    legend = {"few": "few: no outcome decides the difference, or its SE is 0",
+              SEEDS: f"{SEEDS}: the interval excludes 0, but the score columns differ in the sign of the difference"}
+    return lines + ["", *(text for word, text in legend.items() if word in said)] * bool(said & set(legend))
+
+
+def every_row(out):
+    """The rows of every table with all their numbers, per row of the test, as version 0.4.0 printed them."""
     versions = list(out["values"])
     width = max(len(m) for m in out["models"] + ["model"])
-    lines.append(f"{'model':<{width}} " + " ".join(f"{v:>10}" for v in versions))
+    lines = ["", f"{'model':<{width}} " + " ".join(f"{v:>10}" for v in versions)]
     for m in out["models"]:
         lines.append(f"{m:<{width}} " + " ".join(f"{number(out['values'][v][m]):>10}" for v in versions))
     for v, f in out["families"].items():
@@ -88,24 +171,22 @@ def table(out, index=None):
         lines += pairs("Treating each model's top share against treating nobody, worth 0 per row, and everybody, worth "
                        f"{number(t['everybody'])}: simultaneous 95% intervals over {len(t['against']['pairs'])} differences",
                        t["against"], share=True)
-    lines += ["", *(f"Note: {text}." for text in out["notes"])] if out["notes"] else []
-    return "\n".join(lines)
+    return lines
 
 
 def pairs(title, f, share=False):
-    head = ["pair", *(["share"] if share else []), "difference", "SE", "low", "high", "separated", "seed rule", "MDD",
-            "MDD_sim", *(f"MDD at {s['size']:,}" for s in f["pairs"][0]["at sizes"])]
-    rows = [head]
+    first = f["pairs"][0]
+    names = ["pair", *(["share"] if share else []), "difference", "SE", "low", "high", "separated", "seed rule", "MDD",
+             "MDD_sim", *(f"MDD at {s['size']:,}" for s in first["at sizes"]), *(f"people for {x['difference']:g}" for x in first["to detect"])]
+    rows = [names]
     for p in f["pairs"]:
         seeds = {None: "n/a", True: "holds", False: "fails"}[p["seed rule"]]
-        mark = "identical" if p["identical"] else "few" if p["few"] else {1: "a > b", -1: "a < b", 0: "no"}[p["separated"]]
         rows.append([f"{p['a']} - {p['b']}", *([f"{p['share']:g}"] if share else []),
-                     *(number(p[x]) for x in ("difference", "se", "low", "high")), mark,
-                     seeds, number(p["MDD"]), number(p["MDD_sim"]), *(number(s["MDD"]) for s in p["at sizes"])])
-    widths = [max(len(r[c]) for r in rows) for c in range(len(head))]
-    lines = ["  ".join(c.rjust(wd) if k else c.ljust(wd) for k, (c, wd) in enumerate(zip(r, widths))) for r in rows]
+                     *(number(p[x]) for x in ("difference", "se", "low", "high")), mark(p),
+                     seeds, number(p["MDD"]), number(p["MDD_sim"]), *(number(s["MDD"]) for s in p["at sizes"]),
+                     *("" if x["size"] is None else f"{x['size']:,}" for x in p["to detect"])])
     ends = f"low = difference - {f['c'][0]:.3f} SE, high = difference + {f['c'][1]:.3f} SE"
-    return ["", f"{title}, {ends}", *lines, *([f["note"]] if "note" in f else [])]
+    return ["", f"{title}, {ends}", *aligned(rows), *([f["note"]] if "note" in f else [])]
 
 
 def read(p, path, **options):
@@ -154,13 +235,13 @@ def main(argv=None):
     log.setLevel(logging.INFO)
     try:
         out = compare(data, args.treatment, args.outcome, models, args.mu0, args.mu1, args.group, args.size,
-                      args.replicates, args.seed, args.processes, args.propensity, args.primary, args.top, args.cost, args.strata)
+                      args.replicates, args.seed, args.processes, args.propensity, args.primary, args.top, args.cost, args.detect, args.strata)
     except ValueError as error:
         p.error(str(error))
     finally:
         log.removeHandler(progress)
         log.setLevel(level)
-    print(json.dumps(out, indent=1) if args.json else table(out, data.index))
+    print(json.dumps(out, indent=1) if args.json else table(out, data.index, args.details))
 
 
 if __name__ == "__main__":

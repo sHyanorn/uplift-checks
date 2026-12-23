@@ -36,7 +36,7 @@ def test_table(path, capsys):
     out = capsys.readouterr().out
     assert out.startswith("2000 rows, ")
     for v in ("V2*", "V3", "V4", "V5", "V6", "V9", "V10", "V11"):
-        assert f"\n{v}: simultaneous 95% intervals over 3 pairs, c* = " in out
+        assert f"\n{v}: simultaneous 95% intervals over 3 pairs, low = difference - " in out
     assert "MDD at 100,000" in out and "\nA - B " in out
 
 
@@ -48,7 +48,7 @@ def test_primary(path, capsys):
                               primary="V6")
     cli.main([str(path), *ARGS, "--primary", "V6"])
     out = capsys.readouterr().out
-    assert "\nV6: simultaneous 95% intervals over 3 pairs, c* = " in out and out.count("simultaneous") == 1
+    assert "\nV6: simultaneous 95% intervals over 3 pairs, low = difference - " in out and out.count("simultaneous") == 1
     with pytest.raises(SystemExit) as stop:
         cli.main([str(path), *ARGS, "--primary", "V7"])
     error = capsys.readouterr().err
@@ -73,10 +73,10 @@ def test_top_shares(path, capsys):
     out = capsys.readouterr().out
     assert ("\nValue per row of treating each model's top share of rows, from the scores of V6 and V11, less 0.01 per "
             "treated row\n") in out
-    assert "\nTop shares: simultaneous 95% intervals over 6 differences, c* = " in out and "\nA - B    0.5 " in out
+    assert "\nTop shares: simultaneous 95% intervals over 6 differences, low = difference - " in out and "\nA - B    0.5 " in out
     everybody = printed["top"]["everybody"]
     assert (f"\nTreating each model's top share against treating nobody, worth 0 per row, and everybody, worth {everybody:.4g}: "
-            "simultaneous 95% intervals over 12 differences, c* = ") in out
+            "simultaneous 95% intervals over 12 differences, low = difference - ") in out
     assert "\nA - nobody       0.1 " in out and "\nC - everybody    0.5 " in out
 
 
@@ -85,8 +85,9 @@ def test_few_outcomes_print_few_and_a_note_under_the_table(path, tmp_path, capsy
     data.assign(y=data["y"].where(data["a0"] > data["a0"].quantile(0.2), 0)).to_csv(file, index=False)
     cli.main([str(file), *ARGS, "--primary", "V3", "--top", "0.9"])
     lines = capsys.readouterr().out.splitlines()
-    assert next(line for line in lines if line.startswith("A - everybody")).split()[8] == "few"
-    assert lines[-1] == "few: no outcome decides these differences: A - everybody at 0.9"
+    # after the share, the difference and its SE: no interval, the verdict, the seed rule and no detectable difference
+    assert next(line for line in lines if line.startswith("A - everybody")).split()[6:] == ["few", "holds"]
+    assert lines[-1] == "few: no outcome decides these differences, or their SE is 0: A - everybody at 0.9"
     assert not any("few" in line for line in lines[:lines.index("model        0.9")])  # the whole file decides V3's table
     cli.main([str(path), *ARGS, "--primary", "V3", "--top", "0.5"])
     assert "few" not in capsys.readouterr().out

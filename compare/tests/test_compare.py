@@ -328,13 +328,49 @@ def test_a_difference_that_no_outcome_decides_has_se_zero_and_leaves_the_critica
     assert top["against"]["c"] == draws_module.critical(t, np.full(t.shape[1], True))[0]
 
 
-def test_a_difference_with_se_zero_is_not_separated():
-    """With a cost, the share left out earns the cost in every draw: 0.1 x 0.003, with an interval of width 0."""
-    pairs = compare(no_outcome_below_the_cut(), "w", "y", {"a": "a", "b": "b"}, replicates=200, top=[0.9], cost=0.003)["top"][
-        "against"]["pairs"]
+def test_a_difference_with_se_zero_is_few_and_has_no_interval():
+    """With a cost, the share left out earns the cost in every draw: 0.1 x 0.003."""
+    pairs = compare(no_outcome_below_the_cut(), "w", "y", {"a": "a", "b": "b"}, replicates=200, top=[0.9], cost=0.003,
+                    sizes=[100])["top"]["against"]["pairs"]
     p = next(p for p in pairs if (p["a"], p["b"]) == ("a", "everybody"))
-    assert p["low"] == p["high"] == p["difference"] == pytest.approx(0.0003, abs=1e-15)
-    assert (p["se"], p["separated"], p["identical"]) == (0, 0, False)
+    assert p["difference"] == pytest.approx(0.0003, abs=1e-15)
+    assert (p["se"], p["few"], p["separated"], p["identical"]) == (0, True, 0, False)
+    assert p["low"] is p["high"] is p["MDD"] is p["MDD_sim"] is None and p["at sizes"] == [{"size": 100, "MDD": None, "MDD_sim": None}]
+
+
+def known(share):
+    """Outcome predictions that equal the outcome in the top `share` of the rows by the score a and miss it by some noise in the others."""
+    r = np.random.default_rng(4)
+    a, w, effect = r.normal(size=2000), r.integers(0, 2, 2000), 3 * r.normal(size=2000)
+    y = w * effect + np.where(a >= np.quantile(a, 1 - share), 0, r.normal(size=2000))
+    return pd.DataFrame({"w": w, "y": y, "mu0": 0.0, "mu1": effect, "a": a, "b": r.normal(size=2000), "e": 0.5})
+
+
+def test_a_difference_that_no_draw_gives_a_standard_error_is_few():
+    """The predictions leave no error in the top half, so every draw gives it the difference 0 from nobody, and its critical values would
+    be 0. The data's standard error is that of the predicted effects."""
+    top = compare(known(0.6), "w", "y", {"a": "a", "b": "b"}, "mu0", "mu1", replicates=50, propensity="e", primary="V3", top=[0.5])["top"]
+    nobody, everybody, *others = top["against"]["pairs"]
+    assert (nobody["b"], nobody["few"], nobody["separated"], nobody["low"]) == ("nobody", True, 0, None) and nobody["se"] > 0.03
+    assert not any(p["few"] for p in (everybody, *others, *top["pairs"]))
+
+
+def test_a_difference_with_se_zero_is_few_although_an_outcome_decides_it():
+    """`swapped` changes the places of two purchases of one arm that follow each other, which changes no value and no half-sample's. A new
+    draw can put the two in different arms."""
+    data = no_outcome_below_the_cut()
+    first, second = next((i, j) for i, j in itertools.pairwise(data["a"].argsort()[1000:]) if data["w"][i] == data["w"][j])
+    data["swapped"] = data["a"]
+    data.loc[[first, second], "swapped"], data.loc[[first, second], "y"] = data["a"][[second, first]].to_numpy(), 1
+    p = compare(data, "w", "y", {"a": "a", "swapped": "swapped"}, replicates=50, primary="V3")["families"]["V3"]["pairs"][0]
+    assert (p["difference"], p["se"], p["few"], p["identical"], p["low"]) == (0, 0, True, False, None)
+
+
+def test_predictions_equal_to_the_outcome_stop_the_call():
+    data = known(1)
+    for y in (data["y"], data["y"] * (1 + 1e-14)):  # and up to rounding
+        with pytest.raises(ValueError, match="mu0 column 'mu0' and mu1 column 'mu1', equal outcome column 'y' in every row, so they were made"):
+            compare(data.assign(y=y), "w", "y", {"a": "a", "b": "b"}, "mu0", "mu1", replicates=2, propensity="e")
 
 
 def test_a_share_treats_the_first_rows_and_a_place_is_the_average_over_the_shares():
@@ -504,7 +540,8 @@ def test_leaving_out_rows_without_an_outcome_is_few_and_not_identical():
     a = [p for p in top["against"]["pairs"] if (p["a"], p["b"]) == ("a", "everybody")]
     assert [(p["difference"], p["se"]) for p in a] == [(0, 0)] * 3
     assert [(p["identical"], p["few"]) for p in a] == [(False, True), (False, True), (True, False)]
-    assert top["against"]["note"] == "few: no outcome decides these differences: a - everybody at 0.6, a - everybody at 0.9"
+    assert top["against"]["note"] == ("few: no outcome decides these differences, or their SE is 0: a - everybody at 0.6, "
+                                      "a - everybody at 0.9")
 
 
 def test_only_equal_rankings_are_identical():

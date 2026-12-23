@@ -146,7 +146,8 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
     for each treated row (in units of the outcome), the family of every pair at every share, and the family of each model's
     differences from treating nobody and from treating everybody at every share. The two critical values of a family, `c`, one for
     the lower ends of its intervals and one for the upper ends, come from new draws of the treatments (DECISIONS.md D029). A
-    difference that no outcome decides gets no verdict, `few` in place of a separation, and its family a `note`.
+    difference that no outcome decides, or whose standard error is 0, is `few`: it gets no verdict and no interval, and its family a
+    `note`.
     """
     names = list(models)
     if len(names) < 2:
@@ -198,6 +199,10 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
         m0 = m1 = np.zeros(len(w))
     else:
         m0, m1 = _finite(data, mu0, "mu0"), _finite(data, mu1, "mu1")
+        if np.abs(y - np.where(w == 1, m1, m0)).max() <= 1e-9 * np.ptp(y):
+            raise ValueError(f"the outcome predictions, mu0 column {mu0!r} and mu1 column {mu1!r}, equal outcome column {outcome!r} in every "
+                             "row, so they were made from it and leave no error to judge a difference by; give the predictions of models "
+                             "fitted on other data")
     e = None if propensity is None else _probability(data, propensity)
     groups = _groups(data, group)
     n_groups = int(groups.max()) + 1
@@ -256,22 +261,25 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
         out["first value other than 0 and 1"] = first
 
     def family(d, by_seed, se, same, decided, t, labels):
-        """The critical values, a record per difference `d` in the order of `labels`, and a note on those that no outcome decides.
+        """The critical values, a record per difference `d` in the order of `labels`, and a note on those that are `few`.
         `by_seed`: their values for each score column; the others as draws.draw() gives them."""
         c, alone = draws.critical(t, se > 0)
         f, rows = resample.family(d, se, c, by_seed), []
+        given = lambda x, few: None if few else float(x)  # a difference that is `few` has no interval and no detectable difference
         for p, label in enumerate(labels):
-            mdd, mdd_sim = ((x + 0.84) * float(se[p]) for x in (float(alone[p]), max(c)))
-            few = not (same[p] or decided[p])
+            mdd, mdd_sim = ((x + 0.84) * se[p] for x in (alone[p], max(c)))
+            few = not (same[p] or decided[p] and se[p] > 0)
             rows.append(label | {"difference": float(d[p]), "se": float(se[p]),
-                                 "low": float(f["low"][p]), "high": float(f["high"][p]),
+                                 "low": given(f["low"][p], few), "high": given(f["high"][p], few),
                                  "separated": 0 if few else int(f["separated"][p]), "few": few,
                                  "identical": bool(same[p]), "seed values": [float(x) for x in by_seed[:, p]],
-                                 "seed rule": bool(f["seed_rule"][p]) if k > 1 else None, "MDD": mdd, "MDD_sim": mdd_sim,
-                                 "at sizes": [{"size": n, "MDD": float(resample.at_size(mdd, n_groups, n)),
-                                               "MDD_sim": float(resample.at_size(mdd_sim, n_groups, n))} for n in sizes]})
+                                 "seed rule": bool(f["seed_rule"][p]) if k > 1 else None,
+                                 "MDD": given(mdd, few), "MDD_sim": given(mdd_sim, few),
+                                 "at sizes": [{"size": n, "MDD": given(resample.at_size(mdd, n_groups, n), few),
+                                               "MDD_sim": given(resample.at_size(mdd_sim, n_groups, n), few)} for n in sizes]})
         few = [f"{r['a']} - {r['b']}" + (f" at {r['share']:g}" if "share" in r else "") for r in rows if r["few"]]
-        return {"c": c, "pairs": rows} | ({"note": f"few: no outcome decides these differences: {', '.join(few)}"} if few else {})
+        note = f"few: no outcome decides these differences, or their SE is 0: {', '.join(few)}"
+        return {"c": c, "pairs": rows} | ({"note": note} if few else {})
 
     i, j = np.array(pairs).T
     labels = [{"a": names[a], "b": names[b]} for a, b in pairs]

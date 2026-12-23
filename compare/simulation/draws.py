@@ -175,7 +175,7 @@ def trial(job):
         record[f"{name} wrong"] = int(any(p["separated"] not in (0, np.sign(d)) for p, d in pairs))
         record[f"{name} right"] = sum(p["separated"] != 0 and p["separated"] == np.sign(d) for p, d in pairs)
         if CELLS[i][0] == "coverage":
-            record[f"{name} covered"] = int(all(p["low"] <= d <= p["high"] for p, d in pairs))
+            record[f"{name} covered"] = int(all(not p["few"] and p["low"] <= d <= p["high"] for p, d in pairs))
     return record
 
 

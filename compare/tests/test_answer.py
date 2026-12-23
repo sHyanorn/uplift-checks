@@ -1,21 +1,20 @@
-"""The answer in words follows the rows (DECISIONS.md D031), and the size of the next test the detectable difference (D032)."""
+"""The answer in words follows the rows (DECISIONS.md D031)."""
 
 import re
 
-import numpy as np
-import pandas as pd
 import pytest
 
 from uplift_compare import compare
 from uplift_compare.answer import answer, decide, number, people
+from uplift_compare.cli import table
 from uplift_compare.example import example
 
 
-def row(a, b, difference, separated=0, share=None, se=0.01, seeds=True, few=False, detect=()):
+def row(a, b, difference, separated=0, share=None, se=0.01, seeds=True, few=False):
     """A record whose interval is 3 SE wide on each side, or excludes 0 by as much as the verdict needs."""
     half = min(3 * se, abs(difference) / 2) if separated or not seeds else max(3 * se, 2 * abs(difference))
     return {"a": a, "b": b, "difference": difference, "separated": separated, "low": None if few else difference - half,
-            "high": None if few else difference + half, "MDD_sim": 3.84 * se, "few": few, "to detect": list(detect)} | ({"share": share} if share else {})
+            "high": None if few else difference + half, "MDD_sim": None if few else 3.84 * se, "few": few, "at sizes": []} | ({"share": share} if share else {})
 
 
 def out(models, shares=None, everybody=(0.0, 0), cost=0.1, groups=10_000, values=None):
@@ -40,11 +39,11 @@ TWO = {("A", "B"): 1}
 @pytest.mark.parametrize("models, line", [
     ({("A", "B"): 1}, "Model: A ranks people better than B (V3)."),
     ({("A", "B"): -1, ("A", "C"): 0, ("B", "C"): 1}, "Model: B ranks people better than A and C (V3)."),
-    ({("A", "B"): 0}, "Model: the test does not tell A and B apart (V3). This test finds a difference of 0.00384 in 80% of cases; the 0.002 measured here takes about 37,000 people (--detect 0.002), or more, as a measured difference tends to be too high."),
+    ({("A", "B"): 0}, "Model: the test does not tell A and B apart (V3). This test finds a difference of 0.00384 in 80% of cases."),
     ({("A", "B"): 0, ("A", "C"): 1, ("B", "C"): 1},
-     "Model: the test does not tell A and B apart (V3), and C ranks people worse. This test finds a difference of 0.00384 in 80% of cases; the 0.002 measured here takes about 37,000 people (--detect 0.002), or more, as a measured difference tends to be too high."),
+     "Model: the test does not tell A and B apart (V3), and C ranks people worse. This test finds a difference of 0.00384 in 80% of cases."),
     ({("A", "B"): 1, ("A", "C"): 0, ("B", "C"): -1},
-     "Model: the test does not tell A and C apart (V3), and B ranks people worse. This test finds a difference of 0.00384 in 80% of cases; the 0.002 measured here takes about 37,000 people (--detect 0.002), or more, as a measured difference tends to be too high."),
+     "Model: the test does not tell A and C apart (V3), and B ranks people worse. This test finds a difference of 0.00384 in 80% of cases."),
     ({("A", "B"): 1, ("A", "C"): 0, ("B", "C"): 1}, "Model: no model beats A, and the test does not tell it from C (V3)."),
 ])
 def test_the_model(models, line):
@@ -96,39 +95,50 @@ def test_the_share_to_treat(shares, everybody, kind, plan, text):
 
 
 def test_both_ways_on_when_no_share_is_shown_to_pay():
-    """This test finds 0.0384 in 80% of cases, and one that finds the largest estimate takes 10,000 x (0.0384 / 0.02)^2 people."""
     share, keep, treat = lines(out(TWO, {("A", 0.5): (0.02, 0, 0.01, 0)}, (0.01, 0)))[3:]
     assert share == "Share: no share is shown to pay. The largest estimate is that of the top 50% by A: 20 [-20, 60]. Two ways on:"
-    assert keep == ("- keep what you do now and run a larger test. This one finds a gain of 38.4 in 80% of cases. For the smallest gain worth acting on, "
-                    "--detect gives the people it takes: about 37,000 for the 20 measured here (--detect 0.02), and more in truth, as the largest estimate tends to be too high;")
+    assert keep == ("- keep what you do now and run a larger test. This one finds a gain of 38.4 in 80% of cases. --size 40000 prints the gain "
+                    "for 40,000 people;")
     assert treat.startswith("- or treat the top 50% by A. In simulated tests ")
     assert " of the cost of everybody, here " in treat and ", here" not in lines(out(TWO, {("A", 0.5): (0.02, 0, 0.01, 0)}, cost=0))[-1]
-    # with a difference to detect the size is the one for it, for the model too
-    detect = {("A", 0.5): (0.02, 0, 0.01, 0)}
-    planned = out({("A", "B"): 0}, detect, (0.01, 0))
-    for p, n in ((planned["families"]["V3"]["pairs"][0], 500), (planned["top"]["against"]["pairs"][0], 90_100)):
-        p["to detect"] = [{"difference": 0.01, "size": n}]
-    said = lines(planned)
-    assert said[1].endswith(" apart (V3). A test of about 500 people finds a difference of 0.01 in 80% of cases.")
-    assert said[4] == "- keep what you do now and test about 91,000 people, which finds a gain of 10 in 80% of cases;"
+    assert lines(out(TWO, {("A", 0.5): (0.02, 0, 0.01, 0)}, groups=4987))[4].endswith(". --size 20000 prints the gain for 20,000 groups;")
 
 
-def test_the_command_in_the_words_gives_the_size_beside_it(trial):
-    """The options of the block, taken as they are written, give the people that it names."""
+def test_the_command_in_the_words_prints_the_gain_of_a_larger_test(trial):
+    """The option of the block, taken as it is written, adds a gain half as large to the row, as the test is four times as large."""
     options = {"replicates": 50, "primary": "V3", "top": [0.1, 0.3], "cost": 0.12}
     said = compare(trial, "w", "y", {"B": "b0", "C": "constant"}, **options)["answer"]
-    found = re.search(r"about ([\d,]+) for the ([\d.]+) measured here \(--detect ([\d.]+)\)", said)
-    assert found, said
-    size, gain, difference = found.groups()
-    assert float(gain) == pytest.approx(1000 * float(difference))
-    again = compare(trial, "w", "y", {"B": "b0", "C": "constant"}, detect=[float(difference)], **options)["answer"]
-    assert f"test about {size} people, which finds a gain of {gain} in 80% of cases" in again
+    gain, size = re.search(r"This one finds a gain of ([\d.]+) in 80% of cases\. --size (\d+) prints", said).groups()
+    again = compare(trial, "w", "y", {"B": "b0", "C": "constant"}, sizes=[int(size)], **options)
+    assert int(size) == 4 * len(trial) and "--size" not in again["answer"]
+    column = f"MDD_sim at {int(size):,}"
+    rows = [line.split() for line in table(again).splitlines() if line.startswith("B     ")]
+    assert column in table(again) and f"{float(gain) / 2:.3g}" in {cell for row in rows for cell in row}
+
+
+def test_the_detectable_gain_of_an_amount_is_less_certain():
+    """D032: tests planned with it found a difference in revenue in 68% of cases, and in visits in 75% or more."""
+    result = out({("A", "B"): 0}, {("A", 0.5): (0.02, 0, 0.01, 0)}, (0.01, 0)) | {"first value other than 0 and 1": {"row": 3, "value": 20.0}}
+    said, about = lines(result), "in about 80% of cases, and in fewer when a few customers make most of the amount. "
+    assert said[1].endswith(f". This test finds a difference of 0.00384 {about.strip()}")
+    assert said[4].endswith(f". This one finds a gain of 38.4 {about}--size 40000 prints the gain for 40,000 people;")
+
+
+def test_an_estimate_without_an_interval_has_no_detectable_gain():
+    result = out({("A", "B"): 0}, {("A", 0.5): (0.02, 0, 0.01, 0)}, (0.01, 0))
+    few = {"few": True, "low": None, "high": None, "MDD_sim": None}
+    for p in (result["families"]["V3"]["pairs"][0], result["top"]["against"]["pairs"][0]):
+        p |= few
+    said = lines(result)
+    assert said[1] == "Model: the test does not tell A and B apart (V3)."
+    assert said[3:5] == ["Share: no share is shown to pay. The largest estimate is that of the top 50% by A: 20. Two ways on:",
+                         "- keep what you do now and run a larger test;"]
 
 
 def test_no_estimate_above_nobody():
     share, keep, treat = lines(out(TWO, {("A", 0.5): (-0.02, 0, 0.01, 0)}, (-0.03, 0)))[3:]
     assert share == "Share: no share is shown to pay. No estimate is above 0. Two ways on:"
-    assert keep.endswith("worth acting on, --detect gives the people it takes, as --detect 0.05 does for a gain of 50;") and treat.startswith("- or treat nobody. ")
+    assert keep.endswith("prints the gain for 40,000 people;") and treat.startswith("- or treat nobody. ")
 
 
 def test_the_seeds_that_take_back_a_verdict_are_named():
@@ -156,29 +166,3 @@ def test_a_number_of_people_is_rounded_up_to_two_digits(n, text):
 @pytest.fixture(scope="module")
 def trial():
     return example(rows=3000, seed=1)
-
-
-MODELS = {"A": "a0", "B": "b0", "C": "c0"}
-
-
-def test_the_size_to_detect_a_difference_is_where_it_is_the_detectable_one(trial):
-    options = {"replicates": 50, "primary": "V3", "top": [0.3], "cost": 0.1}
-    result = compare(trial, "w", "y", MODELS, detect=[0.01, 0.002], **options)
-    rows = result["families"]["V3"]["pairs"] + result["top"]["pairs"] + result["top"]["against"]["pairs"]
-    for k, x in enumerate((0.01, 0.002)):
-        sizes = [p["to detect"][k]["size"] for p in rows]
-        assert all(p["to detect"][k]["difference"] == x for p in rows)
-        planned = compare(trial, "w", "y", MODELS, sizes=sizes, **options)
-        again = planned["families"]["V3"]["pairs"] + planned["top"]["pairs"] + planned["top"]["against"]["pairs"]
-        assert [p["at sizes"][n]["MDD_sim"] for n, p in enumerate(again)] == pytest.approx([x] * len(rows), rel=1e-3)
-        assert all(p["at sizes"][n]["MDD_sim"] <= x for n, p in enumerate(again))
-    assert [p | {"to detect": []} for p in rows] == [p | {"at sizes": []} for p in again]
-
-
-def test_a_difference_without_an_interval_has_no_size():
-    r = np.random.default_rng(5)
-    a, w = r.normal(size=2000), r.integers(0, 2, 2000)
-    data = pd.DataFrame({"w": w, "y": ((r.random(2000) < 0.04) & (a > 0)).astype(int), "a": a, "b": r.normal(size=2000)})
-    result = compare(data, "w", "y", {"a": "a", "b": "b"}, replicates=50, top=[0.9], cost=0.003, detect=[0.01])
-    few = next(p for p in result["top"]["against"]["pairs"] if (p["a"], p["b"]) == ("a", "everybody"))
-    assert few["few"] and few["to detect"] == [{"difference": 0.01, "size": None}]

@@ -52,9 +52,6 @@ def parser():
                    help="the cost of treating a row, in units of the outcome, taken off the values of --top (default 0)")
     p.add_argument("--size", action="append", type=int, default=[], metavar="N",
                    help="a planned test size in groups (rows, without --group) for the detectable differences; repeatable")
-    p.add_argument("--detect", action="append", type=float, default=[], metavar="X",
-                   help="a difference: how many people (groups, with --group) the next test needs to find it in 80%% of such tests; in units of "
-                        "the outcome per person for --top, and of the version for the models; repeatable")
     p.add_argument("--replicates", type=int, default=REPLICATES, help=f"half-sample replicates (default {REPLICATES})")
     p.add_argument("--seed", type=int, default=0, help="the unit's place in the random keys (default 0)")
     p.add_argument("--processes", type=int, default=1, help="worker processes, Linux and macOS only (default 1)")
@@ -92,10 +89,8 @@ def mark(p):
 
 
 def planned(p, scale=1):
-    """The columns of --detect, or without it those of --size: their heads and the row's cells."""
-    if p["to detect"]:
-        return [(f"people for {short(scale * x['difference'])}", "" if x["size"] is None else f"{x['size']:,}") for x in p["to detect"]]
-    return [(f"MDD at {x['size']:,}", "" if x["MDD"] is None else short(scale * x["MDD"])) for x in p["at sizes"]]
+    """The columns of --size, with the intervals of the row's table as its verdict: their heads and the row's cells."""
+    return [(f"MDD_sim at {x['size']:,}", "" if x["MDD_sim"] is None else short(scale * x["MDD_sim"])) for x in p["at sizes"]]
 
 
 def verdict(p):
@@ -104,7 +99,7 @@ def verdict(p):
 
 
 def cells(p, scale=1):
-    """A row's difference, its interval, the verdict, and the columns of --detect or --size."""
+    """A row's difference, its interval, the verdict, and the columns of --size."""
     return [*("" if p[x] is None else short(scale * p[x]) for x in ("difference", "low", "high")), verdict(p), *(cell for _, cell in planned(p, scale))]
 
 
@@ -177,14 +172,13 @@ def every_row(out):
 def pairs(title, f, share=False):
     first = f["pairs"][0]
     names = ["pair", *(["share"] if share else []), "difference", "SE", "low", "high", "separated", "seed rule", "MDD",
-             "MDD_sim", *(f"MDD at {s['size']:,}" for s in first["at sizes"]), *(f"people for {x['difference']:g}" for x in first["to detect"])]
+             "MDD_sim", *(f"MDD at {s['size']:,}" for s in first["at sizes"])]
     rows = [names]
     for p in f["pairs"]:
         seeds = {None: "n/a", True: "holds", False: "fails"}[p["seed rule"]]
         rows.append([f"{p['a']} - {p['b']}", *([f"{p['share']:g}"] if share else []),
                      *(number(p[x]) for x in ("difference", "se", "low", "high")), mark(p),
-                     seeds, number(p["MDD"]), number(p["MDD_sim"]), *(number(s["MDD"]) for s in p["at sizes"]),
-                     *("" if x["size"] is None else f"{x['size']:,}" for x in p["to detect"])])
+                     seeds, number(p["MDD"]), number(p["MDD_sim"]), *(number(s["MDD"]) for s in p["at sizes"])])
     ends = f"low = difference - {f['c'][0]:.3f} SE, high = difference + {f['c'][1]:.3f} SE"
     return ["", f"{title}, {ends}", *aligned(rows), *([f["note"]] if "note" in f else [])]
 
@@ -235,7 +229,7 @@ def main(argv=None):
     log.setLevel(logging.INFO)
     try:
         out = compare(data, args.treatment, args.outcome, models, args.mu0, args.mu1, args.group, args.size,
-                      args.replicates, args.seed, args.processes, args.propensity, args.primary, args.top, args.cost, args.detect, args.strata)
+                      args.replicates, args.seed, args.processes, args.propensity, args.primary, args.top, args.cost, args.strata)
     except ValueError as error:
         p.error(str(error))
     finally:

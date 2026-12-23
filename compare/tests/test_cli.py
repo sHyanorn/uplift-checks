@@ -58,7 +58,7 @@ def test_the_table_has_the_verdict_of_every_row(path, capsys):
     assert "Answer (" + answer == printed["answer"] + "\n"
     _, models, versions, shares, same = ([re.split(r"\s{2,}", line) for line in part.splitlines()] for part in body.split("\n\n"))
     verdict = lambda p: "no (seeds)" if not p["separated"] and p["low"] * p["high"] > 0 else SHOWN[p["separated"]]
-    row = lambda p, scale=1: [cli.short(scale * p[x]) for x in ("difference", "low", "high")] + [verdict(p), cli.short(scale * p["at sizes"][0]["MDD"])]
+    row = lambda p, scale=1: [cli.short(scale * p[x]) for x in ("difference", "low", "high")] + [verdict(p), cli.short(scale * p["at sizes"][0]["MDD_sim"])]
     label = lambda p: f"{p['a']} - {p['b']}"
     others = [v for v in OWN if v != "V3"]
     assert models[0] == ["Models by V3: 95% intervals that hold for all 3 differences at once"]

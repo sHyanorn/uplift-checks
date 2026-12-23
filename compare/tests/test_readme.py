@@ -279,12 +279,16 @@ def test_the_answer_s_prices_are_those_of_its_record():
 
 def test_the_sizes_the_customers_and_the_strata_have_the_numbers_of_their_records():
     of = record("simulation/detect.json")
-    found = [c["found"] for c in of["cells"]]
-    assert of["outside it"] == [] and [c["trials"] for c in of["cells"]] == [300] * 11 + [100]
-    said = [100 * f(found) for f in (min, max)]
-    gives(paragraph(CHECKS, "- The size to detect").replace("90% treated", ""), [*said, 100 * of["mean found"], 75, 85], PERCENT)
-    gives(paragraph(SIZE, "`--detect 0.01` adds").replace("80% of tests", ""), said, PERCENT)
-    gives(paragraph(CHANGES, "- **Plan the next test").replace("80% of tests", ""), said, PERCENT)
+    (at, missed), = [(i, c) for i, c in enumerate(of["cells"]) if not c["within"]]  # why --detect was taken out (D032)
+    found = [100 * c["found"] for c in of["cells"] if c["within"]]
+    assert of["outside it"] == [at] and [c["trials"] for c in of["cells"]] == [300] * 11 + [100] and missed["row"][:2] == ["revenue, effect", 0.5]
+    said = [min(found), max(found), 100 * missed["found"]]
+    sizes = [json.loads(line)["size"] for line in (ROOT / "simulation/detect.jsonl").read_text().splitlines()[1:] if json.loads(line)["job"][0] == at]
+    checked = paragraph(CHECKS, "- The detectable difference")
+    gives(checked.replace("90% treated", "").replace("top 30%", ""), [*said, 75, 85], PERCENT)
+    assert f"from {min(sizes):,} to {max(sizes):,} people" in checked
+    gives(paragraph(SIZE, "Take more people if").replace("planned for 80%", ""), said, PERCENT)
+    gives(paragraph(CHANGES, "- The README says how far").replace("planned for 80%", ""), said, PERCENT)
 
     of = record("simulation/rows.json")
     cells = {(c["kind"], c["world"], c["treated"]): c for c in of["cells"]}

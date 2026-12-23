@@ -3,7 +3,7 @@
     python simulation/misses.py run TRIALS.jsonl   # appends the trials not yet in the file, and logs to TRIALS.log
     python simulation/misses.py summary TRIALS.jsonl RECORD.json
 
-Both need the package at 53d10c1, as D029 replaced the rule; draws.py takes the worlds and the cells from here.
+Both need the package at e5bd310, as D029 replaced the rule; draws.py takes the worlds and the cells from here.
 
 How often a verdict is wrong when a verdict needs a `misses` of at most 2, beside the rule of D025, at least 20 outcomes in the
 arm with fewer, and no rule. A row has a feature x, standard normal, and a purchase with probability 0.05 exp(0.8 x - 0.32),

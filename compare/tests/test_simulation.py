@@ -1,6 +1,6 @@
 """The coverage script of D025 sets compare()'s differences beside their own true values. That of D020 passes the true expected margins as the outcome predictions. That of D023, heavy.py, runs
 with the package at 38a6a34, as D023's result removed the Gaussian value it calls, D025's arms.py with that at 0db0e0a, as D028
-removed the count of outcomes, and D028's misses.py with that at 53d10c1, as D029 removed `misses`."""
+removed the count of outcomes, and D028's misses.py with that at e5bd310, as D029 removed `misses`."""
 
 import importlib.util
 import json

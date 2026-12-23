@@ -108,7 +108,7 @@ def model_line(out):
         return f"{text}. A test of about {people(row['to detect'][0]['size'])} people finds a difference of {number(row['to detect'][0]['difference'])} in 80% of cases."
     text += f". This test finds a difference of {number(row['MDD_sim'])} in 80% of cases"
     if test := measured(out, row):
-        text += f"; the {number(test[0])} measured here takes about {people(test[1])} people, or more, as a measured difference tends to be too high"
+        text += f"; the {number(test[0])} measured here takes about {people(test[1])} people (--detect {test[0]:g}), or more, as a measured difference tends to be too high"
     return f"{text}."
 
 
@@ -117,11 +117,12 @@ def next_test(out, row):
     if row["to detect"]:
         of = row["to detect"][0]
         return f"- keep what you do now and test about {people(of['size'])} people, which finds a gain of {number(PER * of['difference'])} in 80% of cases;"
-    text = (f"- keep what you do now and run a larger test. This one finds a gain of {number(PER * row['MDD_sim'])} in 80% of cases. For the smallest gain per "
-            "person worth acting on, --detect gives the people it takes")
+    text = (f"- keep what you do now and run a larger test. This one finds a gain of {number(PER * row['MDD_sim'])} in 80% of cases. For the smallest gain worth "
+            "acting on, --detect gives the people it takes")
     if row["difference"] > 0 and (test := measured(out, row)):
-        text += f": about {people(test[1])} for the {number(test[0])} measured here, and more in truth, as the largest estimate tends to be too high"
-    return f"{text};"
+        return (f"{text}: about {people(test[1])} for the {number(PER * test[0])} measured here (--detect {test[0]:g}), and more in truth, as the largest estimate "
+                "tends to be too high;")
+    return f"{text}, as --detect 0.05 does for a gain of {number(PER * 0.05)};"
 
 
 def shares(out):

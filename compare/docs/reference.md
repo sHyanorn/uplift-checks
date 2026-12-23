@@ -200,7 +200,7 @@ A - B     no     no     no     no     no
 A - C  a > b  a > b  a > b  a > b  a > b
 B - C  a > b  a > b  a > b  a > b  a > b
 
-Model: the test does not tell A and B apart (V3), and C ranks people worse. This test finds a difference of 0.169 in 80% of cases; the 0.036 measured here takes about 450,000 people, or more, as a measured difference tends to be too high.
+Model: the test does not tell A and B apart (V3), and C ranks people worse. This test finds a difference of 0.169 in 80% of cases; the 0.036 measured here takes about 450,000 people (--detect 0.036), or more, as a measured difference tends to be too high.
 How many to treat: name shares with --top and the cost of treating a person with --cost.
 ```
 

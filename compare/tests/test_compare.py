@@ -8,6 +8,7 @@ import sys
 import tempfile
 import textwrap
 import threading
+import tracemalloc
 import warnings
 from concurrent.futures import ThreadPoolExecutor
 from importlib.metadata import version
@@ -71,10 +72,9 @@ def slow_draws(sides, rest, gain, w, e, groups, draws, seed):
     rows = range(len(w))
     whole = all(len({w[i] for i in rows if groups[i] == g}) == 1 for g in set(groups))
     of_unit = [[i for i in rows if groups[i] == g] for g in sorted(set(groups))]
-    blocks = [of_unit[at:at + draws_module.BLOCK] for at in range(0, len(of_unit), draws_module.BLOCK)]
     if not whole:
-        blocks = [[[i] for unit in block for i in unit] for block in blocks]
-        of_unit = [unit for block in blocks for unit in block]
+        of_unit = [[i] for unit in of_unit for i in unit]
+    blocks = [of_unit[at:at + draws_module.BLOCK] for at in range(0, len(of_unit), draws_module.BLOCK)]
     level = [sum(a[i] * gain[i] for i in rows) / len(w) for a in sides]
 
     def one(a, treated):
@@ -368,6 +368,32 @@ def test_a_tie_between_the_data_and_the_draws_is_no_verdict():
         c, _ = draws_module.critical(np.tile([[t], [-t]], (50, 1)) * (1 - 1e-6), np.array([True]))
         d = np.array([t * 0.1])
         assert resample.family(d, np.array([0.1]), c, d[None])["separated"] == 0 and c[0] < 1.001 * t
+
+
+@pytest.mark.parametrize("by_row", [True, False])
+def test_a_few_large_groups_are_drawn_a_block_at_a_time(by_row, monkeypatch):
+    """Four groups that each hold several blocks of rows, treated by row or as a whole, against the draws row by row; and on 200 times
+    the rows the draws hold what a block needs, 8 MB by row and 2 as a whole, where all rows at once need 77 and 9."""
+    def inputs(n):
+        r = np.random.default_rng(2)
+        groups = r.integers(0, 4, n)
+        w = r.integers(0, 2, n) if by_row else np.array([1, 0, 1, 0])[groups]
+        parts = np.array([r.random(n) < 0.5, r.choice([-1, 0, 0.3, 1], n)], float)
+        return parts, r.lognormal(size=n), r.random(n), w, r.uniform(0.3, 0.7, 4)[groups], groups
+
+    parts, y, gain, w, e, groups = inputs(200)
+    monkeypatch.setattr(draws_module, "BLOCK", 16)
+    se, _, _, t = draws_module.draw(lambda rows: parts[:, rows], 2, y, y, gain, w, e, groups, 100, 1)
+    slow_se, slow_t = slow_draws(parts, y, gain, w, e, groups, 100, 1)
+    np.testing.assert_allclose(se, slow_se)
+    np.testing.assert_allclose(t, slow_t, rtol=1e-3, atol=1e-5)
+    monkeypatch.undo()
+    parts, y, gain, w, e, groups = inputs(40_000)
+    tracemalloc.start()
+    draws_module.draw(lambda rows: parts[:, rows], 2, y, y, gain, w, e, groups, 200, 1)
+    peak = tracemalloc.get_traced_memory()[1]
+    tracemalloc.stop()
+    assert peak < (12e6 if by_row else 4e6), peak
 
 
 @pytest.mark.filterwarnings("error")

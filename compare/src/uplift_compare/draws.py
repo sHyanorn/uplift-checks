@@ -8,7 +8,7 @@ import numpy as np
 from .metrics import tie_blocks
 
 DRAWS = 5  # new draws of the treatments per half-sample replicate
-BLOCK = 2048  # groups drawn at a time
+BLOCK = 2048  # the most rows, and groups, held at a time, which bounds the memory whatever the groups
 # how a version weights the rows (Placed.weight) and which outcomes it takes: less their arm's mean, or as they are
 FORMS = {"places": ("V2*", "V3", "V4", "V5", "V9", "V10"), "places, outcomes as they are": ("V6",), "sums of 1 / k": ("V11",)}
 FORM = {version: form for form, versions in FORMS.items() for version in versions}
@@ -51,6 +51,20 @@ def share_values(placed, top, y, mu0, mu1, w, e):
     return np.array([[(model.part(share) * score).mean() for share in (*top, 1)] for model in placed])
 
 
+def unit_sums(values, order, starts):
+    """For BLOCK units at a time, the first row of each and the sums of `values(rows)`, an array (value, row), over the rows of each. The
+    rows of unit k are order[starts[k]:starts[k + 1]], and at most BLOCK rows are evaluated at once."""
+    for at in range(0, len(starts) - 1, BLOCK):
+        block, total = starts[at:at + BLOCK + 1], 0.0
+        for low in range(block[0], block[-1], BLOCK):
+            unit = np.searchsorted(block, np.arange(low, min(low + BLOCK, block[-1])), side="right") - 1
+            first = np.flatnonzero(np.diff(unit, prepend=-1))
+            part = np.add.reduceat(values(order[low:low + len(unit)]), first, axis=1)
+            total = total + np.zeros((len(part), len(block) - 1))
+            total[:, unit[first]] += part
+        yield order[block[:-1]], total
+
+
 def draw(weights, count, y, rest, gain, w, e, groups, draws, seed):
     """For `count` differences between two ways to treat the rows: their standard errors, whether the two sides are the same, whether
     an outcome decides them, and for new draws of the treatments, the outcomes as they are, each difference over its own standard
@@ -62,30 +76,39 @@ def draw(weights, count, y, rest, gain, w, e, groups, draws, seed):
     `rest`: the outcomes `y` less their predictions; `gain`: the predicted effects; `e`: each row's probability of treatment. An
     outcome is a value of `y` other than its arm's median. Groups that lie in one arm are drawn as a whole, and rows otherwise."""
     order = np.argsort(groups, kind="stable")
-    starts = np.r_[np.flatnonzero(np.diff(groups[order], prepend=-1)), len(w)]
-    blocks = [starts[at:at + BLOCK + 1] for at in range(0, len(starts) - 1, BLOCK)]
+    group_starts = np.r_[np.flatnonzero(np.diff(groups[order], prepend=-1)), len(w)]
     whole = not np.any((np.bincount(groups, w) > 0) & (np.bincount(groups, 1 - w) > 0))
     times = 1 / e, 1 / (1 - e)
     arms = w * times[0], (1 - w) * times[1]
     outcome = y != np.where(w == 1, np.median(y[w == 1]), np.median(y[w == 0]))
-    rows_of = [order[b[0]:b[-1]] for b in blocks]
-    mean = [sum(weights(rows) @ (rest * arm)[rows] for rows in rows_of) / arm.sum() for arm in arms]
-    level = sum(weights(rows) @ gain[rows] for rows in rows_of) / len(w)
+    same, decided, level, mean = True, False, 0.0, [0.0, 0.0]
+    for at in range(0, len(w), BLOCK):
+        rows = order[at:at + BLOCK]
+        a = weights(rows)
+        same, decided = same & np.all(a == 0, axis=1), decided | np.any((a != 0) & outcome[rows], axis=1)
+        level = level + a @ gain[rows] / len(w)
+        mean = [m + a @ (rest * arm)[rows] / arm.sum() for m, arm in zip(mean, arms)]
+
+    def gains(rows, a):
+        return (a * gain[rows] - level[:, None]) / len(w)
+
+    def errors(rows):
+        a = weights(rows)
+        return gains(rows, a) + sum(sign * (a * rest[rows] - m[:, None]) * arm[rows] / arm.sum()
+                                    for sign, m, arm in zip((1, -1), mean, arms))
+
+    def parts(rows):
+        a = weights(rows)
+        x = np.vstack([a * rest[rows], np.ones(len(rows))])
+        return np.vstack([gains(rows, a), x * times[0][rows], x * times[1][rows]])
+
+    square = sum(np.sum(block**2, axis=1) for _, block in unit_sums(errors, order, group_starts))
     rng = np.random.default_rng([20261115, 5, seed])
-    same, decided, square, spread, sums = True, False, 0.0, 0.0, [np.zeros((draws, 3 * count + 2)) for _ in arms]
-    for block, rows in zip(blocks, rows_of):
-        first, a = block[:-1] - block[0], weights(rows)
-        units = first if whole else np.arange(len(rows))
-        same = same & np.all(a == 0, axis=1)
-        decided = decided | np.any((a != 0) & outcome[rows], axis=1)
-        x, gains = a * rest[rows], (a * gain[rows] - level[:, None]) / len(w)
-        own = gains + sum(sign * (x - m[:, None]) * arm[rows] / arm.sum() for sign, m, arm in zip((1, -1), mean, arms))
-        square = square + np.sum(np.add.reduceat(own, first, axis=1)**2, axis=1)
-        spread = spread + np.sum(np.add.reduceat(gains, units, axis=1)**2, axis=1)
-        x = np.vstack([x, np.ones(len(rows))])
-        chosen = (rng.random((draws, len(units)), dtype=np.float32) < e[rows][units]).astype(np.float32)
-        for total, kept, time in zip(sums, (chosen, 1 - chosen), times):
-            u = np.add.reduceat(x * time[rows], units, axis=1).T
+    spread, sums = 0.0, [np.zeros((draws, 3 * count + 2)) for _ in arms]
+    for first, block in unit_sums(parts, order, group_starts if whole else np.arange(len(w) + 1)):
+        spread = spread + np.sum(block[:count]**2, axis=1)
+        chosen = (rng.random((draws, len(first)), dtype=np.float32) < e[first]).astype(np.float32)
+        for total, kept, u in zip(sums, (chosen, 1 - chosen), (block[count:2 * count + 1].T, block[2 * count + 1:].T)):
             total += kept @ np.hstack([u, u**2, u[:, :-1] * u[:, -1:]]).astype(np.float32)
     value, variance = 0.0, spread
     for sign, total in zip((1, -1), sums):

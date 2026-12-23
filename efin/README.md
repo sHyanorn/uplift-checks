@@ -4,10 +4,10 @@ The code of the second registered study, [`PREREGISTRATION.md`](PREREGISTRATION.
 
 ## Environments
 
-- The study's environment, for the data step, B, C, D, the statistics and the read: `ranking/uv.lock` with `uplift-compare` from `compare/` (Section 12).
+- The study's environment, for the data step, B, C, D, the statistics and the read: `ranking/uv.lock` with `uplift-compare` 0.3.0, the last version that gives the intervals of the registration (Section 12; D029 in `DECISIONS.md` changed them).
 
   ```
-  cd ranking && uv sync --locked && uv pip install --no-deps -e ../compare
+  cd ranking && uv sync --locked && uv pip install --no-deps uplift-compare==0.3.0
   ```
 
 - The authors' environment, for A: Python 3.8.20, torch 1.13.1+cpu, scikit-uplift 0.5.1, numpy 1.24.4, pandas 2.0.3, scikit-learn 1.3.2, matplotlib 3.7.5, with the other packages pinned in [`authors-environment.txt`](authors-environment.txt). `uplift_efin.authors.check()` stops under any other version of the first seven.

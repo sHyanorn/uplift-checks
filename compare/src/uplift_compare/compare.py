@@ -39,11 +39,13 @@ def _column(data, name, role):
     return data[name]
 
 
+def _shown(value):
+    return repr(value) if isinstance(value, str) else str(value)
+
+
 def _first_bad(values, bad, role, name, expected):
     i = int(np.argmax(bad))
-    value = values.iloc[i]
-    shown = repr(value) if isinstance(value, str) else str(value)
-    raise ValueError(f"{role} column {name!r} has value {shown} at row {i}; expected {expected}")
+    raise ValueError(f"{role} column {name!r} has value {_shown(values.iloc[i])} at row {i}; expected {expected}")
 
 
 def _binary(data, name, role):
@@ -134,7 +136,8 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
     workers map the ranked scores from files in a temporary directory of the call, which is removed when the call
     returns or raises and left behind when the process is killed by a signal. `propensity`:
     optional column of each row's probability of treatment, which weights the rows in the eight own versions; the
-    library versions, which take no weights, are then left out. Without it every row is taken to have had the same
+    library versions, which take no weights, are then left out. If every group lies in one arm, the groups were treated as a
+    whole, and the rows of each need one probability. Without the column every row is taken to have had the same
     probability, and compare() stops when the treated share differs between the deciles of a model's score
     (`resample.share_test`, p below SHARE_LEVEL over the number of models) or there are fewer groups than deciles.
     `primary`: optional name of one of the eight own versions, chosen before the results are seen; the output then
@@ -200,6 +203,11 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
     n_groups = int(groups.max()) + 1
     if n_groups < 2:
         raise ValueError(f"at least two resampling groups are needed; got {n_groups}")
+    if e is not None and draws.alike(w, groups).all() and not (one := draws.alike(e, groups)).all():
+        of = groups == np.argmin(one)
+        raise ValueError(f"group {_shown(data[group].iloc[int(np.argmax(of))])} of column {group!r} needs one probability of treatment, "
+                         f"and its rows have from {e[of].min()} to {e[of].max()} in propensity column {propensity!r}: no group has treated "
+                         "and control rows, so each was treated as a whole")
     level = SHARE_LEVEL / len(names)
     for m in names if e is None else []:
         shares, p = resample.share_test(scores[m][0], w, groups)

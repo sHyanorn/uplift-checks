@@ -9,6 +9,7 @@ from .metrics import tie_blocks
 
 DRAWS = 5  # new draws of the treatments per half-sample replicate
 BLOCK = 2048  # the most rows, and groups, held at a time, which bounds the memory whatever the groups
+HELD = 64  # the most draws of a block held at a time, which bounds it whatever the replicates
 # how a version weights the rows (Placed.weight) and which outcomes it takes: less their arm's mean, or as they are
 FORMS = {"places": ("V2*", "V3", "V4", "V5", "V9", "V10"), "places, outcomes as they are": ("V6",), "sums of 1 / k": ("V11",)}
 FORM = {version: form for form, versions in FORMS.items() for version in versions}
@@ -65,6 +66,33 @@ def unit_sums(values, order, starts):
         yield order[block[:-1]], total
 
 
+def alike(x, groups):
+    """Whether the rows of each group have one value of `x`, up to rounding."""
+    mean = np.bincount(groups, x) / np.bincount(groups)
+    return np.bincount(groups, np.abs(x - mean[groups]) > 1e-9) == 0
+
+
+def treatments(rng, e, draws):
+    """New draws of the treatments of units with the probabilities `e`, HELD draws at a time: which draws, and an array (draw, unit)."""
+    for at in range(0, draws, HELD):
+        some = slice(at, min(at + HELD, draws))
+        yield some, (rng.random((some.stop - at, len(e)), dtype=np.float32) < e).astype(float)
+
+
+def treatments_by_group(rng, e, draws, parts, rows):
+    """New draws of the treatments of the rows of groups of one size, HELD draws at a time: which draws, and by arm the sums of
+    `parts`, an array (group, draw, value). `rows`: an array (group, row), of at most BLOCK rows or of one group."""
+    for at in range(0, draws, HELD):
+        some, sums = slice(at, min(at + HELD, draws)), [0.0, 0.0]
+        for low in range(0, rows.shape[1], BLOCK):
+            if at == 0 or rows.shape[1] > BLOCK:  # the values of a larger group are not kept for the next draws
+                block = rows[:, low:low + BLOCK]
+                values = [x.reshape(-1, *block.shape).transpose(1, 2, 0) for x in parts(block.ravel())]
+            drawn = (rng.random((some.stop - at, *block.shape), dtype=np.float32) < e[block]).astype(float).transpose(1, 0, 2)
+            sums = [total + arm @ x for total, arm, x in zip(sums, (drawn, 1 - drawn), values)]
+        yield some, sums
+
+
 def draw(weights, count, y, rest, gain, w, e, groups, draws, seed):
     """For `count` differences between two ways to treat the rows: their standard errors, whether the two sides are the same, whether
     an outcome decides them, and for new draws of the treatments, the outcomes as they are, each difference over its own standard
@@ -74,10 +102,13 @@ def draw(weights, count, y, rest, gain, w, e, groups, draws, seed):
     difference of its weights in a version. A difference is the mean of weight times `rest` over the treated rows, each row counted
     1 / e times, less that over the control rows, counted 1 / (1 - e) times, plus the mean of weight times `gain` over all rows.
     `rest`: the outcomes `y` less their predictions; `gain`: the predicted effects; `e`: each row's probability of treatment. An
-    outcome is a value of `y` other than its arm's median. Groups that lie in one arm are drawn as a whole, and rows otherwise."""
+    outcome is a value of `y` other than its arm's median. A group that lies in one arm and has one probability is drawn as a whole,
+    and the rows of the others one by one. A standard error sums over the groups, and only that of the data has the part of `gain`,
+    which a draw leaves as it is."""
     order = np.argsort(groups, kind="stable")
-    group_starts = np.r_[np.flatnonzero(np.diff(groups[order], prepend=-1)), len(w)]
-    whole = not np.any((np.bincount(groups, w) > 0) & (np.bincount(groups, 1 - w) > 0))
+    size = np.bincount(groups)
+    starts = np.r_[0, np.cumsum(size)]
+    whole = alike(w, groups) & alike(e, groups)
     times = 1 / e, 1 / (1 - e)
     arms = w * times[0], (1 - w) * times[1]
     outcome = y != np.where(w == 1, np.median(y[w == 1]), np.median(y[w == 0]))
@@ -89,36 +120,44 @@ def draw(weights, count, y, rest, gain, w, e, groups, draws, seed):
         level = level + a @ gain[rows] / len(w)
         mean = [m + a @ (rest * arm)[rows] / arm.sum() for m, arm in zip(mean, arms)]
 
-    def gains(rows, a):
-        return (a * gain[rows] - level[:, None]) / len(w)
-
     def errors(rows):
         a = weights(rows)
-        return gains(rows, a) + sum(sign * (a * rest[rows] - m[:, None]) * arm[rows] / arm.sum()
-                                    for sign, m, arm in zip((1, -1), mean, arms))
+        return (a * gain[rows] - level[:, None]) / len(w) + sum(sign * (a * rest[rows] - m[:, None]) * arm[rows] / arm.sum()
+                                                                for sign, m, arm in zip((1, -1), mean, arms))
 
     def parts(rows):
-        a = weights(rows)
-        x = np.vstack([a * rest[rows], np.ones(len(rows))])
-        return np.vstack([gains(rows, a), x * times[0][rows], x * times[1][rows]])
+        x = np.vstack([weights(rows) * rest[rows], np.ones(len(rows))])
+        return x * times[0][rows], x * times[1][rows]
 
-    square = sum(np.sum(block**2, axis=1) for _, block in unit_sums(errors, order, group_starts))
+    square = sum(np.sum(block**2, axis=1) for _, block in unit_sums(errors, order, starts))
     rng = np.random.default_rng([20261115, 5, seed])
-    spread, sums = 0.0, [np.zeros((draws, 3 * count + 2)) for _ in arms]
-    for first, block in unit_sums(parts, order, group_starts if whole else np.arange(len(w) + 1)):
-        spread = spread + np.sum(block[:count]**2, axis=1)
-        chosen = (rng.random((draws, len(first)), dtype=np.float32) < e[first]).astype(float)
-        for total, u in zip(sums, (block[count:2 * count + 1].T, block[2 * count + 1:].T)):
-            total += chosen @ np.hstack([u, u**2, u[:, :-1] * u[:, -1:]])
-            np.subtract(1, chosen, out=chosen)  # the control rows after the treated ones
-    value, variance = 0.0, spread
-    for sign, total in zip((1, -1), sums):
-        x, n, x2, n2, xn = np.split(total, [count, count + 1, 2 * count + 1, 2 * count + 2], axis=1)
+    # In each draw a group has, in each arm, x and n: the sums over its rows there of the weighted outcomes, for each difference, and of
+    # the weights. sums: by arm, the sums over the groups of x, n, x^2, n^2 and x n. both: those of x1 x0, n1 n0, x1 n0 and x0 n1.
+    sums, both = [np.zeros((draws, 3 * count + 2)) for _ in arms], np.zeros((draws, 3 * count + 1))
+    stacked = lambda rows: np.vstack(parts(rows))
+    for first, block in unit_sums(stacked, order[np.repeat(whole, size)], np.r_[0, np.cumsum(size[whole])]):
+        values = [np.hstack([x, x**2, x[:, :-1] * x[:, -1:]]) for x in (block[:count + 1].T, block[count + 1:].T)]
+        for some, drawn in treatments(rng, e[first], draws):
+            for total, x in zip(sums, values):
+                total[some] += drawn @ x
+                np.subtract(1, drawn, out=drawn)  # the control rows after the treated ones
+    products = lambda a, b: [np.einsum("gdk,gdk->dk", a, b), np.einsum("gdk,gd->dk", a[..., :-1], b[..., -1])]
+    for length in np.unique(size[~whole]):  # the groups of one size together, as many as have rows and sums for a block
+        first, step = starts[:-1][~whole & (size == length)], max(1, BLOCK // max(length, 2 * count + 2))
+        for at in range(0, len(first), step):
+            rows = order[first[at:at + step, None] + np.arange(length)]
+            for some, x in treatments_by_group(rng, e, draws, parts, rows):
+                for total, a in zip(sums, x):
+                    total[some] += np.hstack([a.sum(axis=0), *products(a, a)])
+                both[some] += np.hstack([*products(*x), products(*x[::-1])[1]])
+    (x1, n1, *_), (x0, n0, *_) = of_arm = [np.split(total, [count, count + 1, 2 * count + 1, 2 * count + 2], axis=1) for total in sums]
+    for n in n1, n0:
         n[n == 0] = np.nan  # a draw that leaves an arm empty has no difference and counts as 0
-        value = value + sign * x / n
-        variance = variance + (x2 - 2 * x / n * xn + (x / n)**2 * n2) / n**2
+    variance = sum((x2 - 2 * x / n * xn + (x / n)**2 * n2) / n**2 for x, n, x2, n2, xn in of_arm)
+    x1x0, n1n0, x1n0, x0n1 = np.split(both, [count, count + 1, 2 * count + 1], axis=1)
+    variance -= 2 * (x1x0 - x0 / n0 * x1n0 - x1 / n1 * x0n1 + x1 / n1 * x0 / n0 * n1n0) / (n1 * n0)
     live = variance > 1e-12 * np.nanmax(variance, axis=0)  # below it the rounding of the sums
-    t = np.divide(value, np.sqrt(np.where(live, variance, 1)), out=np.zeros_like(value), where=live)
+    t = np.divide(x1 / n1 - x0 / n0, np.sqrt(np.where(live, variance, 1)), out=np.zeros_like(variance), where=live)
     return np.sqrt(square), same, decided, t
 
 

@@ -1,15 +1,11 @@
-"""Checks of a file's rows before its models are compared: rows that belong to one customer, rows that repeat others, and a treated share
-that differs between the parts of the test (DECISIONS.md D033 and D034)."""
+"""The check of a file's rows before its models are compared: rows that belong to one customer, and rows that repeat others (DECISIONS.md
+D033)."""
 
 import numpy as np
 import pandas as pd
 
-from .resample import f_tail
-
-LEVEL = 1e-6  # the chance at which rows treated one by one look like rows of one customer, or a constant treated share like one that drifts
+LEVEL = 1e-6  # the chance at which rows treated one by one look like rows of one customer
 CUSTOMERS = 0.1  # the part of the rows that have another row's scores from which on the call stops
-DRIFT = 0.1  # the smallest range of treated shares between the values of a column that is named
-VALUES, ROWS = range(3, 101), 100  # how many values a column of parts has, and the rows of a value from which on its share counts
 
 
 def _codes(columns, rows):
@@ -55,39 +51,3 @@ def repeated(data, scores, w, e):
         return (f"{copies:,} row{' repeats' if copies == 1 else 's repeat'} an earlier row in every column. If they are copies, delete them, as each "
                 "counts as another person"), False
     return None, False
-
-
-def drifts(data, named, w, e, groups):
-    """In words, each column outside `named` between whose values the treated share, less the rows' probabilities `e`, differs by more than
-    chance and by at least DRIFT. A column that only tells the treated rows from the others, such as the name of the group, is left out."""
-    found, own, alone = [], w - e, groups.max() + 1 == len(w)
-    for column in data.columns:
-        if column in named:
-            continue
-        try:
-            code, values = pd.factorize(data[column])
-        except TypeError:
-            continue
-        if len(values) not in VALUES:
-            continue
-        size = np.bincount(code[code >= 0], minlength=len(values))
-        of = np.flatnonzero(size >= ROWS)
-        inside = np.isin(code, of)
-        treated = np.bincount(code[inside], w[inside], len(values))[of] / size[of]
-        if len(of) < 2 or np.isin(treated, (0, 1)).all():
-            continue
-        apart = np.bincount(code[inside], own[inside], len(values))[of] / size[of]
-        if np.ptp(apart) < DRIFT:
-            continue
-        # the sums of w - e over the groups in each part, whose squares give the variance of the part's sum
-        part, sums, count = code[inside], own[inside], int(inside.sum())
-        if not alone:
-            cell, cells = np.unique(part.astype(np.int64) * len(w) + groups[inside], return_inverse=True)
-            part, sums, count = cell // len(w), np.bincount(cells, sums), len(np.unique(groups[inside]))
-        variance = np.bincount(part, sums**2, len(values))[of]
-        x = np.divide((apart * size[of]) ** 2, variance, out=np.zeros(len(of)), where=variance > 0).sum()
-        if count > len(of) and f_tail(x / (len(of) - 1), len(of) - 1, count - len(of)) < LEVEL:
-            low, high = (int(of[k]) for k in (np.argmin(treated), np.argmax(treated)))
-            found.append(f"the treated share differs between the values of column {column!r}, from {100 * treated.min():.0f}% ({values[low]}) to "
-                         f"{100 * treated.max():.0f}% ({values[high]})")
-    return found

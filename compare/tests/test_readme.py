@@ -298,7 +298,7 @@ def test_the_sizes_the_customers_and_the_strata_have_the_numbers_of_their_record
     of = record("simulation/strata.json")
     way = lambda name, effect: [c for c in of["cells"] if (c["way"], c["effect"]) == (name, effect)]
     assert of["beyond it"] == of["stopped too often"] == [] and len(way("strata", False)) == 7
-    without, with_it = ([100 * c["any wrong"] for c in way(name, False)] for name in ("nothing", "strata"))
+    without, with_it = ([100 * c["wrong"]["against"] for c in way(name, False)] for name in ("nothing", "strata"))
     table = max(100 * x for c in way("strata", False) for x in c["wrong"].values())
     right = [sum(c["right"] for c in way(name, True)) for name in ("strata", "true probability")]
     gives(paragraph(CHECKS, "- Parts with").replace("20%, 40%, 60% and 80%", ""),

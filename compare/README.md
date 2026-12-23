@@ -86,8 +86,8 @@ A header row and one row per person:
 | `--treatment` | 0 or 1 in every row |
 | `--outcome` | 0 or 1, or [any number](https://github.com/sHyanorn/uplift-checks/blob/main/compare/docs/reference.md#real-valued-outcomes), such as a margin or spend, in every row |
 | `--model NAME=COL[,COL...]` | the model's scores, larger for those to treat first, in one column per training seed. A verdict needs the same sign in all of them |
-| `--group` | the customer, when one has several rows, such as visits. Without it some verdict was wrong in 24.2% of simulated tests without an effect, and with it in 10.1% |
-| `--strata` | the week, campaign or country, when each had a treated share of its own. Without it some verdict was wrong in up to @sn@ of such tests without an effect, and with it in up to @ss@ |
+| `--group` | the customer, when one has several rows, such as visits. Without it some verdict of three tables was wrong in 24.2% of simulated tests without an effect, and with it in 10.1% |
+| `--strata` | the week, campaign or country, when each had a treated share of its own. Without it verdicts on treating a share were wrong in up to 56.3% of such tests without an effect, and with it in up to 4.9% |
 | `--propensity` | each person's probability of treatment, when neither of these gives it |
 | `--mu0`, `--mu1` | optional: the outcome predicted without and with treatment by models fitted on other data, which can narrow the intervals of `--top` |
 
@@ -101,7 +101,7 @@ The command stops when rows with the same scores were treated alike, as those of
 - In 96 kinds of simulated tests, 5% to 95% treated, some verdict of a table was wrong in up to 7.2% of the trials, the worst of 157 tables, and half had at most 4.5%. With 80% to 95% treated few verdicts are possible: more people in the smaller group bring more.
 - When the treatment changes the shape of the amounts and leaves their mean, as when fewer buy more, verdicts on shares are wrong more often: in 6.7% of 1,500 trials with half the purchases at twice the amount, in 23.8% with most amounts smaller and a few very large.
 - When a few rows hold most of the outcome's total, the values describe those rows. Look at the largest outcomes first.
-- The command does not see a treated share that drifts, as over weeks, or probabilities of treatment that differ, when no score follows them. The verdicts on shares are then wrong: name `--strata` or `--propensity`.
+- The command does not see a treated share that drifts, as over weeks, or probabilities of treatment that differ, when no score follows them. The verdicts on shares are then often wrong: name `--strata` or `--propensity`.
 - At 1,000,000 rows and two models under V3 it takes about 7 minutes in one process. After the first 1% it prints the time left, without the last minute.
 
 ## More

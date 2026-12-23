@@ -1,0 +1,41 @@
+{
+ "software": {
+  "uplift-compare": "0.5.0",
+  "numpy": "2.5.5",
+  "pandas": "3.1.2",
+  "python": "3.14.6"
+ },
+ "tests": 100,
+ "tables": [
+  {
+   "models": 2,
+   "shares": [
+    0.3
+   ],
+   "rows": 5,
+   "critical values with the row over those without": 1.0311581215072991
+  },
+  {
+   "models": 2,
+   "shares": [
+    0.1,
+    0.3,
+    0.5
+   ],
+   "rows": 13,
+   "critical values with the row over those without": 1.0089960748192122
+  },
+  {
+   "models": 3,
+   "shares": [
+    0.1,
+    0.3,
+    0.5,
+    0.7,
+    0.9
+   ],
+   "rows": 31,
+   "critical values with the row over those without": 1.0004518008943775
+  }
+ ]
+}

@@ -82,15 +82,12 @@ def named(row):
     return "everybody" if row["a"] == "everybody" else f"the top {100 * row['share']:g}% by {row['a']}"
 
 
-def size(out, row):
-    """The size of the next test for a row, and the difference it finds: the first of `detect`, or the row's own if that takes more people
-    than this test had; or None."""
-    if row["few"]:
-        return None
-    if row["to detect"]:
-        return row["to detect"][0]["size"], row["to detect"][0]["difference"]
-    n = needed(out["groups"], row["MDD_sim"], row["difference"]) if row["difference"] else 0
-    return (n, abs(row["difference"])) if n > out["groups"] else None
+def measured(out, row):
+    """The row's own difference, rounded as it is printed, and the size of a test that finds it; or None if this test is as large, or the
+    row has no interval. A measured difference tends to be too high, and the size then too small."""
+    x = abs(float(f"{row['difference']:.3g}"))
+    n = 0 if row["few"] or not x else needed(out["groups"], row["MDD_sim"], x)
+    return (x, n) if n > out["groups"] else None
 
 
 def model_line(out):
@@ -104,8 +101,27 @@ def model_line(out):
     text = f"Model: the test does not tell {listed(first)} apart ({v})"
     if beaten:
         text += f", and {listed(beaten)} rank{'s' * (len(beaten) == 1)} people worse"
-    test = size(out, next(p for p in pairs if {p["a"], p["b"]} == set(best)))
-    return text + (f". A difference of {number(test[1])} takes a test of about {people(test[0])} people." if test else ".")
+    row = next(p for p in pairs if {p["a"], p["b"]} == set(best))
+    if row["few"]:
+        return f"{text}."
+    if row["to detect"]:
+        return f"{text}. A test of about {people(row['to detect'][0]['size'])} people finds a difference of {number(row['to detect'][0]['difference'])} in 80% of cases."
+    text += f". This test finds a difference of {number(row['MDD_sim'])} in 80% of cases"
+    if test := measured(out, row):
+        text += f"; the {number(test[0])} measured here takes about {people(test[1])} people, or more, as a measured difference tends to be too high"
+    return f"{text}."
+
+
+def next_test(out, row):
+    """How to go on with a larger test, from the row of the largest estimate."""
+    if row["to detect"]:
+        of = row["to detect"][0]
+        return f"- keep what you do now and test about {people(of['size'])} people, which finds a gain of {number(PER * of['difference'])} in 80% of cases;"
+    text = (f"- keep what you do now and run a larger test. This one finds a gain of {number(PER * row['MDD_sim'])} in 80% of cases. For the smallest gain per "
+            "person worth acting on, --detect gives the people it takes")
+    if row["difference"] > 0 and (test := measured(out, row)):
+        text += f": about {people(test[1])} for the {number(test[0])} measured here, and more in truth, as the largest estimate tends to be too high"
+    return f"{text};"
 
 
 def shares(out):
@@ -116,22 +132,20 @@ def shares(out):
         return ["Share: treat everybody. " + ("No share that is shown to pay has a larger estimate." if row["a"] == "everybody" else
                                               f"It earns more than {named(row)}, which earns more than nobody.")]
     if kind == "share":
-        other = beside(out, row)
+        other, everybody = beside(out, row), out["top"]["against"]["pairs"][-1]["separated"]
+        shown = {1: "that both pay", 0: "that this share pays, and not that everybody does", -1: "that this share pays and that everybody loses"}
         against = (f"and {gain(other)} more than treating everybody." if other["separated"] else
-                   f"and the test does not tell it from treating everybody: {gain(other)}.")
+                   f"and the test does not tell it from treating everybody: {gain(other)}. The test shows {shown[everybody]}.")
         also = [f"{100 * p['share']:g}%" for p in out["top"]["against"]["pairs"]
                 if (p["a"], p["b"], p["separated"]) == (row["a"], "nobody", 1) and p is not row and p["share"] < 1]
         return [f"Share: treat {named(row)}. It earns {gain(row)} more than treating nobody, {against}",
                 *([f"The top {listed(also)} by {row['a']} pay{'s' * (len(also) == 1)} too, and no row says which share is best."] if also else [])]
-    test, cost = size(out, row) if row["difference"] > 0 or row["to detect"] else None, out["top"]["cost"]
-    treat = named(row) if row["difference"] > 0 else "nobody"
-    largest = f"The largest estimate is that of {named(row)}: {gain(row)}" if row["difference"] > 0 else "No estimate is above 0"
+    cost, above = out["top"]["cost"], row["difference"] > 0
+    largest = f"The largest estimate is that of {named(row)}: {gain(row)}" if above else "No estimate is above 0"
     lost = f"{100 * LOST:.0f}% of the cost of everybody" + (f", here {number(PER * LOST * cost, 2)}," if cost else "")
-    keep = (f"and test about {people(test[0])} people: 80% of such tests find a gain of {number(PER * test[1])}, if there is one" if test else
-            "and run a larger test, whose size --detect gives for the smallest gain worth finding")
     earned = (f"In simulated tests as undecided as this one the largest estimate earned {100 * EARNED[0]:.0f}% to {100 * EARNED[1]:.0f}% of the best "
               f"plan's gain where the treatment had an effect, and lost up to {lost} where it had none")
-    return [f"Share: no share is shown to pay. {largest}. Two ways on:", f"- keep what you do now {keep};", f"- or treat {treat}. {earned}."]
+    return [f"Share: no share is shown to pay. {largest}. Two ways on:", next_test(out, row), f"- or treat {named(row) if above else 'nobody'}. {earned}."]
 
 
 def answer(out, outcome):

@@ -58,7 +58,7 @@ This installs the newest [release](https://github.com/sHyanorn/uplift-checks/rel
 | The rows say | The answer |
 |---|---|
 | a share is `a > b` against nobody | treat it; of several, the one with the largest estimate |
-| the same, and `no` against everybody | treat it; whether the people left out pay too is open |
+| the same, and `no` against everybody | treat it; the test does not say whether the people left out pay too |
 | the same, and `a < b` against everybody | treat everybody |
 | every row against nobody is `a < b` | treat nobody |
 | anything else | the test does not say: keep what you do and run a larger test, or treat the share with the largest estimate |
@@ -73,7 +73,7 @@ The last case is common, and both ways have a price. In simulated tests of 20,00
 
 ## How large the next test must be
 
-`--detect 0.01` adds to each row the number of people at which 80% of tests with the same treated share find a difference of 0.01 per person, or of 0.01 in V3. New simulated tests of that size found it in @dmin@ to @dmax@ of the cases. `--size 100000` gives the reverse, the difference that a test of 100,000 people finds.
+`--detect 0.01` adds to each row the number of people at which 80% of tests with the same treated share find a difference of 0.01 per person, or of 0.01 in V3. Take the smallest difference worth acting on, not the one you measured: the largest of many estimates is too high on average, and a test planned for it too small. New simulated tests of the size it gave found the difference in @dmin@ to @dmax@ of the cases. `--size 100000` gives the reverse, the difference that a test of 100,000 people finds.
 
 V3 and its detectable difference grow with the treated share, so divide both by it before you compare tests with different shares.
 

@@ -1,6 +1,7 @@
 """uplift-compare DATA.csv --treatment W --outcome Y --model NAME=COLUMN[,COLUMN...] ... [options]"""
 
 import argparse
+import csv
 import json
 import logging
 import os
@@ -9,7 +10,7 @@ from importlib import metadata
 
 import pandas as pd
 
-from .compare import REPLICATES, _first_other, compare
+from .compare import REPLICATES, _first_other, _names, compare
 from .metrics import OWN
 
 
@@ -56,13 +57,15 @@ def number(x):
     return "" if x is None else f"{x:.4g}"
 
 
-def table(out):
+def table(out, index=None):
+    """The result as text. `index`: the label of each row of the data, by default its number from 0."""
+    index = range(out["rows"]) if index is None else index
     lines = [f"{out['rows']} rows, {out['treated']} treated, {out['groups']} resampling groups, "
              f"{out['replicates']} replicates, seed {out['seed']}; V6 and V11 use "
              + ("AIPW scores" if out["outcome predictions"] else "IPW scores (no mu0, mu1)")
              + ("; rows weighted by their probability of treatment" if out["treatment probabilities"] else ""), ""]
     if "left out" in out:
-        lines.insert(1, f"Outcome with values other than 0 and 1 ({_first_other(out['first value other than 0 and 1'])}), "
+        lines.insert(1, f"Outcome with values other than 0 and 1 ({_first_other(out['first value other than 0 and 1'], index)}), "
                      "so left out: " + "; ".join(f"{v} ({reason})" for v, reason in out["left out"].items()))
     versions = list(out["values"])
     width = max(len(m) for m in out["models"] + ["model"])
@@ -110,6 +113,17 @@ def read(p, path, **options):
         p.error(f"{path} is not UTF-8 text; save it as UTF-8")
 
 
+def file_rows(path, rows):
+    """The row of the file that holds each of the `rows` rows of the data, the header being row 1 and a blank line a row, as a spreadsheet
+    counts them."""
+    with open(path, "rb") as f:
+        if sum(block.count(b"\n") for block in iter(lambda: f.read(1 << 20), b"")) in (rows, rows + 1):
+            return range(2, rows + 2)
+    with open(path, encoding="utf-8", newline="") as f:
+        at = [k for k, record in enumerate(csv.reader(f), 1) if len(record) > 1 or "".join(record).strip()]
+    return at[1:] if len(at) == rows + 1 else range(2, rows + 2)
+
+
 def main(argv=None):
     p = parser()
     args = p.parse_args(argv)
@@ -124,10 +138,12 @@ def main(argv=None):
     missing = [c for c in dict.fromkeys(needed) if c not in header]
     if missing:
         hint = "; its header row looks separated by semicolons, and the command reads columns separated by commas"
-        p.error(f"{args.data} has no column {missing[0]!r}" + (hint if any(";" in c for c in header) else ""))
-    data = read(p, args.data, usecols=list(dict.fromkeys(needed)))
+        p.error(f"{args.data} has no column {', '.join(map(repr, missing))}"
+                + (hint if any(";" in c for c in header) else f"; it has {_names(header)}"))
+    data = read(p, args.data, low_memory=False)
     if data.empty:
         p.error(f"{args.data} has a header row and no rows below it")
+    data.index = file_rows(args.data, len(data))
     log, progress = logging.getLogger("uplift_compare"), logging.StreamHandler(sys.stderr)  # the time left
     level = log.level
     log.addHandler(progress)
@@ -140,7 +156,7 @@ def main(argv=None):
     finally:
         log.removeHandler(progress)
         log.setLevel(level)
-    print(json.dumps(out, indent=1) if args.json else table(out))
+    print(json.dumps(out, indent=1) if args.json else table(out, data.index))
 
 
 if __name__ == "__main__":

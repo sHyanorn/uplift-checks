@@ -1,0 +1,142 @@
+"""The checks of a file's rows (DECISIONS.md D033 and D034) and the treated share of each part of a test."""
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from uplift_compare import checks, compare
+from uplift_compare.example import example
+
+MODELS = {"A": "a", "B": "b"}
+
+
+def run(data, **options):
+    return compare(data, "w", "y", MODELS, **({"replicates": 20, "primary": "V3"} | options))
+
+
+def visits(seed=0, people=1500, each=3, by_person=True, treated=0.5):
+    """People with several rows and the same scores in each, treated once for all of them or row by row."""
+    r = np.random.default_rng(seed)
+    person = np.repeat(np.arange(people), each)
+    w = (r.random(people) < treated)[person] if by_person else r.random(len(person)) < treated
+    return pd.DataFrame({"w": w.astype(int), "y": (r.random(len(person)) < 0.1).astype(int), "a": r.normal(size=people)[person],
+                         "b": r.normal(size=people)[person], "customer": person, "visit": r.random(len(person))})
+
+
+def test_customers_with_several_rows_stop_the_call_and_are_named_first():
+    data = visits()
+    with pytest.raises(ValueError, match=r"^4,500 of the 4,500 rows have the same scores as another row, and rows with the same scores were nearly "
+                                         r"always treated alike: of 1,500 such sets 0 have both treated and control rows, where rows treated one by "
+                                         r"one would give about 1,12[45]\. Does one customer have several rows, .*--group"):
+        run(data)
+    with pytest.raises(ValueError, match="Does one customer have several rows"):
+        run(data.assign(e=0.5), propensity="e")  # the way that gave wrong verdicts
+    assert run(data, group="customer")["notes"] == []
+
+
+def test_rows_of_a_customer_that_were_treated_on_their_own_and_scores_of_few_values_run():
+    assert run(visits(by_person=False))["notes"] == []
+    coarse = visits(each=1, people=4000)
+    assert run(coarse.assign(a=coarse["a"].round(1), b=np.sign(coarse["b"])))["notes"] == []
+
+
+def test_a_few_rows_of_customers_are_a_note():
+    data = pd.concat([visits(1, 5000, 1), visits(2, 60, 2)], ignore_index=True)
+    note, = run(data)["notes"]
+    assert note.startswith("120 of the 5,120 rows have the same scores as another row") and "(--group)" in note
+
+
+@pytest.mark.parametrize("mixed, expected, alike", [(0, 13, False), (0, 14, True), (500, 1000, True), (501, 1000, False), (15, 50, True), (20, 50, False)])
+def test_the_sets_count_as_treated_alike_when_chance_gives_twice_as_many_mixed_ones(mixed, expected, alike):
+    assert checks.treated_as_one({"mixed": mixed, "expected": expected}) == alike
+
+
+def test_the_expected_number_of_mixed_sets_takes_each_row_s_probability():
+    w, e = np.array([1, 0, 1, 1, 0, 0]), np.array([0.5, 0.5, 0.9, 0.8, 0.2, 0.1])
+    s = checks.sets([np.array([1.0, 1, 2, 2, 2, 3])], w, e)
+    assert s == {"rows": 5, "sets": 2, "mixed": 2, "expected": pytest.approx(0.5 + 1 - 0.9 * 0.8 * 0.2 - 0.1 * 0.2 * 0.8)}
+
+
+def test_copies_are_a_note_and_rows_that_happen_to_be_equal_are_not():
+    data = visits(3, 3000, 1)
+    twice = pd.concat([data, data.iloc[:7]], ignore_index=True)
+    assert run(twice)["notes"] == ["7 rows repeat an earlier row in every column. If they are copies, delete them, as each counts as another person"]
+    coarse = data.assign(a=np.sign(data["a"]), b=np.sign(data["b"])).drop(columns=["customer", "visit"])
+    assert coarse.duplicated().sum() > 2000 and run(coarse)["notes"] == []
+    assert run(coarse.assign(mail=np.where(coarse["w"] == 1, "sent", "not sent")))["notes"] == []  # a column that repeats the treatment
+
+
+def weeks(shares, seed=0, rows=2000, level=(0.05, 0.1, 0.15, 0.2)):
+    """Weeks with a treated share and a rate of buying of their own, and no effect."""
+    r = np.random.default_rng(seed)
+    week = np.repeat(np.arange(len(shares)), rows)
+    n = len(week)
+    return pd.DataFrame({"w": (r.random(n) < np.array(shares)[week]).astype(int), "y": (r.random(n) < np.array(level)[week]).astype(int),
+                         "a": r.normal(size=n), "b": r.normal(size=n), "week": week + 1, "order": r.random(n)})
+
+
+DRIFT = (0.2, 0.4, 0.6, 0.8)
+
+
+def test_a_treated_share_that_drifts_is_named_and_the_strata_take_each_part_s_own():
+    data = weeks(DRIFT)
+    out = run(data, top=[0.2, 0.8])
+    note, = out["notes"]
+    share = data.groupby("week")["w"].mean()
+    assert note.startswith(f"the treated share differs between the values of column 'week', from {100 * share[1]:.0f}% (1) to {100 * share[4]:.0f}% (4). ")
+    assert "--strata" in note and out["top"]["against"]["pairs"][-1]["separated"] == 1  # wrong, as nothing has an effect
+    own = run(data, top=[0.2, 0.8], strata="week")
+    assert own["notes"] == [] and own["strata"] == {str(k): x for k, x in share.items()}
+    assert not any(p["separated"] for p in own["top"]["against"]["pairs"])
+    given = run(data.assign(e=share[data["week"]].to_numpy()), top=[0.2, 0.8], propensity="e")
+    assert {k: v for k, v in own.items() if k != "strata"} == given
+
+
+def test_everybody_with_strata_is_the_mean_of_the_parts():
+    data = weeks(DRIFT)
+    means = data.groupby(["week", "w"])["y"].mean().unstack()
+    assert run(data, top=[0.5], strata="week")["top"]["everybody"] == pytest.approx((means[1] - means[0]).mean(), abs=1e-12)
+
+
+def test_a_column_that_does_not_set_the_share_gives_no_note():
+    data = weeks((0.5, 0.5, 0.5, 0.5))
+    r = np.random.default_rng(1)
+    data = data.assign(group=np.where(data["w"] == 1, r.choice(["mail A", "mail B"], len(data)), "none"), bought=data["y"],
+                       small=np.where(data.index < 150, data["w"] + 5, 0), country=r.choice(list("abc"), len(data)), row=np.arange(len(data)))
+    assert run(data)["notes"] == []
+    slight = weeks((0.46, 0.49, 0.51, 0.54), rows=20_000)
+    assert run(slight)["notes"] == []  # 8 points
+
+
+def test_the_share_of_a_column_counts_customers_and_not_rows():
+    """Four weeks of 30 customers with 100 rows each: their shares differ by chance, and more than those of rows would."""
+    r = np.random.default_rng(8)
+    customer = np.repeat(np.arange(120), 100)
+    data = pd.DataFrame({"w": (r.random(120) < 0.5)[customer].astype(int), "a": r.normal(size=len(customer)), "b": r.normal(size=len(customer)),
+                         "y": r.integers(0, 2, len(customer)), "customer": customer, "week": customer // 30})
+    share = data.groupby("week")["w"].mean()
+    assert np.ptp(share) > checks.DRIFT
+    assert run(data, group="customer")["notes"] == [] and len(run(data.drop(columns="customer"))["notes"]) == 1
+
+
+def test_a_score_that_follows_the_week_stops_the_call_and_the_strata_let_it_run():
+    data = weeks(DRIFT)
+    data["a"] += 3 * data["week"]
+    with pytest.raises(ValueError, match=r"model A's score .*Does one customer have several rows\?.*Did the share differ between weeks, .*\(--strata\); "
+                                         r"the treated share differs between the values of column 'week', from .*\(--propensity\)$"):
+        run(data)
+    run(data, strata="week")
+    with pytest.raises(ValueError, match="Then name another column as the strata"):  # within the weeks the share follows the score too
+        run(data.assign(w=(data["a"] > 3 * data["week"]).astype(int)), strata="week")
+
+
+def test_a_customer_in_several_weeks_needs_the_week_of_its_treatment():
+    data = visits(4, 800, 4).assign(week=lambda d: np.tile([1, 2, 3, 4], 800))
+    data.loc[(data["week"] == 4) & (data["customer"] < 100), "week"] = 3
+    with pytest.raises(ValueError, match="group 0 of column 'customer' has rows in several parts of strata column 'week'"):
+        run(data, group="customer", strata="week")
+
+
+def test_columns_that_cannot_be_compared_are_left_out():
+    data = example(rows=1000)[["w", "y", "a0", "b0"]].rename(columns={"a0": "a", "b0": "b"})
+    assert run(data.assign(seen=[[k] for k in range(1000)]))["notes"] == []

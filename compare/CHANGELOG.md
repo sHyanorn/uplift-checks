@@ -4,7 +4,7 @@ Notable changes to `uplift-compare`, in the form of [Keep a Changelog](https://k
 
 ## [Unreleased]
 
-## [0.4.0] - DATE
+## [0.4.0] - 2026-12-23
 
 Version 0.4.0 gives verdicts that are wrong less often on skewed amounts and profits when one group is small, and when people had unequal chances of treatment. It also gives fewer verdicts there, and on purchases when most people are treated: an interval is now wider on the side where a few outcomes could have fallen by chance. Some verdicts change, most runs take longer, and two fields of the JSON change; follow the steps below.
 

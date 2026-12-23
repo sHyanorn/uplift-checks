@@ -8,7 +8,7 @@ PER = 1000  # people, in the words and in the command's table of the shares
 # What the largest estimate came to in the simulated tests of D031 that did not say which share to treat: the part of the best plan's gain
 # where the treatment had an effect, in the cell with the least and in that with the most, and the most lost where it had none, as a part of
 # the cost of treating everybody.
-EARNED, LOST = (0.78, 0.98), 0.14
+EARNED, LOST = (0.77, 0.91), 0.23
 
 
 def number(x, digits=3):

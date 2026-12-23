@@ -67,9 +67,9 @@ The last case is common, and both ways have a price. In simulated tests of 20,00
 
 | Way | Where the treatment had an effect, part of the best plan's gain | Where it had none, part of the cost of treating everybody |
 |---|---|---|
-| act only on `a > b` | visits @rv@, skewed amounts @ra@ | lost at most @rl@ |
-| the largest estimate, in every test | visits @lv@, skewed amounts @la@ | lost @ll@ |
-| the largest estimate, where the test did not say | @open@ | lost up to @lost@ |
+| act only on `a > b` | visits 51%, 96% and 86%, skewed amounts 0%, 19% and 12% | lost at most 0.2% |
+| the largest estimate, in every test | visits 92%, 96% and 93%, skewed amounts 77%, 85% and 81% | lost 2% to 23% |
+| the largest estimate, where the test did not say | 77% to 91% | lost up to 23% |
 
 ## How large the next test must be
 

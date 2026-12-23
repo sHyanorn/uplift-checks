@@ -6,7 +6,7 @@ Decides between uplift models on one randomised test set. It is for teams that s
 - how many people are worth treating at a given cost
 - how small a difference the test set can find
 
-It reads a CSV file with the treatment, the outcome and each model's scores. Each answer is a difference with a 95% interval, and the intervals of a table hold for all its rows at once. The code is copied from a pre-registered [study](https://github.com/sHyanorn/uplift-checks/blob/main/README.md), and a test requires the two to give equal values.
+It reads a CSV file with the treatment, the outcome and each model's scores. Each answer is a difference with a 95% interval, and the intervals of a table hold for all its rows at once. The code is copied from a pre-registered [study](https://github.com/sHyanorn/uplift-checks/blob/main/README.md), and a test requires equal values and standard errors of both. The intervals are its own.
 
 ## Install
 
@@ -14,7 +14,7 @@ It reads a CSV file with the treatment, the outcome and each model's scores. Eac
 pip install uplift-compare
 ```
 
-This installs the newest [release](https://github.com/sHyanorn/uplift-checks/releases); this page describes version 0.3.0. The package needs Python 3.11 or later, numpy and pandas.
+This installs the newest [release](https://github.com/sHyanorn/uplift-checks/releases); this page describes version 0.4.0. The package needs Python 3.11 or later, numpy and pandas.
 
 ## Compare models
 
@@ -45,7 +45,7 @@ B - C    0.008521   0.001383   0.005298    0.0117      a > b      holds   0.0039
 | `difference` | V3 of the first model minus V3 of the second. V3 is the area between a model's Qini curve and that of ranking at random: 0 is no better than random, larger is better |
 | `SE` | its standard error |
 | `low`, `high` | its 95% interval, which holds for the three pairs at once |
-| `separated` | the verdict. `a > b` or `a < b`: the interval excludes 0 and the seeds agree. `no`: the data do not tell the two apart, which does not show that they are equal. `few`: [too few or too uneven outcomes](https://github.com/sHyanorn/uplift-checks/blob/main/compare/README.md#a-small-control-group) for a verdict |
+| `separated` | the verdict. `a > b` or `a < b`: the interval excludes 0 and the seeds agree. `no`: the data do not tell the two apart, which does not show that they are equal. `few`: [no outcome decides](https://github.com/sHyanorn/uplift-checks/blob/main/compare/docs/reference.md#few-outcomes) the difference, or its SE is 0 |
 | `seed rule` | `holds` when every score column, one per training seed, gives the difference the same sign |
 | `MDD` | the smallest difference that a test of this pair alone finds in 80% of test sets |
 | `MDD_sim` | the same for the intervals of this table |
@@ -53,7 +53,7 @@ B - C    0.008521   0.001383   0.005298    0.0117      a > b      holds   0.0039
 
 A ranks better than B by 0.0027 [0.0007, 0.0047]. A test of the two alone finds a difference of 0.0024, and one of 0.00035 on a million rows.
 
-`--primary` names the statistic, one of [eight versions](https://github.com/sHyanorn/uplift-checks/blob/main/compare/docs/reference.md#versions). Choose it before you see the results: with four models that score noise, some pair was separated under at least one version in 10.5% of 400 simulated trials, against 3.0% to 7.5% under each alone. If no version was named before the run, read V3 ([D024](https://github.com/sHyanorn/uplift-checks/blob/main/DECISIONS.md)).
+`--primary` names the statistic, one of [eight versions](https://github.com/sHyanorn/uplift-checks/blob/main/compare/docs/reference.md#versions). Choose it before you see the results: with four models that score noise and the intervals of version 0.3.0, some pair was separated under at least one version in 10.5% of 400 simulated trials, against 3.0% to 7.5% under each alone. If no version was named before the run, read V3 ([D024](https://github.com/sHyanorn/uplift-checks/blob/main/DECISIONS.md)).
 
 Your file has a header row and one row per person:
 
@@ -90,22 +90,21 @@ A - everybody    0.9     0.01108  0.001908   0.005342   0.01678      a > b      
 - Treat about half: per person of the test set and after the cost, the top half by A's scores earns 0.040 [0.026, 0.053] more than treating nobody and 0.032 [0.019, 0.045] more than treating everybody. Against nobody that is 39.9 purchases per 1,000 people, with the interval [26.3, 53.4].
 - The shares 0.3, 0.7 and 0.9 also beat both. No interval compares two shares, so the table does not say that 0.5 is better than its neighbours.
 - At 0.1 the interval against everybody is [-0.014, 0.022]: the data do not tell a tenth from everybody.
-- Act on a share only if its row against nobody says `a > b`. In 1,000 simulated trials in which the treatment did nothing and cost money, the largest of 15 values was above 0 in 70.0% for revenue and 20.8% for visits, and some interval lay on the wrong side of 0 in 0.6% and 0.0%.
+- Act on a share only if its row against nobody says `a > b`. Where the treatment did nothing and cost money, the largest of 15 values was above 0 in 70.0% of 1,000 simulated trials for revenue and 20.8% for visits. In 1,000 more, some interval lay on the wrong side of 0 in 0.4% and 0.0%.
 
-The intervals hold for every model, share and comparison at once, since you choose after seeing all of them ([D025](https://github.com/sHyanorn/uplift-checks/blob/main/DECISIONS.md)), except in a row that is `few`.
+The intervals hold for every model, share and comparison at once, since you choose after seeing all of them ([D025](https://github.com/sHyanorn/uplift-checks/blob/main/DECISIONS.md)).
 
 ## A small control group
 
-`few` means that the outcomes behind a row are too few or too uneven for a verdict. When most people are treated, the control group holds few purchases, and by chance almost none or one very large amount. The interval then misses the truth on one side more often than it says. Above twice as often the verdict is `few`, and a note under the table names the row with [the number](https://github.com/sHyanorn/uplift-checks/blob/main/compare/docs/reference.md#few-outcomes). The same holds for a small treated group.
-
-In simulated trials some verdict of a table was wrong in up to 50.7% of the trials without this rule and in up to 6.7% with it. More rows bring more verdicts, and so does a larger small group. With revenue and a small control group, cap each amount at a value fixed before the test: a cap at three times the mean purchase left 23% of the right verdicts in place of 0.3%. The values are then those of capped amounts.
+When most people are treated, the control group holds few purchases, and by chance almost none or one very large amount. The interval is then wider on the side where a few outcomes could have fallen by chance. In 96 kinds of simulated tests, 5% to 95% treated, some verdict of a table at the shares or under V3 was wrong in up to 7.2% of the trials, the worst of 157 tables, and half had at most 4.5%. Version 0.3.0 reached 34.8%. With 80% to 95% treated, this version gave 83% as many right verdicts on purchases as 0.3.0 and 55% on skewed amounts. More people in the smaller group bring more verdicts.
 
 ## Limits
 
 - The intervals cover the sampling of the test rows. They do not cover retraining; the seed rule checks the sign of each difference over the score columns.
 - Without `--propensity` the command stops when the treated share differs between the deciles of a score. It cannot see unequal probabilities that are unrelated to the scores, and the rows against nobody and everybody are then wrong.
 - When a few rows hold most of the outcome's total, the values describe those rows. Look at the largest outcomes first.
-- Apart from the trials for `few`, the simulated trials had at least 4,000 rows, every row its own group and one probability of treatment, and the intervals of a table covered every true difference in 92.7% to 96.1% of them, lowest under V10 and V6 with a skewed amount ([checks](https://github.com/sHyanorn/uplift-checks/blob/main/compare/docs/reference.md#checks)).
+- In nine kinds of simulated tests of 10,000 or 20,000 people the intervals of a table covered every true difference in 94.1% to 96.7% of 1,000 trials ([checks](https://github.com/sHyanorn/uplift-checks/blob/main/compare/docs/reference.md#checks)).
+- When the treatment changes the shape of the amounts and leaves their mean, as when more people buy less or fewer buy more, verdicts against nobody and everybody are wrong more often: in 6.7% of 1,500 trials with half the purchases at twice the amount, in 23.8% with most amounts smaller and a few very large.
 - At 1,000,000 rows and two models under V3 the command takes about 7 minutes in one process. After the first 1% it prints the time left.
 
 ## More

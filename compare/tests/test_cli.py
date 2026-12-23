@@ -183,6 +183,11 @@ def test_a_bad_value_is_named_by_its_row_of_the_file(path, tmp_path, capsys, bla
     assert stops(file, capsys).endswith("outcome column 'y' has 1 value that is not a number, the first '$0.00' in row 10; every row needs a number")
 
 
+def test_a_table_of_one_difference_holds_for_itself(path, capsys):
+    cli.main([str(path), "--treatment", "w", "--outcome", "y", "--model", "A=a0", "--model", "B=b0", "--primary", "V3", "--replicates", "20"])
+    assert "\nModels by V3: with its 95% interval\npair   difference " in capsys.readouterr().out
+
+
 def test_propensity(path, tmp_path, capsys):
     data = pd.read_csv(path)
     p = np.where(data["a0"] > data["a0"].median(), 0.7, 0.3)
@@ -214,7 +219,9 @@ def test_real_valued_outcome(path, tmp_path, capsys):
     value = float(pd.read_csv(file)["y"].iloc[row])
     assert value not in (0, 1) and set(pd.read_csv(file)["y"].iloc[:row]) <= {0, 1}
     first = f"(the first is {value!r} in row {row + 2})"
-    assert out.splitlines()[1].startswith(
+    assert out.splitlines()[1].startswith(f"Outcome with values other than 0 and 1 {first}, so left out: V2*; V5")
+    cli.main([str(file), *ARGS, "--details"])
+    assert capsys.readouterr().out.splitlines()[1].startswith(
         f"Outcome with values other than 0 and 1 {first}, so left out: V2* (its perfect ranking needs an outcome of 0 "
         "or 1); V5 (it divides by q(1), which such an outcome can put near or below 0)")
     assert re.search(r"^pair +V4 +V6 +V9 +V10 +V11$", out, re.MULTILINE)
@@ -230,9 +237,7 @@ def test_a_stray_value_shows_with_a_named_version(path, tmp_path, capsys):
     data.assign(y=data["y"].where(data.index != 17, 2)).to_csv(file, index=False)
     cli.main([str(file), *ARGS, "--primary", "V6"])
     lines = capsys.readouterr().out.splitlines()
-    assert lines[1] == ("Outcome with values other than 0 and 1 (the first is 2 in row 19), so left out: V2* (its perfect "
-                        "ranking needs an outcome of 0 or 1); V5 (it divides by q(1), which such an outcome can put near "
-                        "or below 0)")
+    assert lines[1] == "Outcome with values other than 0 and 1 (the first is 2 in row 19), so left out: V2*; V5"
     assert lines[3].startswith("Models by V6: ")
     cli.main([str(file), *ARGS, "--primary", "V6", "--json"])
     printed = json.loads(capsys.readouterr().out)

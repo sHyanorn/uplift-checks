@@ -69,15 +69,15 @@ def number(x):
     return "" if x is None else f"{x:.4g}"
 
 
-def head(out, index):
-    """The first lines: the size of the test, and an outcome with values other than 0 and 1."""
+def head(out, index, details):
+    """The first lines: the size of the test, and an outcome with values other than 0 and 1, with the reasons in the details."""
     lines = [f"{out['rows']} rows, {out['treated']} treated, {out['groups']} resampling groups, "
              f"{out['replicates']} replicates, seed {out['seed']}; V6 and V11 use "
              + ("AIPW scores" if out["outcome predictions"] else "IPW scores (no mu0, mu1)")
              + ("; rows weighted by their probability of treatment" if out["treatment probabilities"] else "")]
     if "left out" in out:
-        lines.append(f"Outcome with values other than 0 and 1 ({_first_other(out['first value other than 0 and 1'], index)}), "
-                     "so left out: " + "; ".join(f"{v} ({reason})" for v, reason in out["left out"].items()))
+        lines.append(f"Outcome with values other than 0 and 1 ({_first_other(out['first value other than 0 and 1'], index)}), so left out: "
+                     + "; ".join(f"{v} ({reason})" if details else v for v, reason in out["left out"].items()))
     return lines
 
 
@@ -116,14 +116,14 @@ def verdicts(title, records, columns):
 
 def table(out, index=None, details=False):
     """The result as text, the answer in words last. `index`: the label of each row of the data, by default its number from 0."""
-    lines = head(out, range(out["rows"]) if index is None else index)
+    lines = head(out, range(out["rows"]) if index is None else index, details)
     lines += every_row(out) if details else verdict_rows(out)
     return "\n".join([*lines, *(["", *(f"Note: {text}." for text in out["notes"])] if out["notes"] else []), "", out["answer"]])
 
 
 def verdict_rows(out):
     """Every verdict: the version to read and the shares against nobody and everybody with their intervals, the others without."""
-    hold = lambda f: f"95% intervals that hold for all {len(f['pairs'])} differences at once"
+    hold = lambda f: f"95% intervals that hold for all {len(f['pairs'])} differences at once" if len(f["pairs"]) > 1 else "with its 95% interval"
     heads = lambda first, p, scale=1: [first, "low", "high", "separated", *(name for name, _ in planned(p, scale))]
     v = version(out)
     f, others = out["families"][v], [x for x in out["families"] if x != v]

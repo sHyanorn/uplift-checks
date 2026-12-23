@@ -126,12 +126,12 @@ def shares(out):
     test, cost = size(out, row) if row["difference"] > 0 or row["to detect"] else None, out["top"]["cost"]
     treat = named(row) if row["difference"] > 0 else "nobody"
     largest = f"The largest estimate is that of {named(row)}: {gain(row)}" if row["difference"] > 0 else "No estimate is above 0"
-    return [f"Share: no share is shown to pay. {largest}. Two ways on:",
-            "- keep what you do now and run a larger test" + (f", of about {people(test[0])} people: 80% of such tests find a gain of "
-                                                              f"{number(PER * test[1])} if there is one" if test else "") + ";",
-            f"- or treat {treat}: in simulated tests that did not say either, the largest estimate earned {100 * EARNED[0]:.0f}% to "
-            f"{100 * EARNED[1]:.0f}% of the best plan's gain where there was an effect, and lost up to {100 * LOST:.0f}% of the cost of everybody"
-            + (f", here {number(PER * LOST * cost, 2)}," if cost else "") + " where there was none."]
+    lost = f"{100 * LOST:.0f}% of the cost of everybody" + (f", here {number(PER * LOST * cost, 2)}," if cost else "")
+    keep = (f"and test about {people(test[0])} people: 80% of such tests find a gain of {number(PER * test[1])}, if there is one" if test else
+            "and run a larger test, whose size --detect gives for the smallest gain worth finding")
+    earned = (f"In simulated tests as undecided as this one the largest estimate earned {100 * EARNED[0]:.0f}% to {100 * EARNED[1]:.0f}% of the best "
+              f"plan's gain where the treatment had an effect, and lost up to {lost} where it had none")
+    return [f"Share: no share is shown to pay. {largest}. Two ways on:", f"- keep what you do now {keep};", f"- or treat {treat}. {earned}."]
 
 
 def answer(out, outcome):

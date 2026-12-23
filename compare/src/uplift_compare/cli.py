@@ -136,7 +136,7 @@ def verdict_rows(out):
     if "top" in out:
         t = out["top"]
         *rows, everybody = t["against"]["pairs"]
-        plans = [["plan", "share", *heads("- nobody", everybody, PER), *heads("- everybody", everybody, PER)],
+        plans = [["plan", "share", *heads("vs nobody", everybody, PER), *heads("vs everybody", everybody, PER)],
                  ["everybody", "1", *cells(everybody, PER), *[""] * len(cells(everybody))],
                  *([p["a"], f"{p['share']:g}", *cells(p, PER), *cells(beside(out, p), PER)] for p in rows if p["b"] == "nobody")]
         unit = "people" if out["groups"] == out["rows"] else "rows"

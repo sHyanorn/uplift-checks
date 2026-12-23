@@ -94,8 +94,8 @@ def test_both_ways_on_when_no_share_is_shown_to_pay():
     """The next test's size is that at which 80% find the largest estimate: 10,000 x (0.0384 / 0.02)^2."""
     share, keep, treat = lines(out(TWO, {("A", 0.5): (0.02, 0, 0.01, 0)}, (0.01, 0)))[3:]
     assert share == "Share: no share is shown to pay. The largest estimate is that of the top 50% by A: 20 [-20, 60]. Two ways on:"
-    assert keep == ("- keep what you do now and run a larger test, of about 37,000 people: 80% of such tests find a gain of 20 if there is one;")
-    assert treat.startswith("- or treat the top 50% by A: ")
+    assert keep == "- keep what you do now and test about 37,000 people: 80% of such tests find a gain of 20, if there is one;"
+    assert treat.startswith("- or treat the top 50% by A. In simulated tests ")
     assert " of the cost of everybody, here " in treat and ", here" not in lines(out(TWO, {("A", 0.5): (0.02, 0, 0.01, 0)}, cost=0))[-1]
     # with a difference to detect the size is the one for it, for the model too
     detect = {("A", 0.5): (0.02, 0, 0.01, 0)}
@@ -103,13 +103,13 @@ def test_both_ways_on_when_no_share_is_shown_to_pay():
     for p, n in ((planned["families"]["V3"]["pairs"][0], 500), (planned["top"]["against"]["pairs"][0], 90_100)):
         p["to detect"] = [{"difference": 0.01, "size": n}]
     said = lines(planned)
-    assert said[1].endswith("A difference of 0.01 takes a test of about 500 people.") and "about 91,000 people: 80% of such tests find a gain of 10 " in said[4]
+    assert said[1].endswith("A difference of 0.01 takes a test of about 500 people.") and "about 91,000 people: 80% of such tests find a gain of 10, " in said[4]
 
 
 def test_no_estimate_above_nobody():
     share, keep, treat = lines(out(TWO, {("A", 0.5): (-0.02, 0, 0.01, 0)}, (-0.03, 0)))[3:]
     assert share == "Share: no share is shown to pay. No estimate is above 0. Two ways on:"
-    assert keep == "- keep what you do now and run a larger test;" and treat.startswith("- or treat nobody: ")
+    assert keep.startswith("- keep what you do now and run a larger test, whose size --detect gives") and treat.startswith("- or treat nobody. ")
 
 
 def test_the_seeds_that_take_back_a_verdict_are_named():

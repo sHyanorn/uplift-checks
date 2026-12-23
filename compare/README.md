@@ -98,14 +98,14 @@ The intervals hold for every model, share and comparison at once, since you choo
 
 `few` means that the outcomes behind a row are too few or too uneven for a verdict. When most people are treated, the control group holds few purchases, and by chance almost none or one very large amount. The interval then misses the truth on one side more often than it says. Above twice as often the verdict is `few`, and a note under the table names the row with [the number](https://github.com/sHyanorn/uplift-checks/blob/main/compare/docs/reference.md#few-outcomes). The same holds for a small treated group.
 
-More rows bring more verdicts, and so does a larger small group.
+In simulated trials some verdict of a table was wrong in up to 50.7% of the trials without this rule and in up to 6.7% with it. More rows bring more verdicts, and so does a larger small group. With revenue and a small control group, cap each amount at a value fixed before the test: a cap at three times the mean purchase left 23% of the right verdicts in place of 0.3%. The values are then those of capped amounts.
 
 ## Limits
 
 - The intervals cover the sampling of the test rows. They do not cover retraining; the seed rule checks the sign of each difference over the score columns.
 - Without `--propensity` the command stops when the treated share differs between the deciles of a score. It cannot see unequal probabilities that are unrelated to the scores, and the rows against nobody and everybody are then wrong.
 - When a few rows hold most of the outcome's total, the values describe those rows. Look at the largest outcomes first.
-- Apart from the trials with few outcomes, the simulated trials had at least 4,000 rows, every row its own group and one probability of treatment, and the intervals of a table covered every true difference in 92.7% to 96.1% of them, lowest under V10 and V6 with a skewed amount ([checks](https://github.com/sHyanorn/uplift-checks/blob/main/compare/docs/reference.md#checks)).
+- Apart from the trials for `few`, the simulated trials had at least 4,000 rows, every row its own group and one probability of treatment, and the intervals of a table covered every true difference in 92.7% to 96.1% of them, lowest under V10 and V6 with a skewed amount ([checks](https://github.com/sHyanorn/uplift-checks/blob/main/compare/docs/reference.md#checks)).
 - At 1,000,000 rows and two models under V3 the command takes about 7 minutes in one process. After the first 1% it prints the time left.
 
 ## More

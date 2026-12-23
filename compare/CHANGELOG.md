@@ -6,8 +6,9 @@ Notable changes to `uplift-compare`, in the form of [Keep a Changelog](https://k
 
 ### Changed
 
-- `few` now says that the outcomes behind a difference are too few or too uneven for a verdict: its interval would miss the truth on one side more than twice as often as it says. It replaces the count of 20 outcomes, which missed very unequal probabilities and outcomes without a common value ([D028](https://github.com/sHyanorn/uplift-checks/blob/main/DECISIONS.md)). Intervals, standard errors and c* are as before.
+- `few` now says that the outcomes behind a difference are too few or too uneven for a verdict: its interval would miss the truth on one side more than twice as often as it says. It replaces the count of 20 outcomes, which missed very unequal probabilities and outcomes without a common value. In simulated trials some verdict of a table was wrong in up to 6.7% of the trials with it, against 34.8% with the count ([D028](https://github.com/sHyanorn/uplift-checks/blob/main/DECISIONS.md)). Intervals, standard errors and c* are as before.
 - Breaking: in the JSON each record has `misses`, that number of times, in place of `outcomes`. It is `null` when no outcome decides the difference.
+- With a small group and skewed amounts, such as revenue, nearly every difference is `few` now. A cap on each amount, fixed before the test, brings back part of the verdicts.
 - With groups of equal size a small test set is seldom `few` now. A build that relied on `few` to stop on a small test set reads the MDD in its place.
 
 ## [0.3.0] - 2026-12-23

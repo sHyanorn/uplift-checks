@@ -46,10 +46,11 @@ def trial(job):
     data = pd.DataFrame({"w": w, "y": y, "x": x, "random": 0.0, "e": w.mean()})
     top = compare(data, "w", "y", {"x": "x", "random": "random"}, replicates=REPLICATES, seed=seed, propensity="e",
                   primary="V3", top=[SHARE], cost=0.003 * MEAN[outcome])["top"]["against"]
-    assert [(p["a"], p["b"]) for p in top["pairs"]] == DIFFERENCES
+    pairs = top["pairs"][:len(DIFFERENCES)]  # without everybody against nobody, the row that D030 added
+    assert [(p["a"], p["b"]) for p in pairs] == DIFFERENCES
     below = int(np.count_nonzero(y[np.argsort(-x)][round(SHARE * n):]))
     return {"outcome": outcome, "level": level, "seed": seed, "below": below, "c": top["c"],
-            **{key: [p[key] for p in top["pairs"]] for key in ("difference", "se", "separated")}}
+            **{key: [p[key] for p in pairs] for key in ("difference", "se", "separated")}}
 
 
 def jobs():

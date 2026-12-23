@@ -76,8 +76,8 @@ def test_top_shares(path, capsys):
     assert "\nTop shares: simultaneous 95% intervals over 6 differences, low = difference - " in out and "\nA - B    0.5 " in out
     everybody = printed["top"]["everybody"]
     assert (f"\nTreating each model's top share against treating nobody, worth 0 per row, and everybody, worth {everybody:.4g}: "
-            "simultaneous 95% intervals over 12 differences, low = difference - ") in out
-    assert "\nA - nobody       0.1 " in out and "\nC - everybody    0.5 " in out
+            "simultaneous 95% intervals over 13 differences, low = difference - ") in out
+    assert "\nA - nobody            0.1 " in out and "\nC - everybody         0.5 " in out and "\neverybody - nobody      1 " in out
 
 
 def test_few_outcomes_print_few_and_a_note_under_the_table(path, tmp_path, capsys):

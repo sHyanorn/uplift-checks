@@ -61,7 +61,7 @@ def jobs():
 def within(found, trials):
     """Whether the share of the tests that find the difference lies in the band, give or take two standard errors of a share of 80%."""
     room = 2 * np.sqrt(0.8 * 0.2 / trials)
-    return BAND[0] - room <= found <= BAND[1] + room
+    return bool(BAND[0] - room <= found <= BAND[1] + room)
 
 
 def summary(path, out):

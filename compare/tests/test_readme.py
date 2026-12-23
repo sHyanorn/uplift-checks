@@ -9,9 +9,10 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+import numpy as np
 import pytest
 
-from uplift_compare import cli
+from uplift_compare import answer, cli, resample
 from uplift_compare.metrics import OWN
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -29,10 +30,11 @@ def blocks(text):
     return re.findall(r"```\w*\n(.*?)```", text, re.DOTALL)
 
 
-COMPARE, TREAT, SMALL, LIMITS = (section(README, t) for t in ("Compare models", "How many to treat", "A small control group",
-                                                               "Limits"))
+FRONT = README.split("\n## ")[0]
+SHARES, SIZE, FILE, LIMITS = (section(README, t) for t in ("Which share to treat", "How large the next test must be", "Your file", "Limits"))
 PYTHON, RANDOM, PIPELINE, REAL, CHECKS, TIME = (section(REFERENCE, t) for t in (
     "From Python", "Better than random", "In a pipeline", "Real-valued outcomes", "Checks", "Run time"))
+CHANGES = section((ROOT / "CHANGELOG.md").read_text("utf-8").replace("] - DATE", "]"), "[0.5.0]")
 
 
 def python(*args, cwd):
@@ -43,12 +45,11 @@ def python(*args, cwd):
 def runs(tmp_path_factory):
     """The result of each command in the two pages and the lines it prints, run in an empty directory."""
     directory = tmp_path_factory.mktemp("readme")
-    generate, compare = blocks(COMPARE)[0].splitlines()
+    generate, compare = blocks(FRONT)[0].splitlines()
     assert generate.startswith("python -m ")
     assert python(*shlex.split(generate)[1:], cwd=directory).stderr == ""
     assert python("-c", blocks(REAL)[0], cwd=directory).stderr == ""
-    options = re.search(r"With `([^`]*)` added to the command above", TREAT)[1]
-    commands = {"compare": compare, "top": f"{compare} {options}", "random": blocks(RANDOM)[0], "margin": blocks(REAL)[1]}
+    commands = {"front": compare, "random": blocks(RANDOM)[0], "margin": blocks(REAL)[1]}
 
     def run(command):
         words = shlex.split(command)
@@ -59,10 +60,10 @@ def runs(tmp_path_factory):
 
     with ThreadPoolExecutor(4) as pool:
         results = dict(zip(commands, pool.map(run, commands.values())))
-    return directory, {name: (out, cli.table(out).splitlines()) for name, out in results.items()}
+    return directory, {name: (out, cli.table(out, range(2, out["rows"] + 2)).splitlines()) for name, out in results.items()}
 
 
-@pytest.mark.parametrize("name, block", [("compare", blocks(COMPARE)[1]), ("top", blocks(TREAT)[0]), ("random", blocks(RANDOM)[1]),
+@pytest.mark.parametrize("name, block", [("front", blocks(FRONT)[1]), ("front", blocks(FRONT)[2]), ("random", blocks(RANDOM)[1]),
                                          ("margin", blocks(REAL)[2])])
 def test_a_command_prints_its_block(runs, name, block):
     """Each run of lines between the `...` lines of the block stands in the output: the first at its start, each later one
@@ -73,7 +74,7 @@ def test_a_command_prints_its_block(runs, name, block):
     for part in filter(None, parts[1:]):
         start = next(i for i, line in enumerate(printed) if line.split()[:2] == part[0].split()[:2])
         assert printed[start:start + len(part)] == part
-    if parts[-1] and name != "margin":
+    if parts[-1]:
         assert printed[-len(parts[-1]):] == parts[-1]
 
 
@@ -97,21 +98,30 @@ def gives(text, values, pattern=r"-?\d+\.\d+"):
 PERCENT = r"(\d+(?:\.\d+)?)%"
 
 
-def test_the_sentences_after_the_blocks_give_the_output_s_numbers(runs):
-    compare, top, margin = (runs[1][name][0] for name in ("compare", "top", "margin"))
-    ab, ac = pair(compare["families"]["V3"], "A", "B"), pair(margin["families"]["V6"], "A", "C")
-    gives(paragraph(COMPARE, "A ranks better than B"),
-          [ab["difference"], ab["low"], ab["high"], ab["MDD"], ab["at sizes"][0]["MDD"]])
+def test_the_sentences_on_the_output_give_its_numbers(runs):
+    margin = runs[1]["margin"][0]["families"]["V3"]
+    ac = pair(margin, "A", "C")
     gives(paragraph(REAL, "The values are in units"), [ac["difference"], ac["low"], ac["high"]])
-    assert ab["separated"] == ac["separated"] == 1 and pair(margin["families"]["V6"], "A", "B")["separated"] == 0
+    assert ac["separated"] == 1 and pair(margin, "A", "B")["separated"] == 0
+    assert "Treating a person costs what 0.1 purchases earn." in FRONT and runs[1]["front"][0]["top"]["cost"] == 0.1
+    # the tables of 0.4.0, which --details prints with a row, the note's lines and the answer more
+    now, before = (len(cli.table(runs[1]["front"][0], details=details).split("\n\nAnswer")[0].splitlines()) for details in (False, True))
+    lines = runs[1]["front"][1]
+    said = re.search(r"prints (\d+) lines of up to (\d+) characters in place of (\d+) of up to (\d+)", CHANGES)
+    assert [int(x) for x in said.groups()[:3]] == [len(lines), max(map(len, lines)), before - 1] and now < before
 
-    nobody, everybody = (lambda s, b=b: pair(top["top"]["against"], "A", b, s) for b in ("nobody", "everybody"))
-    half = [p[key] for p in (nobody(0.5), everybody(0.5)) for key in ("difference", "low", "high")]
-    gives(paragraph(TREAT, "- Treat about half"), half + [1000 * x for x in half[:3]])
-    assert [s for s in top["top"]["shares"] if nobody(s)["separated"] == everybody(s)["separated"] == 1] == [0.3, 0.5, 0.7, 0.9]
-    assert max(top["top"]["shares"], key=lambda s: nobody(s)["difference"]) == 0.5
-    gives(paragraph(TREAT, "- At 0.1").removeprefix("- At 0.1"), [everybody(0.1)["low"], everybody(0.1)["high"]])
-    assert everybody(0.1)["separated"] == 0
+
+def test_v3_grows_with_the_treated_share_and_its_quotient_does_not():
+    """One effect, three treated shares, 400,000 people each: V3 over the share is one number to within its error."""
+    r = np.random.default_rng(0)
+    x, u, v = r.normal(size=400_000), r.random(400_000), r.random(400_000)
+    values = []
+    for share in (0.1, 0.5, 0.9):
+        w = (v < share).astype(int)
+        y = (u < 0.2 + 0.2 * w * (x > 0)).astype(float)
+        zero = np.zeros(len(x))
+        values.append(resample.point_values([resample.Ranked(x, w, y, zero, zero, np.arange(len(x)), None, ["V3"])])[0][OWN.index("V3")] / share)
+    assert values == pytest.approx([0.025] * 3, rel=0.15)  # the mean over the shares s of 0.2 min(s, 1/2) - 0.1 s
 
 
 def test_a_constant_column_is_a_model_that_ranks_at_random(runs):
@@ -138,7 +148,7 @@ def test_the_command_exits_with_0_when_the_new_model_is_worse(runs):
 
 def test_the_python_example_runs(runs):
     done = python("-c", blocks(PYTHON)[0] + "print(list(out['families']))", cwd=runs[0])
-    assert (done.stdout, done.stderr) == ("['V3']\n", "")
+    assert done.stdout.startswith("Answer (gains per 1,000 people, ") and done.stdout.endswith("['V3']\n") and done.stderr == ""
 
 
 def record(name):
@@ -154,7 +164,7 @@ def test_the_checks_give_the_numbers_of_their_records():
     assert alone["V3"] == alone["V6"] and (alone["V5"], alone["V11"]) == (min(others), max(others))
     gives(paragraph(CHECKS, "- Separations by chance"),
           [alone["V3"], *(100 * x for x in null["band"]), min(others), max(others), any_version], PERCENT)
-    gives(paragraph(README, "`--primary` names"), [any_version, min(alone.values()), max(alone.values())], PERCENT)
+    gives(paragraph(FILE, "`--primary` names"), [any_version, min(alone.values()), max(alone.values())], PERCENT)
     ratios = [x for v in OWN for x in ratio["mean SE / SD of the difference"][v]]
     gives(paragraph(CHECKS, "- Standard errors"), [min(ratios), max(ratios), *ratio["band"]])
 
@@ -174,12 +184,9 @@ def test_the_checks_give_the_numbers_of_their_records():
     still = [w for name, w in worlds.items() if name.endswith("no effect")]
     above = [100 * w["share of trials whose largest point value of a share is above 0"] for w in still]
     wrong = [100 * w["families"]["against"]["share of trials with a difference separated on the wrong side of 0"] for w in still]
-    drawn = {tuple(c["world"]): c["counts"] for c in record("simulation/draws.json")["cells"] if c["kind"] == "coverage"}
-    now = [drawn[name, 0.5]["against wrong"] / 10 for name in worlds if name.endswith("no effect")]
     assert all(w["within band"] for w in worlds.values())
     gives(paragraph(CHECKS, "- Shares against treating nobody").replace("0 in 97% of the rows", ""),
           [*against, 93, 97, min(pairs), max(pairs), *above, *wrong], PERCENT)
-    gives(paragraph(TREAT, "- Act on a share"), [above[1], above[0], now[1], now[0]], PERCENT)
     few = record("simulation/few.json")
     cells = {(t["outcome"], t["expected below the cut"]): 100 * t["share of trials whose intervals cover all four differences"]
              for t in few["table"]}
@@ -227,9 +234,8 @@ def test_the_check_of_the_intervals_gives_the_numbers_of_its_record():
     assert sum(c["kind"] == "right" for c in cells) == 49
     gives(paragraph(CHECKS, "- Right verdicts").replace("80% to 95%", "").replace("50% of", ""),
           [kept(("purchase", "amount", "profit"), sum(designs, ())), *beside, old_wrong(small), old_wrong(two), ours(small), ours(two)], PERCENT)
-    gives(paragraph(SMALL, "When most people").replace("80% to 95%", "").replace("5% to 95%", ""),
-          [wrong[-1][0], half, old_wrong(same), beside[1], beside[4]], PERCENT)
-    assert "In 96 kinds" in SMALL and "157 tables" in SMALL
+    gives(paragraph(LIMITS, "- In 96 kinds").replace("80% to 95%", "").replace("5% to 95%", ""), [wrong[-1][0], half], PERCENT)
+    assert "157 tables" in LIMITS
 
     shares = [c["counts"][f"{t} covered"] / 10 for c in covered for t in ("against", "models")]
     margin = {v: covered[-1]["counts"][f"{v} covered"] / 10 for v in OWN if f"{v} covered" in covered[-1]["counts"]}
@@ -237,8 +243,6 @@ def test_the_check_of_the_intervals_gives_the_numbers_of_its_record():
     assert (others[0][1], others[-1][1]) == ("V9", "V11")
     gives(paragraph(CHECKS, "- Coverage").replace("50%", "").replace("90%", ""),
           [min(shares), max(shares), 91.4, margin["V3"], others[0][0], others[-1][0]], PERCENT)
-    every = [*shares, *margin.values()]
-    gives(paragraph(LIMITS, "- In nine kinds"), [min(every), max(every)], PERCENT)
 
     assert [c["world"][0] for c in weak] == ["log-SD 1.5 against 0.5", "log-SD 1.25 against 0.5", "amount"]
     shapes = [share(c, t) for c in weak for t in ("against", "models")]
@@ -246,6 +250,61 @@ def test_the_check_of_the_intervals_gives_the_numbers_of_its_record():
     gives(paragraph(LIMITS, "- When the treatment changes"), [shapes[4], shapes[0]], PERCENT)
     stores = next(c for c in judged if c["world"][0] == "20 stores, treated as a whole but for one row")
     gives(paragraph(CHECKS, "- A known weakness, groups"), [share(stores, "against"), share(stores, "models")], PERCENT)
+
+
+def test_the_answer_s_prices_are_those_of_its_record():
+    """In the command's last line, the README's table of the two ways on and the reference."""
+    of = record("simulation/answers.json")
+    cells, rule, largest, unsaid = of["cells"], *(f"by the {x}" for x in ("rule", "largest estimate", "largest estimate where the test does not say"))
+    assert not (of["beyond it"] or of["stopped too often"]) and len(cells) == 12
+    enough = [c for c in cells if c["says"]["open"] * c["trials"] >= 100]
+    effect, none = ([c for c in cells if (c["best plan"] > 0) == works] for works in (True, False))
+    earned = [f([c[unsaid] for c in enough if c in effect]) for f in (min, max)]
+    lost = max(c[unsaid] for c in enough if c in none)
+    assert of["earned"] == earned and of["lost"] == lost
+    assert (answer.EARNED, answer.LOST) == (tuple(round(x, 2) for x in earned), round(lost, 2))
+    by = lambda world, key: [100 * c[key] for c in sorted(cells, key=lambda c: c["treated"]) if c["world"] == world]
+    rows = {line.split(" | ")[0].strip("| "): line for line in SHARES.splitlines() if line.startswith("| ")}
+    gives(rows["act only on `a > b`"], [*by("visit, effect", rule), *by("revenue, effect", rule), 100 * max(c[rule] for c in none)], PERCENT)
+    every = [f(c[largest] for c in none) for f in (min, max)]
+    gives(rows["the largest estimate, in every test"], [*by("visit, effect", largest), *by("revenue, effect", largest), *(100 * x for x in every)], PERCENT)
+    gives(rows["the largest estimate, where the test did not say"], [100 * x for x in (*earned, lost)], PERCENT)
+    worst = [100 * max(c[key] for c in cells) for key in ("wrong verdict, shares", "wrong verdict, V3", "wrong advice")]
+    gives(paragraph(CHECKS, "- The answer").replace("10%, 50% and 90% treated", ""),
+          [*worst, 100 * of["bound"], *by("visit, effect", rule), *by("revenue, effect", rule), *by("visit, effect", largest), *by("revenue, effect", largest),
+           *(100 * x for x in (*earned, *every, lost)), 100 * max(c[rule] for c in none)], PERCENT)
+    gives(paragraph(CHANGES, "- The intervals of the shares"),
+          [100 * (t["critical values with the row over those without"] - 1) for t in record("simulation/cost.json")["tables"]], PERCENT)
+
+
+def test_the_sizes_the_customers_and_the_strata_have_the_numbers_of_their_records():
+    of = record("simulation/detect.json")
+    found = [c["found"] for c in of["cells"]]
+    assert of["outside it"] == [] and [c["trials"] for c in of["cells"]] == [300] * 11 + [100]
+    said = [100 * f(found) for f in (min, max)]
+    gives(paragraph(CHECKS, "- The size to detect").replace("90% treated", ""), [*said, 100 * of["mean found"], 75, 85], PERCENT)
+    gives(paragraph(SIZE, "`--detect 0.01` adds").replace("80% of tests", ""), said, PERCENT)
+    gives(paragraph(CHANGES, "- **Plan the next test").replace("80% of tests", ""), said, PERCENT)
+
+    of = record("simulation/rows.json")
+    cells = {(c["kind"], c["world"], c["treated"]): c for c in of["cells"]}
+    assert of["failed"] == [of["cells"].index(cells["even", "parts", 0.1])]  # the note that was taken out (D034)
+    harm = [100 * cells["harm", world, 0.5]["said"] for world in ("not named", "named")]
+    files = {kind: sum(c["trials"] for c in of["cells"] if c["kind"] == kind) for kind in ("one by one", "as a whole", "a part of the rows")}
+    assert [f"{n:,}" for n in files.values()] == re.findall(r"[\d,]+(?= files (?:whose rows|with customers|with 2%))", paragraph(CHECKS, "- Customers and copies"))
+    gives(paragraph(CHECKS, "- Customers and copies"), [5, 95, 2, 90, *harm, 5, 15], PERCENT)
+    gives(next(line for line in FILE.splitlines() if line.startswith("| `--group`")), harm, PERCENT)
+
+    of = record("simulation/strata.json")
+    way = lambda name, effect: [c for c in of["cells"] if (c["way"], c["effect"]) == (name, effect)]
+    assert of["beyond it"] == of["stopped too often"] == [] and len(way("strata", False)) == 7
+    without, with_it = ([100 * c["any wrong"] for c in way(name, False)] for name in ("nothing", "strata"))
+    table = max(100 * x for c in way("strata", False) for x in c["wrong"].values())
+    right = [sum(c["right"] for c in way(name, True)) for name in ("strata", "true probability")]
+    gives(paragraph(CHECKS, "- Parts with").replace("20%, 40%, 60% and 80%", ""),
+          [table, 100 * of["bound"], max(with_it), min(without), max(without), 100 * right[0] / right[1]], PERCENT)
+    gives(next(line for line in FILE.splitlines() if line.startswith("| `--strata`")), [max(without), max(with_it)], PERCENT)
+    gives(paragraph(CHANGES, "- **Test in weeks"), [max(without), max(with_it)], PERCENT)
 
 
 def test_the_run_times_are_those_of_their_records():
@@ -276,7 +335,7 @@ def test_the_readme_and_the_help_name_the_same_version_to_read(capsys):
     with pytest.raises(SystemExit):
         cli.main(["--help"])
     help_text = " ".join(capsys.readouterr().out.split())
-    named = [re.findall(r"\bread (V\d+\*?)", text) for text in (help_text, COMPARE)]
+    named = [re.findall(r"\bread (V\d+\*?)", text) for text in (help_text, FILE)]
     assert len(named[0]) == 1 and named[0] == named[1] and named[0][0] in OWN, named
 
 

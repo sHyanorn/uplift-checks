@@ -1,6 +1,6 @@
 # Reference
 
-The options, the output, the definitions, the simulation checks and the run times of `uplift-compare`. The [README](https://github.com/sHyanorn/uplift-checks/blob/main/compare/README.md) says how to use it and lists its limits. "Section" means a section of the study's registration, [`ranking/PREREGISTRATION.md`](https://github.com/sHyanorn/uplift-checks/blob/main/ranking/PREREGISTRATION.md), and D001 to D029 are entries of [`DECISIONS.md`](https://github.com/sHyanorn/uplift-checks/blob/main/DECISIONS.md).
+The options, the output, the definitions, the simulation checks and the run times of `uplift-compare`. The [README](https://github.com/sHyanorn/uplift-checks/blob/main/compare/README.md) says how to use it and lists its limits. "Section" means a section of the study's registration, [`ranking/PREREGISTRATION.md`](https://github.com/sHyanorn/uplift-checks/blob/main/ranking/PREREGISTRATION.md), and D001 to D034 are entries of [`DECISIONS.md`](https://github.com/sHyanorn/uplift-checks/blob/main/DECISIONS.md).
 
 ## Options
 
@@ -10,19 +10,22 @@ The options, the output, the definitions, the simulation checks and the run time
 | `--outcome` | a column of 0 and 1 with both present, or of finite numbers ([Real-valued outcomes](#real-valued-outcomes)) |
 | `--model NAME=COL[,COL...]` | the model's predicted uplift, one column per training seed, seed 0 first; every model has the same number of columns. Values and intervals use the first column, and the others only check that each difference keeps its sign |
 | `--mu0`, `--mu1` | the outcome predicted under control and under treatment, from models fitted outside the test set, for the AIPW scores of V6, V11 and the top shares; without them these use IPW scores. Predictions equal to the outcome in every row were made from it and stop the command |
-| `--group` | rows with the same label are kept or left out together in each replicate, as the study does with rows of identical features (Section 5.5); by default every row is its own group. A group with one treatment and one probability of treatment gets a new treatment as a whole, and the rows of any other group one by one (D029) |
+| `--group` | the customer, or another label that rows share which depend on each other. Rows with the same label are kept or left out together in each replicate, as the study does with rows of identical features (Section 5.5); by default every row is its own group. A group with one treatment and one probability of treatment gets a new treatment as a whole, and the rows of any other group one by one (D029) |
 | `--propensity` | each row's probability of treatment, above 0 and below 1; weights the rows in the eight versions and at the top shares. If no group has rows in both arms, the rows of a group need one probability, or the command stops |
+| `--strata` | a column of the parts of the test that had treated shares of their own, such as the week, the campaign or the country. The probability of treatment of a row is then the treated share of its part, and all else is as with `--propensity`, which it excludes. A part with rows of one arm only stops the command, and so does a group that was treated as a whole and has rows in several parts (D034) |
 | `--primary` | the one version to compute and report, chosen before the results are seen (D016); the top shares and the test of the treated share stay |
 | `--top` | a share of the rows, above 0 and at most 1; repeatable |
 | `--cost` | the cost of treating one row in units of the outcome, taken off the values of `--top`; default 0. It moves every model's value at a share alike, so the differences between models do not depend on it |
 | `--size` | a planned test size for the detectable differences, counted in groups, which are rows without `--group`; repeatable |
+| `--detect` | a difference: each row gets the number of people, or of groups with `--group`, at which 80% of tests with the same treated share find it with the intervals of the row's table (D032); repeatable. It is in the units of the row: of the outcome per person at the top shares, and of the version between models, where V3 is an outcome per person too. In the command's tables its columns take the place of those of `--size` |
 | `--replicates`, `--seed` | the number of half-samples, default 2,000, each with five new draws of the treatments, and the place in the random keys, default 0 |
 | `--processes` | worker processes, default 1; more than 1 on Linux and macOS only, since Windows has no fork server |
+| `--details` | print every row with its standard error, seed rule and detectable differences, per person and not per 1,000, and the models' values, as version 0.4.0 did |
 | `--json`, `--version` | print the full result as JSON; print the package's version |
 
-The file is a CSV in UTF-8 with a header row, columns separated by commas. A bad value stops the command with the column, the row (counted from 0, header excluded) and the value. The command also stops when a half-sample lacks treated rows, control rows or, for an outcome of 0 or 1, outcomes of 1, whichever version is named.
+The file is a CSV in UTF-8 with a header row, columns separated by commas. Empty cells and other bad values stop the command with the column, their number, and the row and the value of the first, the header being row 1 of the file. In `compare()` a row is named by its label in the DataFrame's index. The command also stops when a half-sample lacks treated rows, control rows or, for an outcome of 0 or 1, outcomes of 1, whichever version is named.
 
-In `compare()` the options are `mu0`, `mu1`, `group`, `propensity`, `primary`, `top`, `cost`, `sizes`, `replicates`, `seed` and `processes`.
+In `compare()` the options are `mu0`, `mu1`, `group`, `propensity`, `strata`, `primary`, `top`, `cost`, `sizes`, `detect`, `replicates`, `seed` and `processes`.
 
 ## From Python
 
@@ -33,7 +36,8 @@ import pandas as pd
 from uplift_compare import compare
 
 out = compare(pd.read_csv("example.csv"), "w", "y", {"A": ["a0", "a1", "a2"], "B": ["b0", "b1", "b2"]},
-              primary="V3", sizes=[1_000_000])
+              primary="V3", top=[0.3, 0.5], cost=0.1)
+print(out["answer"])
 ```
 
 ## Better than random
@@ -48,16 +52,14 @@ prints, in part,
 
 ```
 ...
-model          V3
-A          0.0103
-C      -0.0009019
-random          0
+Models by V3: 95% intervals that hold for all 3 differences at once
+pair        difference       low     high  separated
+A - C           0.0112   0.00799   0.0144      a > b
+A - random      0.0103   0.00804   0.0126      a > b
+C - random   -0.000902  -0.00312  0.00134         no
 
-V3: simultaneous 95% intervals over 3 pairs, low = difference - 2.325 SE, high = difference + 2.346 SE
-pair        difference         SE        low      high  separated  seed rule       MDD   MDD_sim
-A - C           0.0112   0.001381   0.007993   0.01444      a > b      holds  0.003866  0.004401
-A - random      0.0103  0.0009735   0.008038   0.01259      a > b      holds  0.002703  0.003102
-C - random  -0.0009019  0.0009549  -0.003122  0.001339         no      holds  0.002645  0.003043
+Model: A ranks people better than C and random (V3).
+How many to treat: name shares with --top and the cost of treating a person with --cost.
 ```
 
 A is better than random and C is not shown to be. Read V3 for this question: V4 orders tied rows by a random permutation, so a constant column gets a value other than 0.
@@ -82,19 +84,24 @@ sys.exit(1 if pair["separated"] == 1 or pair["MDD"] > 0.005 else 0)
 
 With C as the new model this exits with 1, and with A it exits with 0. It also exits with 1 when no outcome decides the difference ([`few`](#few-outcomes)) and when the test set is too small. The MDD is the loss that this check finds in 80% of test sets, and a smaller one often goes unfound: put the smallest loss you would mind in place of 0.005. If the MDD is larger, `sizes` gives it at a larger test.
 
-## The test of the treated share
+## The checks of the rows
 
-Without `--propensity` every version assumes that each row had the same probability of treatment. A model that ranks rows treated with probability 0.8 above rows treated with probability 0.2 would otherwise be separated from one that scores noise, with no difference in effect between them. So the command first tests, for each model, whether the treated share is the same in every decile of its first score column, and stops with the model and the shares when it differs (D014).
+Without `--propensity` every version assumes that each row had the same probability of treatment. A model that ranks rows treated with probability 0.8 above rows treated with probability 0.2 would otherwise be separated from one that scores noise, with no difference in effect between them. So the command tests, for each model, whether the treated share is the same in every decile of its first score column, and stops with the model and the shares when it differs (D014). The message asks whether customers have several rows (`--group`), whether weeks, campaigns or countries had treated shares of their own (`--strata`), and whether each row had a probability of its own (`--propensity`).
 
-The test is a Wald test of equal shares whose covariance counts each group as one unit, with a tie block counted in the decile of its middle row. Its statistic is referred to Hotelling's F with the number of groups, and the command stops at p below 0.005 divided by the number of models. With fewer groups than deciles there is no test, and the command asks for the propensity column. The test cannot see a probability that differs between rows without a relation to any model's score. The values of the top shares and their differences from nobody and everybody are then wrong, so give the column whenever the design used different probabilities. A propensity column that holds the treated share in every row gives exactly the results of a run without one.
+The test is a Wald test of equal shares whose covariance counts each group as one unit, with a tie block counted in the decile of its middle row. Its statistic is referred to Hotelling's F with the number of groups, and the command stops at p below 0.005 divided by the number of models. With fewer groups than deciles there is no test, and the command asks for the propensity column. The test cannot see a probability that differs between rows without a relation to any model's score. The values of the top shares and their differences from nobody and everybody are then wrong, so give the column whenever the design used different probabilities. With `--strata` the test runs within the parts. A propensity column that holds the treated share in every row gives exactly the results of a run without one.
+
+Without `--group` the command looks at rows with the same values in every column of scores and predictions. If each was treated on its own, a set of such rows holds both treated and control rows with a known probability. If at most half as many sets do as these probabilities add up to, and chance would give so few less than once in 1,000,000 files, the rows were treated together, as those of one customer are. The command then stops if such sets hold a tenth of the rows, and otherwise prints a note (D033). It cannot see customers whose scores change from row to row. If the rows were treated one by one after all, a column with another label in every row as `--group` lets the command run. Rows that repeat an earlier one in every column get a note, unless equal scores are common by chance.
 
 ## Output
 
 `compare()` returns the dict that `--json` prints. Its top level gives the number of rows, treated rows and groups, the models, the number of score columns, replicates and seed, whether outcome predictions and treatment probabilities were given, and the versions of uplift-compare, numpy, pandas and, with the extra, causalml and scikit-uplift.
 
+- `answer`: the answer in words, the last lines that the command prints (D031). It is made from the rows: gains are the differences of `against` times 1,000.
+- `notes`: what in the rows of the file can make the verdicts wrong ([The checks of the rows](#the-checks-of-the-rows)); the command prints them above the answer.
+- `strata`, with `--strata`: the treated share of each part.
 - `values`: each model's value of each version on its first score column, or of the version named with `--primary`.
 - `families`: for each version, `c`, a record per pair of models in `pairs`, and a `note` when some of them are [`few`](#few-outcomes). The families of `top` have the same.
-- `top`, with `--top`: the `shares`, the `cost`, each model's `values` at the shares, the value of treating `everybody`, one family of every pair of models at every share (`c` and `pairs`), and one family of each model's shares `against` treating nobody and treating everybody (its own `c` and `pairs`, with the model as `a` and `nobody` or `everybody` as `b`).
+- `top`, with `--top`: the `shares`, the `cost`, each model's `values` at the shares, the value of treating `everybody`, one family of every pair of models at every share (`c` and `pairs`), and one family of each model's shares `against` treating nobody and treating everybody (its own `c` and `pairs`, with the model as `a` and `nobody` or `everybody` as `b`). Its last record is that of `everybody` against `nobody`, with the share 1 (D030).
 - `left out` and `first value other than 0 and 1`, for a real-valued outcome: each version left out with the reason, and the row and value of the first outcome that is neither 0 nor 1.
 
 A record holds:
@@ -107,18 +114,23 @@ A record holds:
 | `c` | the two critical values of the family, for the lower and for the upper ends of its intervals. The treatments are drawn again, five times for each replicate, and the outcomes stay. The first is the 97.5th percentile over the draws of the largest difference over its SE, and the second that of the largest of the negatives (D029) |
 | `low`, `high` | `d - c[0] SE` and `d + c[1] SE`: 95% intervals that hold for all differences of the family at once |
 | `seed values`, `seed rule` | the difference on each score column; the rule holds when every value has the sign of the first. With one column per model it is `null` and not applied |
-| `separated` | 1 or -1 (the sign of the difference) when the interval excludes 0, the seed rule holds, the SE is above 0 and `few` is false, otherwise 0; the command prints `a > b`, `a < b` and `no` |
+| `separated` | 1 or -1 (the sign of the difference) when the interval excludes 0, the seed rule holds, the SE is above 0 and `few` is false, otherwise 0; the command prints `a > b`, `a < b` and `no`, or `no (seeds)` when only the seed rule stands against a verdict |
 | `few` | [no outcome decides](#few-outcomes) the difference, or its SE is 0. It gets no verdict, and `low`, `high`, `MDD` and `MDD_sim` are `null`; the command prints `few` and leaves them blank |
 | `identical` | the two sides treat the same part of every row, or in the table of a version the two models rank the rows alike with the same ties, so that the difference is 0 with SE 0 |
 | `MDD` | `(c' + 0.84) SE`, `c'` the larger critical value of this difference alone, near 1.96: the difference that a two-sided 5% test of this difference alone detects with 80% power |
 | `MDD_sim` | `(c + 0.84) SE`, `c` the larger of the family's two: the same within its simultaneous intervals |
 | `at sizes` | `MDD` and `MDD_sim` at each planned test size `n'`, scaled by `sqrt(G / n')`. The critical values stay those of this test |
+| `to detect` | for each `difference` of `--detect` the `size` of the test at which `MDD_sim` is that difference, `G (MDD_sim / X)^2`, rounded up; `null` when `few` is true |
+
+The command prints V3, or the version named with `--primary`, and the shares against nobody and everybody with their intervals, the shares per 1,000 people, and of the other versions and of two models at a share the verdicts alone. `--details` prints all the numbers.
+
+V3 and its detectable difference grow with the treated share, as `N_T(k)` counts treated rows. Divide both by the share before you compare two tests with different ones: the quotient is the gain per person over a random order, averaged over the shares.
 
 ### Top shares
 
 The value at share `s` is `(1/n) Σ_i a_i Γ_i - cost × s`, the budget value of Section 8 (H5) less the cost: the outcome gained per row of the test set by treating those rows and no others. `Γ_i` are the scores of V6 and V11, and `a_i` is 1 for the first `s n` rows by the model's first score column and 0 for the others, the row or tie block at the cut entering in proportion. The value of treating nobody is 0 and that of everybody `(1/n) Σ_i Γ_i - cost`. Models that treat the same rows at a share, as all do at share 1, have the same value and their pair is identical; so is the difference between share 1 and everybody.
 
-The pairs of models form one family over all shares (D017), and the differences from nobody and everybody another, over all models, shares and both comparisons (D025). Each family has a 5% error of its own.
+The pairs of models form one family over all shares (D017), and the differences from nobody and everybody another, over all models, shares and both comparisons and the row of everybody against nobody (D025, D030). Each family has a 5% error of its own.
 
 ### Few outcomes
 
@@ -174,21 +186,25 @@ prints, in part (Linux, numpy 2.5.5):
 
 ```
 20000 rows, 9972 treated, 20000 resampling groups, 2000 replicates, seed 0; V6 and V11 use AIPW scores
-Outcome with values other than 0 and 1 (the first is 12.524982077928328 at row 1), so left out: V2* (its perfect ranking needs an outcome of 0 or 1); V5 (it divides by q(1), which such an outcome can put near or below 0)
+Outcome with values other than 0 and 1 (the first is 12.524982077928328 in row 3), so left out: V2*; V5
 
-model         V3         V4         V6         V9        V10        V11
-A         0.3042     0.3042     0.6448     0.6135     0.6095      1.941
-B         0.2683     0.2683     0.5578     0.5337     0.5347      1.768
-C       -0.07821   -0.07821    -0.1264    -0.1605    -0.1353    -0.3077
-...
-V6: simultaneous 95% intervals over 3 pairs, low = difference - 2.366 SE, high = difference + 2.347 SE
-pair   difference      SE      low    high  separated  seed rule     MDD  MDD_sim
-A - B     0.08702  0.1029  -0.1563  0.3284         no      holds  0.2953   0.3298
-A - C      0.7712   0.162    0.388   1.151      a > b      holds  0.4591   0.5193
-B - C      0.6842   0.169   0.2843   1.081      a > b      holds  0.4739   0.5419
+Models by V3: 95% intervals that hold for all 3 differences at once
+pair   difference      low   high  separated
+A - B       0.036  -0.0893  0.158         no
+A - C       0.382    0.185  0.575      a > b
+B - C       0.346     0.14  0.547      a > b
+
+The same pairs by the other versions, each with intervals of its own
+pair      V4     V6     V9    V10    V11
+A - B     no     no     no     no     no
+A - C  a > b  a > b  a > b  a > b  a > b
+B - C  a > b  a > b  a > b  a > b  a > b
+
+Model: the test does not tell A and B apart (V3), and C ranks people worse. A difference of 0.036 takes a test of about 450,000 people.
+How many to treat: name shares with --top and the cost of treating a person with --cost.
 ```
 
-The values are in units of the outcome. Under V6, A scores 0.77 above C, with the interval [0.39, 1.15], and is not separated from B.
+The values are in units of the outcome. Under V3, A scores 0.38 above C, with the interval [0.19, 0.57], and is not separated from B.
 
 ## Worker processes
 
@@ -217,6 +233,10 @@ Each band below was committed before its run, and `DECISIONS.md` reports every r
 - A known weakness, groups treated as a whole of which some have a row in the other arm (D029, same record): with 20 stores and one such row, the two tables at the shares were wrong in 2.5% and 3.9% of 1,500 trials. With more such stores they are wrong more often.
 - Test of the treated share (D014, [`shares.json`](https://github.com/sHyanorn/uplift-checks/blob/main/compare/simulation/shares.json)): in 1,680 runs on six kinds of data in which every row had the same probability of treatment, it stopped 10.
 - Shares against treating nobody and everybody (D025, [`treat.json`](https://github.com/sHyanorn/uplift-checks/blob/main/compare/simulation/treat.json)): 1,000 trials of 20,000 rows in each of four worlds, with three models at five shares and no outcome predictions. The simultaneous intervals covered all 30 true differences in 94.8% of the trials with a visit as the outcome, 93.4% with a visit that the treatment did not change, 94.5% with revenue, 0 in 97% of the rows, and 95.1% with revenue that the treatment did not change, all within the band of 93% to 97%. The intervals of the pairs of models covered all 15 in 94.2% to 96.1%. Where the treatment changed nothing and each treated row had a cost, the largest value of a share was above 0 in 20.8% of the trials for a visit and 70.0% for revenue, and some difference was separated on the wrong side of 0 in 0.0% and 0.6%.
+- The answer (D030, D031, [`answers.json`](https://github.com/sHyanorn/uplift-checks/blob/main/compare/simulation/answers.json)): 1,000 tests of 20,000 people in each of twelve cells, the four worlds of the entry on shares against nobody and everybody above with 10%, 50% and 90% treated. @answers@
+- The size to detect a difference (D032, [`detect.json`](https://github.com/sHyanorn/uplift-checks/blob/main/compare/simulation/detect.json)): @detect@
+- Customers and copies (D033, [`rows.json`](https://github.com/sHyanorn/uplift-checks/blob/main/compare/simulation/rows.json)): 2,000 files of 3,000 to 20,000 rows of each kind. Nothing was said in any of the 22,000 files whose rows were treated one by one, among them files with scores of few values, with several rows a customer, with pairs of which one is treated and with 5% or 95% treated. The command would have stopped on all 18,000 files with customers treated as a whole, and printed a note for all 2,000 files with 2% of second rows. In 1,000 tests of customers with four rows, 90% of them treated and no effect, some verdict of the shares or of V3 was wrong in 24.2% with a label for each row and in 10.1% with the customer as `--group`; three tables of 5% each give up to 15%.
+- Parts with treated shares of their own (D034, [`strata.json`](https://github.com/sHyanorn/uplift-checks/blob/main/compare/simulation/strata.json)): @strata@
 
 ## Run time
 

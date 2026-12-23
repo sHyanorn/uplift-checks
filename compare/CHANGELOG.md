@@ -4,6 +4,34 @@ Notable changes to `uplift-compare`, in the form of [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+## [0.5.0] - DATE
+
+Version 0.5.0 ends its output with the answer in words: which model, whether treating everybody pays, which share to treat, and, if the test does not say, what each way on costs. The printed tables are half as long, and the command stops on files that gave wrong verdicts without a word. Some scripts need a change; follow the steps below.
+
+### What you can do now
+
+- **Read the answer.** The last lines name the model, say whether treating everybody pays, and give the share to treat with its gain per 1,000 people and the interval. If no share is shown to pay, they give both ways on: the size of a larger test, or the share with the largest estimate and what that came to in simulated tests. They are made from the rows of the tables ([D031](https://github.com/sHyanorn/uplift-checks/blob/main/DECISIONS.md)). In Python they are `out["answer"]`.
+- **Decide between everybody and nobody.** The table of the shares has a row for it, with an interval that holds together with the others (D030).
+- **Plan the next test.** `--detect 0.01` gives for each row the number of people at which 80% of tests find a difference of 0.01 (D032). @detect@
+- **Test in weeks, campaigns or countries with different treated shares.** `--strata week` takes the share of each week from the rows, so nobody has to work out a probability (D034). @strata@
+- **Hear of rows that make verdicts wrong.** The command stops when rows with the same scores were treated alike, as those of one customer are, and asks for `--group` (D033). A note counts rows that repeat others.
+
+### Upgrade from 0.4.0
+
+1. If a program reads the printed tables, add `--details`: it prints those of 0.4.0, with a last row for everybody against nobody and the answer below them. Better, read `--json`.
+2. If code picks the largest row of `top.against` with `b` equal to `nobody`, leave out the row whose `a` is `everybody`. Rows picked by position or by the name of a model are as before.
+3. If the command now stops because rows with the same scores were treated alike, name the column that holds the customer with `--group`, or delete the copies. If each row was treated on its own, name a column with another label in every row.
+4. With `--top`, rename a model called `nobody` or `everybody`; the call stops otherwise.
+5. Where code matches the text of an error, match the new one: it counts the bad cells, and in the command it gives the row of the file, the header being row 1. `row` in the JSON still counts from 0.
+
+### Changed
+
+- The intervals of the shares are a little wider, as they hold for one more difference: by 3.1% with two models at one share, 0.9% with two models at three, and 0.05% with three models at five (D030).
+- By default the command prints V3, or the version named with `--primary`, and the shares per 1,000 people with their intervals, and of the other versions and of two models at a share the verdicts alone. The example in the README prints 38 lines of up to 136 characters in place of 70 of up to 210.
+- The command reads every column of the file, to find rows that repeat others.
+- The message on a treated share that follows a score asks first whether customers have several rows, then for `--strata`, and only then for `--propensity`.
+- The message on a missing column lists those of the file, that on a treatment with more than two groups says to compare them two by two, and that on an outcome such as `$0.00` asks for a number.
+
 ## [0.4.0] - 2026-12-23
 
 Version 0.4.0 gives verdicts that are wrong less often on skewed amounts and profits when one group is small, and when people had unequal chances of treatment. It also gives fewer verdicts there, and on purchases when most people are treated: an interval is now wider on the side where a few outcomes could have fallen by chance. Some verdicts change, most runs take longer, and two fields of the JSON change; follow the steps below.

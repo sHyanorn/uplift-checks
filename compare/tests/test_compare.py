@@ -903,7 +903,7 @@ def test_naming_a_version_left_out_of_a_real_valued_outcome_stops(data, version)
         run(margins(data), primary=version)
     first = first_other(margins(data)["y"])
     assert str(error.value) == (f"version {version} is not defined for outcome column 'y', which has values other than "
-                                f"0 and 1 (the first is {first['value']!r} at row {first['row']}): {REASONS[version]}")
+                                f"0 and 1 (the first is {first['value']!r} in row {first['row']}): {REASONS[version]}")
 
 
 def test_a_named_version_of_a_real_valued_outcome_gives_its_values_and_family(data):
@@ -921,29 +921,30 @@ def bad(data, column, value, row=5):
 
 
 @pytest.mark.parametrize("change, message", [
-    (lambda d: (bad(d, "w", 2), {}), "treatment column 'w' has value 2 at row 5; expected 0 or 1"),
-    (lambda d: (bad(d, "w", "yes"), {}), "treatment column 'w' has value 'yes' at row 5; expected 0 or 1"),
+    (lambda d: (bad(d, "w", 2), {}), "treatment column 'w' has 3 different values: "),
+    (lambda d: (bad(d, "w", "yes"), {}), "treatment column 'w' has 3 different values: "),
     (lambda d: (d.assign(w=1), {}), "treatment column 'w' has only the value 1; both arms are needed"),
-    (lambda d: (bad(d, "y", np.nan), {}), "outcome column 'y' has value nan at row 5; expected 0 or 1"),
+    (lambda d: (bad(d, "y", np.nan), {}), "outcome column 'y' has 1 empty cell, the first in row 5; every row needs a number"),
     (lambda d: (d.assign(y=0), {}), "outcome column 'y' has only the value 0; both outcomes are needed"),
-    (lambda d: (d.assign(y=d["y"].where(d.index != 5)), {}), "outcome column 'y' has value nan at row 5; expected 0 or 1"),
+    (lambda d: (bad(d.assign(y=d["y"].where(d.index < 1400)), "y", "$0.00", 7), {}),
+     "outcome column 'y' has 100 empty cells, the first in row 1400 and 1 value that is not a number, the first '$0.00' in row 7; every"),
     (lambda d: (d.assign(y=(d.index < 1).astype(int)), {}), "a half-sample of 750 of the 1500 groups lacks treated rows"),
-    (lambda d: (bad(margins(d), "y", np.nan), {}), "outcome column 'y' has value nan at row 5; expected a finite number"),
-    (lambda d: (bad(margins(d), "y", np.inf), {}), "outcome column 'y' has value inf at row 5; expected a finite number"),
-    (lambda d: (bad(margins(d), "y", "x"), {}), "outcome column 'y' has value 'x' at row 5; expected a finite number"),
+    (lambda d: (bad(margins(d), "y", np.nan), {}), "outcome column 'y' has 1 empty cell, the first in row 5; every row needs a number"),
+    (lambda d: (bad(margins(d), "y", np.inf), {}), "outcome column 'y' has 1 value that is not a number, the first inf in row 5"),
+    (lambda d: (bad(margins(d), "y", "x"), {}), "outcome column 'y' has 1 value that is not a number, the first 'x' in row 5"),
     (lambda d: (d.assign(y=2.5), {}), "outcome column 'y' has only the value 2.5; two values are needed"),
     (lambda d: (margins(d).assign(g=d["w"], e=0.5), {"group": "g", "propensity": "e"}),
      "a half-sample of 1 of the 2 groups lacks treated rows or control rows, so"),
     (lambda d: (d.assign(g=d["w"], e=0.5), {"group": "g", "propensity": "e"}), "a half-sample of 1 of the 2 groups lacks treated rows"),
-    (lambda d: (bad(d, "b1", np.inf), {}), "score of model B: column 'b1' has value inf at row 5; expected a finite number"),
-    (lambda d: (bad(d, "a0", None), {}), "score of model A: column 'a0' has value None at row 5; expected a finite number"),
-    (lambda d: (bad(d, "mu1", np.nan), {}), "mu1 column 'mu1' has value nan at row 5"),
+    (lambda d: (bad(d, "b1", np.inf), {}), "score of model B: column 'b1' has 1 value that is not a number, the first inf in row 5"),
+    (lambda d: (bad(d, "a0", None), {}), "score of model A: column 'a0' has 1 empty cell, the first in row 5"),
+    (lambda d: (bad(d, "mu1", np.nan), {}), "mu1 column 'mu1' has 1 empty cell, the first in row 5"),
     (lambda d: (d, {"mu1": None}), "give both mu0 and mu1, or neither"),
     (lambda d: (bad(d.assign(p=0.5), "p", 1.0), {"propensity": "p"}),
-     "propensity column 'p' has value 1.0 at row 5; expected a number above 0 and below 1"),
-    (lambda d: (bad(d.assign(p=0.5), "p", "half"), {"propensity": "p"}), "propensity column 'p' has value 'half' at row 5"),
-    (lambda d: (d, {"propensity": "zz"}), "propensity column 'zz' is not in the data"),
-    (lambda d: (bad(d.assign(g=np.arange(len(d)) // 3), "g", None), {"group": "g"}), "group column 'g' has value None at row 5"),
+     "propensity column 'p' has 1 value that is not a number above 0 and below 1, the first 1.0 in row 5"),
+    (lambda d: (bad(d.assign(p=0.5), "p", "half"), {"propensity": "p"}), "propensity column 'p' has 1 value that is not a number above 0 and below 1, the first 'half' in row 5"),
+    (lambda d: (d, {"propensity": "zz"}), "propensity column 'zz' is not in the data, which has w, y, mu0, mu1, a0, b0, c0, a1, "),
+    (lambda d: (bad(d.assign(g=np.arange(len(d)) // 3), "g", None), {"group": "g"}), "group column 'g' has 1 empty cell, the first in row 5; every row needs a group label"),
     (lambda d: (d.assign(g=1), {"group": "g"}), "at least two resampling groups are needed; got 1"),
     (lambda d: (d, {"models": {"A": MODELS["A"]}}), ("compare needs at least two models; got 1; to test a model "
      "against ranking at random, give a column of one constant value, such as 0 in every row, as the second model")),
@@ -959,11 +960,14 @@ def bad(data, column, value, row=5):
     (lambda d: (d, {"top": [0.1], "cost": -0.01}), "cost must be a finite number of at least 0; got -0.01"),
     (lambda d: (d, {"cost": 0.5}), "cost 0.5 needs at least one top share to apply to"),
     (lambda d: (d, {"top": [0.1], "models": {"A": MODELS["A"], "nobody": MODELS["B"]}}), "with top shares 'nobody' is a row of their table"),
+    (lambda d: (d.assign(w=d["w"].map({0: "none", 1: "mail"})), {}), "treatment column 'w' has the values 'none' (751 rows), 'mail' (749 rows); write 0"),
+    (lambda d: (d.assign(w=np.where(d.index < 500, "a", np.where(d["w"] == 1, "b", "c"))), {}),
+     "treatment column 'w' has 3 different values: 'b' ("),
 ])
 def test_bad_input_names_the_column_and_value(data, change, message):
     frame, kwargs = change(data)
     models = kwargs.pop("models", MODELS)
-    with pytest.raises(ValueError, match=message.replace("(", r"\(").replace(")", r"\)")):
+    with pytest.raises(ValueError, match=re.escape(message)):
         run(frame, models, **kwargs)
 
 

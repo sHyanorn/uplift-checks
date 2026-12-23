@@ -94,7 +94,8 @@ def test_few_outcomes_print_few_and_a_note_under_the_table(path, tmp_path, capsy
 
 
 @pytest.mark.parametrize("args, message", [
-    (["--model", "A=a0", "--model", "B=zz"], "has no column 'zz'"),
+    (["--model", "A=a0", "--model", "B=zz", "--group", "customer"],
+     "has no column 'zz', 'customer'; it has w, y, mu0, mu1, a0, b0, c0, a1, b1, c1, a2, b2, c2, constant\n"),
     (["--model", "A=a0", "--model", "A=b0"], "a model name is given twice"),
     (["--model", "A=a0,", "--model", "B=b0"], "expected NAME=COLUMN"),
     (["--model", "A=a0", "--model", "B=b0", "--mu0", "mu0"], "give both mu0 and mu1, or neither"),
@@ -114,15 +115,35 @@ def test_a_file_separated_by_semicolons(path, tmp_path, capsys):
     with pytest.raises(SystemExit) as stop:
         cli.main([str(file), *ARGS])
     assert stop.value.code == 2 and capsys.readouterr().err.splitlines()[-1] == (
-        f"uplift-compare: error: {file} has no column 'w'; its header row looks separated by semicolons, and the command "
+        f"uplift-compare: error: {file} has no column 'w', 'y', 'a0', 'a1', 'a2', 'b0', 'b1', 'b2', 'c0', 'c1', 'c2', 'mu0', 'mu1'; its header row looks separated by semicolons, and the command "
         "reads columns separated by commas")
 
 
-def test_a_missing_column_of_a_file_separated_by_commas_gives_no_hint_on_semicolons(path, capsys):
+def stops(path, capsys, *args):
+    """The message with which the command stops."""
     with pytest.raises(SystemExit) as stop:
-        cli.main([str(path), *ARGS, "--group", "zz"])
-    assert stop.value.code == 2 and capsys.readouterr().err.splitlines()[-1] == (
-        f"uplift-compare: error: {path} has no column 'zz'")
+        cli.main([str(path), *ARGS, *args])
+    assert stop.value.code == 2
+    return capsys.readouterr().err.splitlines()[-1]
+
+
+def test_a_missing_column_of_a_file_separated_by_commas_gives_no_hint_on_semicolons(path, capsys):
+    error = stops(path, capsys, "--group", "zz")
+    assert "has no column 'zz'; it has w, y, " in error and "semicolons" not in error
+
+
+@pytest.mark.parametrize("blank", [False, True])
+def test_a_bad_value_is_named_by_its_row_of_the_file(path, tmp_path, capsys, blank):
+    """The header is row 1. A blank line and a cell with a line break are a row each, as in a spreadsheet."""
+    lines = path.read_text().splitlines()
+    lines = [lines[0] + ",note"] + [f'{line},"two\nlines"' if blank and k == 3 else f"{line},x" for k, line in enumerate(lines[1:])]
+    if blank:
+        lines.insert(5, "")
+    cells = lines[9].split(",")
+    lines[9] = ",".join([cells[0], "$0.00", *cells[2:]])
+    file = tmp_path / "bad.csv"
+    file.write_text("\n".join(lines) + "\n")
+    assert stops(file, capsys).endswith("outcome column 'y' has 1 value that is not a number, the first '$0.00' in row 10; every row needs a number")
 
 
 def test_propensity(path, tmp_path, capsys):
@@ -155,7 +176,7 @@ def test_real_valued_outcome(path, tmp_path, capsys):
     row = printed["first value other than 0 and 1"]["row"]
     value = float(pd.read_csv(file)["y"].iloc[row])
     assert value not in (0, 1) and set(pd.read_csv(file)["y"].iloc[:row]) <= {0, 1}
-    first = f"(the first is {value!r} at row {row})"
+    first = f"(the first is {value!r} in row {row + 2})"
     assert out.splitlines()[1].startswith(
         f"Outcome with values other than 0 and 1 {first}, so left out: V2* (its perfect ranking needs an outcome of 0 "
         "or 1); V5 (it divides by q(1), which such an outcome can put near or below 0)")
@@ -172,7 +193,7 @@ def test_a_stray_value_shows_with_a_named_version(path, tmp_path, capsys):
     data.assign(y=data["y"].where(data.index != 17, 2)).to_csv(file, index=False)
     cli.main([str(file), *ARGS, "--primary", "V6"])
     lines = capsys.readouterr().out.splitlines()
-    assert lines[1] == ("Outcome with values other than 0 and 1 (the first is 2 at row 17), so left out: V2* (its perfect "
+    assert lines[1] == ("Outcome with values other than 0 and 1 (the first is 2 in row 19), so left out: V2* (its perfect "
                         "ranking needs an outcome of 0 or 1); V5 (it divides by q(1), which such an outcome can put near "
                         "or below 0)")
     assert lines[3].split() == ["model", "V6"]

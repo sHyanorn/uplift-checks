@@ -34,9 +34,15 @@ LEFT_OUT = {  # versions left out for an outcome with values other than 0 and 1,
 }
 
 
+def _names(columns, most=40):
+    """The names of columns, for a message."""
+    names = [str(c) for c in columns]
+    return ", ".join(names[:most]) + (f" and {len(names) - most} more" if len(names) > most else "")
+
+
 def _column(data, name, role):
     if name not in data.columns:
-        raise ValueError(f"{role} column {name!r} is not in the data")
+        raise ValueError(f"{role} column {name!r} is not in the data, which has {_names(data.columns)}")
     return data[name]
 
 
@@ -44,55 +50,61 @@ def _shown(value):
     return repr(value) if isinstance(value, str) else str(value)
 
 
-def _first_bad(values, bad, role, name, expected):
-    i = int(np.argmax(bad))
-    raise ValueError(f"{role} column {name!r} has value {_shown(values.iloc[i])} at row {i}; expected {expected}")
+def _refuse(values, bad, role, name, expected):
+    """The empty cells and the other values that are not `expected`, each counted, with the row of the first by its label in the data."""
+    empty, said = values.isna().to_numpy(), []
+    for of, one, many in ((bad & empty, "empty cell", "empty cells"),
+                          (bad & ~empty, f"value that is not {expected}", f"values that are not {expected}")):
+        if of.any():
+            i = int(np.argmax(of))
+            shown = "" if empty[i] else f"{_shown(values.iloc[i])} "
+            said.append(f"{of.sum():,} {one if of.sum() == 1 else many}, the first {shown}in row {values.index[i]}")
+    raise ValueError(f"{role} column {name!r} has {' and '.join(said)}; every row needs {expected}")
 
 
-def _binary(data, name, role):
+def _number(data, name, role, expected="a number", fits=np.isfinite):
     values = _column(data, name, role)
     x = pd.to_numeric(values, errors="coerce").to_numpy(dtype=float)
-    bad = ~np.isin(x, (0.0, 1.0))
+    with np.errstate(invalid="ignore"):
+        bad = ~fits(x)
     if bad.any():
-        _first_bad(values, bad, role, name, "0 or 1")
-    return x.astype(np.int64)
-
-
-def _finite(data, name, role):
-    values = _column(data, name, role)
-    x = pd.to_numeric(values, errors="coerce").to_numpy(dtype=float)
-    bad = ~np.isfinite(x)
-    if bad.any():
-        _first_bad(values, bad, role, name, "a finite number")
+        _refuse(values, bad, role, name, expected)
     return x
+
+
+def _treatment(data, name):
+    """The treatment, 0 or 1 in every row. A column that names the groups gets a message that says how to write them."""
+    values = _column(data, name, "treatment")
+    x = pd.to_numeric(values, errors="coerce").to_numpy(dtype=float)
+    if np.isin(x, (0.0, 1.0)).all():
+        return x.astype(np.int64)
+    counts = values.value_counts()
+    said = ", ".join(f"{_shown(v)} ({n:,} rows)" for v, n in counts.iloc[:5].items()) + (", ..." if len(counts) > 5 else "")
+    if len(counts) > 2:
+        raise ValueError(f"treatment column {name!r} has {len(counts):,} different values: {said}. A comparison takes two groups: for each two "
+                         "of them keep their rows only, and write 0 for the group without the treatment, or with the usual one, and 1 for the other")
+    if len(counts) == 2 and not set(x[np.isfinite(x)]) & {0.0, 1.0}:
+        raise ValueError(f"treatment column {name!r} has the values {said}; write 0 for the group without the treatment and 1 for the other")
+    return _refuse(values, ~np.isin(x, (0.0, 1.0)), "treatment", name, "0 or 1")
 
 
 def _outcome(data, name):
     """The outcome and, if it is real-valued, the row and value of its first value other than 0 and 1. An outcome is
     binary when every value is 0 or 1, and real-valued, every value a finite number, otherwise."""
-    x = pd.to_numeric(_column(data, name, "outcome"), errors="coerce").to_numpy(dtype=float)
-    other = np.isfinite(x) & ~np.isin(x, (0.0, 1.0))
+    x = _number(data, name, "outcome")
+    other = ~np.isin(x, (0.0, 1.0))
     if not other.any():
-        return _binary(data, name, "outcome"), None
+        return x.astype(np.int64), None
     i = int(np.argmax(other))
-    return _finite(data, name, "outcome"), {"row": i, "value": float(x[i])}
+    return x, {"row": i, "value": float(x[i])}
 
 
-def _first_other(first):
-    """In words, the row and value of a real-valued outcome's first value other than 0 and 1, the value as `:g` writes
-    it when that is exact, such as 2 for 2.0, and in full otherwise."""
+def _first_other(first, index):
+    """In words, the value of a real-valued outcome's first value other than 0 and 1, as `:g` writes it when that is exact, such as 2
+    for 2.0, and in full otherwise, and the label of its row."""
     x = first["value"]
     value = f"{x:g}" if float(f"{x:g}") == x else repr(x)
-    return f"the first is {value} at row {first['row']}"
-
-
-def _probability(data, name):
-    values = _column(data, name, "propensity")
-    x = pd.to_numeric(values, errors="coerce").to_numpy(dtype=float)
-    bad = ~((x > 0) & (x < 1))
-    if bad.any():
-        _first_bad(values, bad, "propensity", name, "a number above 0 and below 1")
-    return x
+    return f"the first is {value} in row {index[first['row']]}"
 
 
 def _groups(data, name):
@@ -102,7 +114,7 @@ def _groups(data, name):
     values = _column(data, name, "group")
     codes = pd.factorize(values)[0]
     if (codes < 0).any():
-        _first_bad(values, codes < 0, "group", name, "a group label")
+        _refuse(values, codes < 0, "group", name, "a group label")
     return codes.astype(np.int64)
 
 
@@ -184,7 +196,7 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
         raise ValueError(f"processes={processes} starts workers from a fork server, which imports the calling script "
                          f"from its file, and {script!r} is not a file; run the script from a file or use processes=1")
 
-    w = _binary(data, treatment, "treatment")
+    w = _treatment(data, treatment)
     if w.min() == w.max():
         raise ValueError(f"treatment column {treatment!r} has only the value {w[0]}; both arms are needed")
     y, first = _outcome(data, outcome)
@@ -195,18 +207,19 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
     left_out = {} if binary else LEFT_OUT
     if primary in left_out:
         raise ValueError(f"version {primary} is not defined for outcome column {outcome!r}, which has values other than "
-                         f"0 and 1 ({_first_other(first)}): {left_out[primary]}")
+                         f"0 and 1 ({_first_other(first, data.index)}): {left_out[primary]}")
     own = [v for v in OWN if v not in left_out]
-    scores = {m: [_finite(data, c, f"score of model {m}:") for c in columns[m]] for m in names}
+    scores = {m: [_number(data, c, f"score of model {m}:") for c in columns[m]] for m in names}
     if mu0 is None:
         m0 = m1 = np.zeros(len(w))
     else:
-        m0, m1 = _finite(data, mu0, "mu0"), _finite(data, mu1, "mu1")
+        m0, m1 = _number(data, mu0, "mu0"), _number(data, mu1, "mu1")
         if np.abs(y - np.where(w == 1, m1, m0)).max() <= 1e-9 * np.ptp(y):
             raise ValueError(f"the outcome predictions, mu0 column {mu0!r} and mu1 column {mu1!r}, equal outcome column {outcome!r} in every "
                              "row, so they were made from it and leave no error to judge a difference by; give the predictions of models "
                              "fitted on other data")
-    e = None if propensity is None else _probability(data, propensity)
+    e = None if propensity is None else _number(
+        data, propensity, "propensity", "a number above 0 and below 1", lambda x: (x > 0) & (x < 1))
     groups = _groups(data, group)
     n_groups = int(groups.max()) + 1
     if n_groups < 2:

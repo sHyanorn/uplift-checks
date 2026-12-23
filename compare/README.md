@@ -73,7 +73,7 @@ The last case is common, and both ways have a price. In simulated tests of 20,00
 
 ## How large the next test must be
 
-`--detect 0.01` adds to each row the number of people at which 80% of tests with the same treated share find a difference of 0.01 per person, or of 0.01 in V3. Take the smallest difference worth acting on, not the one you measured: the largest of many estimates is too high on average, and a test planned for it too small. New simulated tests of the size it gave found the difference in @dmin@ to @dmax@ of the cases. `--size 100000` gives the reverse, the difference that a test of 100,000 people finds.
+`--detect 0.01` adds to each row the number of people at which 80% of tests with the same treated share find a gain of 10 per 1,000 people, which is 0.01 per person, or a difference of 0.01 in V3. Take the smallest difference worth acting on, not the one you measured: the largest of many estimates is too high on average, and a test planned for it too small. New simulated tests of the size it gave found the difference in @dmin@ to @dmax@ of the cases. `--size 100000` gives the reverse, the difference that a test of 100,000 people finds.
 
 V3 and its detectable difference grow with the treated share, so divide both by it before you compare tests with different shares.
 

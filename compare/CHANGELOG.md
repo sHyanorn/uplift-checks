@@ -13,7 +13,7 @@ Version 0.5.0 ends its output with the answer in words: which model, whether tre
 - **Read the answer.** The last lines name the model, say whether treating everybody pays, and give the share to treat with its gain per 1,000 people and the interval. If no share is shown to pay, they give both ways on: a larger test, with the gain that this one can find, or the share with the largest estimate and what that came to in simulated tests. They are made from the rows of the tables ([D031](https://github.com/sHyanorn/uplift-checks/blob/main/DECISIONS.md)). In Python they are `out["answer"]`.
 - **Decide between everybody and nobody.** The table of the shares has a row for it, with an interval that holds together with the others (D030).
 - **Plan the next test.** `--detect 0.01` gives for each row the number of people at which 80% of tests find a difference of 0.01 (D032). @detect@
-- **Test in weeks, campaigns or countries with different treated shares.** `--strata week` takes the share of each week from the rows, so nobody has to work out a probability (D034). @strata@
+- **Test in weeks, campaigns or countries with different treated shares.** `--strata week` takes the share of each week from the rows, so nobody has to work out a probability (D034). In simulated tests without an effect whose weeks or countries had different shares, verdicts on treating a share were wrong in up to 56.3% without it and in up to 4.9% with it.
 - **Hear of rows that make verdicts wrong.** The command stops when rows with the same scores were treated alike, as those of one customer are, and asks for `--group` (D033). A note counts rows that repeat others.
 
 ### Upgrade from 0.4.0

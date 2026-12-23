@@ -96,7 +96,7 @@ The intervals hold for every model, share and comparison at once, since you choo
 
 ## A small control group
 
-When most people are treated, the control group holds few purchases, and by chance almost none or one very large amount. The interval is then wider on the side where a few outcomes could have fallen by chance. In 96 kinds of simulated tests, 5% to 95% treated, some verdict of a table at the shares or under V3 was wrong in up to 7.2% of the trials, the worst of 157 tables, and half had at most 4.5%. Version 0.3.0 reached 34.8%. With 80% to 95% treated, this version gave 83% as many right verdicts on purchases as 0.3.0 and 55% on skewed amounts. More people in the smaller group bring more verdicts.
+When most people are treated, the control group holds few purchases, and by chance almost none or one very large amount. The interval is wider on the side where a few outcomes could have fallen by chance. In 96 kinds of simulated tests, 5% to 95% treated, some verdict of a table at the shares or under V3 was wrong in up to 7.2% of the trials, the worst of 157 tables, and half had at most 4.5%. Version 0.3.0 reached 34.8%, on profits. With 80% to 95% treated, 0.4.0 gave 83% as many right verdicts on purchases as 0.3.0 and 55% on skewed amounts. More people in the smaller group bring more verdicts.
 
 ## Limits
 

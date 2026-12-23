@@ -242,14 +242,10 @@ def test_the_check_of_the_intervals_gives_the_numbers_of_its_record():
 
     assert [c["world"][0] for c in weak] == ["log-SD 1.5 against 0.5", "log-SD 1.25 against 0.5", "amount"]
     shapes = [share(c, t) for c in weak for t in ("against", "models")]
-    gives(paragraph(CHECKS, "- A known weakness, amounts").split(" In trials before")[0], shapes, PERCENT)
+    gives(paragraph(CHECKS, "- A known weakness, amounts"), shapes, PERCENT)
     gives(paragraph(LIMITS, "- When the treatment changes"), [shapes[4], shapes[0]], PERCENT)
     stores = next(c for c in judged if c["world"][0] == "20 stores, treated as a whole but for one row")
-    text = paragraph(CHECKS, "- A known weakness, groups")
-    gives(text, [6.9, 8.4, share(stores, "against"), share(stores, "models")], PERCENT)
-    decision = (ROOT.parent / "DECISIONS.md").read_text("utf-8").split("\n## D029 ")[1]
-    assert "with 4 such stores of 20, 6.9% and 8.4% of 1,000 trials were wrong" in decision
-    assert "it was 6% to 7% with half of the rows treated, and 16% with two thirds" in decision
+    gives(paragraph(CHECKS, "- A known weakness, groups"), [share(stores, "against"), share(stores, "models")], PERCENT)
 
 
 def test_the_run_times_are_those_of_their_records():

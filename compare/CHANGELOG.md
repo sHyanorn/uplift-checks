@@ -6,22 +6,22 @@ Notable changes to `uplift-compare`, in the form of [Keep a Changelog](https://k
 
 ## [0.4.0] - DATE
 
-Version 0.4.0 gives verdicts that are wrong less often when one group is small, when a few people spend far more than the rest or when people had unequal chances of treatment. An interval is now wider on the side where a few outcomes could have fallen by chance. Some verdicts change, most runs take longer, and two fields of the JSON change; follow the steps below.
+Version 0.4.0 gives verdicts that are wrong less often on skewed amounts and profits when one group is small, and when people had unequal chances of treatment. It also gives fewer verdicts there, and on purchases when most people are treated: an interval is now wider on the side where a few outcomes could have fallen by chance. Some verdicts change, most runs take longer, and two fields of the JSON change; follow the steps below.
 
 ### What you can do now
 
-- **Read a verdict when one group is small.** In 80 kinds of simulated tests, with 5% to 95% of the rows treated, some verdict of a table was wrong in up to 34.8% of the trials with 0.3.0. With 0.4.0 it is at most 7.2% in these and 16 more kinds. This holds for the tables at the top shares and for V3 ([D029](https://github.com/sHyanorn/uplift-checks/blob/main/DECISIONS.md)).
-- **Read a verdict on profits and with unequal probabilities.** 0.3.0 could not tell when its intervals were too narrow for an outcome that differs in every row or for `--propensity` with very different values. Its verdicts were wrong in up to 34.8% and 21.7% of the trials, and are now in up to 5.5% and 5.3%.
+- **Read a verdict on skewed amounts when one group is small.** With 5% to 20% or 80% to 95% of the rows treated, some verdict of a table was wrong in up to 13.0% of the simulated trials with 0.3.0, or 20.3% with heavier amounts, and now is in up to 5.8%. Verdicts on purchases are no more reliable: with 80% to 95% treated both versions were wrong in up to 6.7% and 0.4.0 gives fewer verdicts, and with half treated it is 6.1% in place of 4.7%. This holds for the tables at the top shares and for V3 ([D029](https://github.com/sHyanorn/uplift-checks/blob/main/DECISIONS.md)).
+- **Read a verdict on profits and with unequal probabilities.** 0.3.0 could not tell when its intervals were too narrow for an outcome that differs in every row or for `--propensity` with very different values. Its verdicts were wrong in up to 34.8% and 21.7% of the trials, and are now in up to 5.5% and 5.3%. The price is fewer right verdicts: 64% as many as with 0.3.0 on profits with 90% treated, and with probabilities of 0.5 and 0.95 46% on purchases and 40% on amounts.
 
 ### Upgrade from 0.3.0
 
-1. Run `pip install --upgrade uplift-compare`. The package now needs numpy 1.24.0 or later: with 1.23, some processors return wrong products of matrices.
+1. Run `pip install --upgrade uplift-compare pandas`. The package now needs numpy 1.24.0 or later: with 1.23, some processors return wrong products of matrices. Without `pandas` in the command an old pandas can stay beside the new numpy, and the import stops with `numpy.dtype size changed`.
 2. Expect fewer verdicts with a small control group. With 80% to 95% of the rows treated, 0.4.0 gave 83% as many right verdicts on purchases as 0.3.0 and 55% as many on skewed amounts, where 0.3.0 was wrong in up to 13.0% of the trials. With half of the rows treated these are 113% and 99%.
 3. Where code reads `c`, expect two numbers in place of one: `low` is `difference - c[0] * se`, and `high` is `difference + c[1] * se`. The command prints both above a table.
 4. Where code reads `outcomes`, remove it: the field is gone.
-5. Where code reads `low`, `high`, `MDD` or `MDD_sim`, also those in `at sizes`, read `few` first: they are `null` when it is true, and the command leaves them blank.
+5. Where code reads `low`, `high`, `MDD` or `MDD_sim`, also those in `at sizes`, read `few` first: they are `null` when it is true, and in jq and JavaScript `null < 0.005` is true.
 6. If a build stopped on `few` because the test set was small, let it stop on the MDD: `few` now marks only a difference that no outcome decides or whose standard error is 0. The [reference](https://github.com/sHyanorn/uplift-checks/blob/main/compare/docs/reference.md#in-a-pipeline) has the lines.
-7. Plan for more time and memory. At 1,000,000 rows and two models the default run under V3 took 426 seconds in place of 310, with a peak of 443 MiB in place of 412. With five top shares it took 574 seconds in place of 663. The new draws of the treatments come after the half-samples in one process, whatever `processes` is, so a run with workers grows the most: with five models, all eight versions, 200 replicates and four processes, 126 seconds in place of 80. The time left that the command prints leaves the draws out.
+7. Plan for more time and memory. At 1,000,000 rows and two models the default run under V3 took 426 seconds in place of 310, with a peak of 443 MiB in place of 412. With five top shares it took 574 seconds in place of 663. The new draws of the treatments come after the half-samples in one process, whatever `processes` is, so a run with workers grows the most: with 4,200,000 rows, five models, all eight versions, 200 replicates and four processes, 860 seconds in place of 363. The time left that the command prints leaves the draws out.
 8. If a call stops with a message about groups, no group has rows in both arms, and the rows of one have different probabilities of treatment. Leave out the group if each row was treated on its own. A call also stops when the outcome predictions equal the outcome in every row.
 9. To keep the intervals of 0.3.0, which are those of the study in `ranking/`, install `uplift-compare==0.3.0`.
 
@@ -31,7 +31,7 @@ Version 0.4.0 gives verdicts that are wrong less often when one group is small, 
 - Breaking: `few` no longer counts 20 outcomes (steps 5 and 6), so a verdict can rest on a handful. Where 3 purchases on average lay outside the share, some verdict on skewed amounts was wrong in 7.2% of 1,500 trials, against 0.7% with 0.3.0.
 - `MDD` takes the critical value of the difference alone from the same draws, in place of 1.96.
 - The standard errors at the top shares come from a formula in place of the half-samples, and differ a little from those before.
-- A known weakness: when the treatment changes the shape of the amounts and leaves their mean, as when more people buy less or fewer buy more, verdicts against nobody and everybody are wrong more often. With half the purchases at twice the amount it was 6.7% of 1,500 trials, against 5.4% with 0.3.0, and with most amounts smaller and a few very large 23.8%.
+- A known weakness, which 0.3.0 has too: when the treatment changes the shape of the amounts and leaves their mean, as when more people buy less or fewer buy more, verdicts against nobody and everybody are wrong more often. With half the purchases at twice the amount it was 6.7% of 1,500 trials, against 5.4% with 0.3.0, and with most amounts smaller and a few very large 23.8%.
 
 ### Fixed
 

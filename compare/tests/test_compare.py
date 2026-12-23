@@ -61,9 +61,10 @@ def test_every_pair_of_every_version(n_models):
 
 
 def slow_quantile(values):
-    """The 97.5th percentile of the values: the one at place 0.975 (n + 1), on a straight line between two of them."""
+    """The 97.5th percentile of the values: the one at place 0.975 (n + 1), on a straight line between two of them, and a
+    hundred-thousandth more, by which a tie is no verdict."""
     ranked, at = sorted(values), 0.975 * (len(values) + 1)
-    return ranked[int(at) - 1] + (at - int(at)) * (ranked[int(at)] - ranked[int(at) - 1])
+    return (ranked[int(at) - 1] + (at - int(at)) * (ranked[int(at)] - ranked[int(at) - 1])) * (1 + 1e-5)
 
 
 def slow_draws(sides, rest, gain, w, e, groups, draws, seed):
@@ -143,13 +144,13 @@ def test_the_critical_values_are_those_of_new_draws_written_out(design, monkeypa
             (out["families"]["V6"], lambda a, b, k: less(places[a], places[b], -1), (rest, mu1 - mu0)),
             (out["families"]["V11"], lambda a, b, k: less(sums[a], sums[b]), (rest, mu1 - mu0))):
         se, t = slow_draws([side(*label) for label in of(family)], *outcomes, w, e, groups, 100, 5)
-        assert family["c"] == pytest.approx([slow_quantile([max(x) for x in t]), slow_quantile([-min(x) for x in t])], rel=3e-5)
+        assert family["c"] == pytest.approx([slow_quantile([max(x) for x in t]), slow_quantile([-min(x) for x in t])], rel=1e-9)
         apart.append(abs(family["c"][0] - family["c"][1]))
         for p, own, each in zip(family["pairs"], se, zip(*t)):
             if "share" in p:
                 assert p["se"] == pytest.approx(own, rel=1e-9)
             alone = max(slow_quantile(each), slow_quantile([-x for x in each]))
-            assert p["MDD"] == pytest.approx((alone + 0.84) * p["se"], rel=3e-5)
+            assert p["MDD"] == pytest.approx((alone + 0.84) * p["se"], rel=1e-9)
             assert (p["low"], p["high"]) == (p["difference"] - family["c"][0] * p["se"], p["difference"] + family["c"][1] * p["se"])
     assert max(apart) > 0.1  # the two are far enough apart to tell which is which
 
@@ -373,7 +374,7 @@ def test_a_tie_between_the_data_and_the_draws_is_no_verdict():
 @pytest.mark.parametrize("by_row", [True, False])
 def test_a_few_large_groups_are_drawn_a_block_at_a_time(by_row, monkeypatch):
     """Four groups that each hold several blocks of rows, treated by row or as a whole, against the draws row by row; and on 200 times
-    the rows the draws hold what a block needs, 8 MB by row and 2 as a whole, where all rows at once need 77 and 9."""
+    the rows the draws hold what a block needs, 9 MB by row and 2 as a whole, where all rows at once need 81 and 9."""
     def inputs(n):
         r = np.random.default_rng(2)
         groups = r.integers(0, 4, n)
@@ -386,7 +387,7 @@ def test_a_few_large_groups_are_drawn_a_block_at_a_time(by_row, monkeypatch):
     se, _, _, t = draws_module.draw(lambda rows: parts[:, rows], 2, y, y, gain, w, e, groups, 100, 1)
     slow_se, slow_t = slow_draws(parts, y, gain, w, e, groups, 100, 1)
     np.testing.assert_allclose(se, slow_se)
-    np.testing.assert_allclose(t, slow_t, rtol=1e-3, atol=1e-5)
+    np.testing.assert_allclose(t, slow_t, rtol=1e-9, atol=1e-12)
     monkeypatch.undo()
     parts, y, gain, w, e, groups = inputs(40_000)
     tracemalloc.start()
@@ -405,7 +406,7 @@ def test_a_draw_that_leaves_an_arm_empty_counts_as_zero():
     slow_se, slow_t = slow_draws(parts, y, gain, w, e, np.arange(7), 200, 1)
     assert sum(x == [0, 0] for x in slow_t) > 20
     np.testing.assert_allclose(se, slow_se)
-    np.testing.assert_allclose(t, slow_t, rtol=1e-4, atol=1e-6)
+    np.testing.assert_allclose(t, slow_t, rtol=1e-9, atol=1e-12)
 
 
 def test_a_constant_added_to_the_outcome_leaves_the_value_of_everybody_as_it_is():

@@ -1,0 +1,12 @@
+{"made": {"package": "3be056949845dba637b49a54e956a588765b6fa0", "script": "47beeca319c3f41c1df2d0e9235c037f18cefe4c", "numpy": "2.5.5", "pandas": "3.1.2", "python": "3.14.6", "uplift-compare": "0.5.0"}, "failed": [6], "cells": [
+{"cell": 0, "kind": "even", "world": "parts", "treated": 0.5, "trials": 2000, "named": 0, "the right column alone": 0}, 
+{"cell": 1, "kind": "even", "world": "parts", "treated": 0.1, "trials": 2000, "named": 0, "the right column alone": 0}, 
+{"cell": 2, "kind": "even", "world": "parts, customers", "treated": 0.5, "trials": 2000, "named": 0, "the right column alone": 0}, 
+{"cell": 3, "kind": "drift", "world": "4 weeks, 20 points", "treated": 0.3, "trials": 2000, "named": 2000, "the right column alone": 2000}, 
+{"cell": 4, "kind": "drift", "world": "4 weeks, 20 points", "treated": 0.5, "trials": 2000, "named": 2000, "the right column alone": 2000}, 
+{"cell": 5, "kind": "drift", "world": "30 countries, 40 points", "treated": 0.3, "trials": 2000, "named": 2000, "the right column alone": 2000}, 
+{"cell": 6, "kind": "drift", "world": "30 countries, 40 points", "treated": 0.5, "trials": 2000, "named": 1999, "the right column alone": 1999}, 
+{"cell": 7, "kind": "small parts", "world": "one share", "treated": 0.1, "trials": 2000, "named": 0, "the right column alone": 0}, 
+{"cell": 8, "kind": "small parts", "world": "one share", "treated": 0.9, "trials": 2000, "named": 0, "the right column alone": 0}, 
+{"cell": 9, "kind": "parts of 100", "world": "one share", "treated": 0.1, "trials": 2000, "named": 0, "the right column alone": 0}, 
+{"cell": 10, "kind": "parts of 100", "world": "one share", "treated": 0.9, "trials": 2000, "named": 0, "the right column alone": 0}]}

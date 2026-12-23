@@ -1,17 +1,11 @@
-"""Checks of a file's rows before its models are compared: rows that belong to one customer, rows that repeat others, and a treated share
-that differs between the parts of the test (DECISIONS.md D033 and D035)."""
+"""The check of a file's rows before its models are compared: rows that belong to one customer, and rows that repeat others (DECISIONS.md
+D033)."""
 
 import numpy as np
 import pandas as pd
 
-from .draws import alike
-from .resample import f_tail
-
-LEVEL = 1e-6  # the chance at which rows treated one by one look like rows of one customer, or a constant treated share like one that drifts
+LEVEL = 1e-6  # the chance at which rows treated one by one look like rows of one customer
 CUSTOMERS = 0.1  # the part of the rows that have another row's scores from which on the call stops
-DRIFT = 0.1  # the smallest range of treated shares between the values of a column that is named
-VALUES, ROWS = range(3, 101), 100  # how many values a column of parts has, and the rows of a value from which on its share counts
-EXPECTED = 5  # the treated and the control people expected in a part from which on its share counts
 
 
 def _codes(columns, rows):
@@ -57,39 +51,3 @@ def repeated(data, scores, w, e):
         return (f"{copies:,} row{' repeats' if copies == 1 else 's repeat'} an earlier row in every column. If they are copies, delete them, as each "
                 "counts as another person"), False
     return None, False
-
-
-def drifts(data, named, w, e, groups):
-    """In words, each column outside `named` between whose values the treated share, less the rows' probabilities `e`, differs by more than
-    chance and by at least DRIFT. The variance of a part's treated rows is the one that `e` gives, as in the chi-squared test of a table
-    of counts, a customer treated as a whole being one draw. A part of few rows, or in which `e` gives fewer than EXPECTED treated or
-    control people, is left out, and so is a column that only tells the treated rows from the others, such as the name of the group."""
-    found, whole = [], (alike(w, groups) & alike(e, groups))[groups]
-    for column in data.columns:
-        if column in named:
-            continue
-        try:
-            code, values = pd.factorize(data[column])
-        except TypeError:
-            continue
-        if len(values) not in VALUES:
-            continue
-        inside, k = code >= 0, len(values)
-        total = lambda x, part=code[inside], k=k: np.bincount(part, x, k)
-        size, treated, expected = total(np.ones(inside.sum())), total(w[inside]), total(e[inside])
-        apart, share = (np.divide(x, size, out=np.zeros(k), where=size > 0) for x in (treated - expected, treated))
-        if (size >= ROWS).sum() < 2 or np.ptp(apart[size >= ROWS]) < DRIFT:
-            continue
-        # the people of each part: a customer treated as a whole, with all its rows there, or a row
-        unit = np.where(whole, code.astype(np.int64) * len(w) + groups, -1 - np.arange(len(w)))[inside]
-        _, first, rows = np.unique(unit, return_index=True, return_counts=True)
-        part, p = code[inside][first], e[inside][first]
-        of = np.flatnonzero((size >= ROWS) & (total(p, part) >= EXPECTED) & (total(1 - p, part) >= EXPECTED))
-        if len(of) < 2 or np.isin(share[of], (0, 1)).all() or np.ptp(apart[of]) < DRIFT:
-            continue
-        x, count = ((treated - expected)[of] ** 2 / total(rows**2 * p * (1 - p), part)[of]).sum(), int(np.isin(part, of).sum())
-        if count > len(of) and f_tail(x / (len(of) - 1), len(of) - 1, count - len(of)) < LEVEL:
-            low, high = of[np.argmin(share[of])], of[np.argmax(share[of])]
-            found.append(f"the treated share differs between the values of column {column!r}, from {100 * share[low]:.0f}% ({values[low]}) to "
-                         f"{100 * share[high]:.0f}% ({values[high]})")
-    return found

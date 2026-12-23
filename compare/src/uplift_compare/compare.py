@@ -14,7 +14,7 @@ import numpy as np
 import pandas as pd
 
 from . import checks, draws, resample
-from .answer import answer, needed
+from .answer import answer
 from .metrics import LIBRARY, OWN
 
 try:
@@ -134,12 +134,6 @@ def _groups(data, name):
     return codes.astype(np.int64)
 
 
-def _positive(value):
-    if isinstance(value, bool) or not 0 < value < math.inf:
-        raise ValueError(f"a difference to detect must be a finite number above 0; got {value!r}")
-    return float(value)
-
-
 def _whole(value, name, least):
     if isinstance(value, bool) or int(value) != value or value < least:
         raise ValueError(f"{name} must be a whole number of at least {least}; got {value!r}")
@@ -153,7 +147,7 @@ def _share(value):
 
 
 def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, sizes=(), replicates=REPLICATES,
-            seed=0, processes=1, propensity=None, primary=None, top=(), cost=0, detect=(), strata=None):
+            seed=0, processes=1, propensity=None, primary=None, top=(), cost=0, strata=None):
     """Compare uplift models on one randomised test set.
 
     `data`: a pandas DataFrame, one row per test row. `treatment`: name of a 0/1 column. `outcome`: name of a 0/1
@@ -182,8 +176,7 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
     differences from treating nobody and from treating everybody at every share, whose last is everybody less nobody. The two critical values of a family, `c`, one for
     the lower ends of its intervals and one for the upper ends, come from new draws of the treatments (DECISIONS.md D029). A
     difference that no outcome decides, or whose standard error is 0, is `few`: it gets no verdict and no interval, and its family a
-    `note`. `detect`: differences to plan the next test for; each record gives, as `to detect`, the size, counted as `sizes` are, at which
-    80% of such tests find each of them with the intervals of its table (D032). `strata`: optional column of the parts of the test, such as
+    `note`. `strata`: optional column of the parts of the test, such as
     the week or the country, that each had a treated share of its own, which then is the probability of treatment of its rows (D034).
     The output's `answer` says in words what the rows say (D031), and its `notes` what in the data can make them wrong. compare() stops when
     rows with the same scores were treated alike, as those of one customer are, and `group` is not given (D033).
@@ -206,9 +199,6 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
     if propensity is not None and strata is not None:
         raise ValueError("give the propensity or the strata, not both: with strata the probability of a row is the treated share of its part")
     sizes = [_whole(s, "a planned test size", 1) for s in sizes]
-    if np.ndim(detect) != 1:
-        raise TypeError(f"detect takes a list of differences, such as [0.01]; got {detect!r}")
-    detect = [_positive(x) for x in detect]
     if np.ndim(top) != 1:
         raise TypeError(f"top takes a list of shares, such as [0.1]; got {top!r}")
     top = [_share(k) for k in top]
@@ -343,8 +333,7 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
                                  "seed rule": bool(f["seed_rule"][p]) if k > 1 else None,
                                  "MDD": given(mdd, few), "MDD_sim": given(mdd_sim, few),
                                  "at sizes": [{"size": n, "MDD": given(resample.at_size(mdd, n_groups, n), few),
-                                               "MDD_sim": given(resample.at_size(mdd_sim, n_groups, n), few)} for n in sizes],
-                                 "to detect": [{"difference": x, "size": None if few else needed(n_groups, mdd_sim, x)} for x in detect]})
+                                               "MDD_sim": given(resample.at_size(mdd_sim, n_groups, n), few)} for n in sizes]})
         few = [f"{r['a']} - {r['b']}" + (f" at {r['share']:g}" if "share" in r else "") for r in rows if r["few"]]
         note = f"few: no outcome decides these differences, or their SE is 0: {', '.join(few)}"
         return {"c": c, "pairs": rows} | ({"note": note} if few else {})

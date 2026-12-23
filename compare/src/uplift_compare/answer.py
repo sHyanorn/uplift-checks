@@ -28,11 +28,6 @@ def listed(names):
     return names[0] if len(names) == 1 else f"{', '.join(names[:-1])} and {names[-1]}"
 
 
-def needed(groups, mdd_sim, difference):
-    """How many groups a test needs to find `difference` in 80% of tests, from the detectable difference of a test of `groups`."""
-    return math.ceil(groups * (mdd_sim / difference) ** 2)
-
-
 def version(out):
     """The version to read: V3, or the one named before the run."""
     return READ if READ in out["families"] else next(iter(out["families"]))
@@ -82,12 +77,12 @@ def named(row):
     return "everybody" if row["a"] == "everybody" else f"the top {100 * row['share']:g}% by {row['a']}"
 
 
-def measured(out, row):
-    """The row's own difference, rounded as it is printed, and the size of a test that finds it; or None if this test is as large, or the
-    row has no interval. A measured difference tends to be too high, and the size then too small."""
-    x = abs(float(f"{row['difference']:.3g}"))
-    n = 0 if row["few"] or not x else needed(out["groups"], row["MDD_sim"], x)
-    return (x, n) if n > out["groups"] else None
+def finds(out, row, what, scale=1):
+    """What this test finds in 80% of cases, by the row's detectable difference; of an amount in about as many, as one test measures the
+    spread of a few large amounts badly (DECISIONS.md D032)."""
+    amount = "first value other than 0 and 1" in out
+    return (f"finds a {what} of {number(scale * row['MDD_sim'])} in "
+            + ("about 80% of cases, and in fewer when a few customers make most of the amount" if amount else "80% of cases"))
 
 
 def model_line(out):
@@ -102,27 +97,19 @@ def model_line(out):
     if beaten:
         text += f", and {listed(beaten)} rank{'s' * (len(beaten) == 1)} people worse"
     row = next(p for p in pairs if {p["a"], p["b"]} == set(best))
-    if row["few"]:
-        return f"{text}."
-    if row["to detect"]:
-        return f"{text}. A test of about {people(row['to detect'][0]['size'])} people finds a difference of {number(row['to detect'][0]['difference'])} in 80% of cases."
-    text += f". This test finds a difference of {number(row['MDD_sim'])} in 80% of cases"
-    if test := measured(out, row):
-        text += f"; the {number(test[0])} measured here takes about {people(test[1])} people (--detect {test[0]:g}), or more, as a measured difference tends to be too high"
-    return f"{text}."
+    return f"{text}." if row["few"] else f"{text}. This test {finds(out, row, 'difference')}."
 
 
 def next_test(out, row):
-    """How to go on with a larger test, from the row of the largest estimate."""
-    if row["to detect"]:
-        of = row["to detect"][0]
-        return f"- keep what you do now and test about {people(of['size'])} people, which finds a gain of {number(PER * of['difference'])} in 80% of cases;"
-    text = (f"- keep what you do now and run a larger test. This one finds a gain of {number(PER * row['MDD_sim'])} in 80% of cases. For the smallest gain worth "
-            "acting on, --detect gives the people it takes")
-    if row["difference"] > 0 and (test := measured(out, row)):
-        return (f"{text}: about {people(test[1])} for the {number(PER * test[0])} measured here (--detect {test[0]:g}), and more in truth, as the largest estimate "
-                "tends to be too high;")
-    return f"{text}, as --detect 0.05 does for a gain of {number(PER * 0.05)};"
+    """How to go on with a larger test, from the row of the largest estimate. Without a size to plan for, that of four times this test."""
+    text = "- keep what you do now and run a larger test"
+    if row["few"]:
+        return f"{text};"
+    text += f". This one {finds(out, row, 'gain', PER)}"
+    if row["at sizes"]:
+        return f"{text};"
+    size = people(4 * out["groups"])
+    return f"{text}. --size {size.replace(',', '')} prints the gain for {size} {'people' if out['groups'] == out['rows'] else 'groups'};"
 
 
 def shares(out):

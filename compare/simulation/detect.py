@@ -4,7 +4,8 @@
     python simulation/detect.py summary TRIALS.jsonl RECORD.json
 
 A trial draws a first test of 20,000 people from a world of treat.py and asks how many people the next test needs to find a row's true
-difference. It then draws a test of that many people and looks whether the row has the right verdict.
+difference. It then draws a test of that many people and looks whether the row has the right verdict. The trials need the package at 29cdb2e,
+as --detect did not meet its rule and was taken out.
 """
 
 import json

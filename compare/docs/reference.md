@@ -16,8 +16,7 @@ The options, the output, the definitions, the simulation checks and the run time
 | `--primary` | the one version to compute and report, chosen before the results are seen (D016); the top shares and the test of the treated share stay |
 | `--top` | a share of the rows, above 0 and at most 1; repeatable |
 | `--cost` | the cost of treating one row in units of the outcome, taken off the values of `--top`; default 0. It moves every model's value at a share alike, so the differences between models do not depend on it |
-| `--size` | a planned test size for the detectable differences, counted in groups, which are rows without `--group`; repeatable |
-| `--detect` | a difference: each row gets the number of people, or of groups with `--group`, at which 80% of tests with the same treated share find it with the intervals of the row's table (D032); repeatable. It is in the units of the row: of the outcome per person at the top shares, and of the version between models, where V3 is an outcome per person too. In the command's tables its columns take the place of those of `--size` |
+| `--size` | a planned test size, counted in groups, which are rows without `--group`; repeatable. The tables print `MDD_sim` at this size, in the units of the row, and with `--details` `MDD` |
 | `--replicates`, `--seed` | the number of half-samples, default 2,000, each with five new draws of the treatments, and the place in the random keys, default 0 |
 | `--processes` | worker processes, default 1; more than 1 on Linux and macOS only, since Windows has no fork server |
 | `--details` | print every row with its standard error, seed rule and detectable differences, per person and not per 1,000, and the models' values, as version 0.4.0 did |
@@ -25,7 +24,7 @@ The options, the output, the definitions, the simulation checks and the run time
 
 The file is a CSV in UTF-8 with a header row, columns separated by commas. Empty cells and other bad values stop the command with the column, their number, and the row and the value of the first, the header being row 1 of the file. In `compare()` a row is named by its label in the DataFrame's index. The command also stops when a half-sample lacks treated rows, control rows or, for an outcome of 0 or 1, outcomes of 1, whichever version is named.
 
-In `compare()` the options are `mu0`, `mu1`, `group`, `propensity`, `strata`, `primary`, `top`, `cost`, `sizes`, `detect`, `replicates`, `seed` and `processes`.
+In `compare()` the options are `mu0`, `mu1`, `group`, `propensity`, `strata`, `primary`, `top`, `cost`, `sizes`, `replicates`, `seed` and `processes`.
 
 ## From Python
 
@@ -120,7 +119,6 @@ A record holds:
 | `MDD` | `(c' + 0.84) SE`, `c'` the larger critical value of this difference alone, near 1.96: the difference that a two-sided 5% test of this difference alone detects with 80% power |
 | `MDD_sim` | `(c + 0.84) SE`, `c` the larger of the family's two: the same within its simultaneous intervals |
 | `at sizes` | `MDD` and `MDD_sim` at each planned test size `n'`, scaled by `sqrt(G / n')`. The critical values stay those of this test |
-| `to detect` | for each `difference` of `--detect` the `size` of the test at which `MDD_sim` is that difference, `G (MDD_sim / X)^2`, rounded up; `null` when `few` is true |
 
 The command prints V3, or the version named with `--primary`, and the shares against nobody and everybody with their intervals, the shares per 1,000 people, and of the other versions and of two models at a share the verdicts alone. `--details` prints all the numbers.
 
@@ -200,7 +198,7 @@ A - B     no     no     no     no     no
 A - C  a > b  a > b  a > b  a > b  a > b
 B - C  a > b  a > b  a > b  a > b  a > b
 
-Model: the test does not tell A and B apart (V3), and C ranks people worse. This test finds a difference of 0.169 in 80% of cases; the 0.036 measured here takes about 450,000 people (--detect 0.036), or more, as a measured difference tends to be too high.
+Model: the test does not tell A and B apart (V3), and C ranks people worse. This test finds a difference of 0.169 in about 80% of cases, and in fewer when a few customers make most of the amount.
 How many to treat: name shares with --top and the cost of treating a person with --cost.
 ```
 
@@ -234,7 +232,7 @@ Each band below was committed before its run, and `DECISIONS.md` reports every r
 - Test of the treated share (D014, [`shares.json`](https://github.com/sHyanorn/uplift-checks/blob/main/compare/simulation/shares.json)): in 1,680 runs on six kinds of data in which every row had the same probability of treatment, it stopped 10.
 - Shares against treating nobody and everybody (D025, [`treat.json`](https://github.com/sHyanorn/uplift-checks/blob/main/compare/simulation/treat.json)): 1,000 trials of 20,000 rows in each of four worlds, with three models at five shares and no outcome predictions. The simultaneous intervals covered all 30 true differences in 94.8% of the trials with a visit as the outcome, 93.4% with a visit that the treatment did not change, 94.5% with revenue, 0 in 97% of the rows, and 95.1% with revenue that the treatment did not change, all within the band of 93% to 97%. The intervals of the pairs of models covered all 15 in 94.2% to 96.1%. Where the treatment changed nothing and each treated row had a cost, the largest value of a share was above 0 in 20.8% of the trials for a visit and 70.0% for revenue, and some difference was separated on the wrong side of 0 in 0.0% and 0.6%.
 - The answer (D030, D031, [`answers.json`](https://github.com/sHyanorn/uplift-checks/blob/main/compare/simulation/answers.json)): 1,000 tests of 20,000 people in each of twelve cells, the four worlds of the entry on shares against nobody and everybody above with 10%, 50% and 90% treated. Some verdict of the table of the shares was wrong in up to 1.3% of the tests of a cell, some of V3 in up to 5.5%, and the advice, to treat what earns nothing or nobody where a plan earns something, in up to 1.3%, within the bound of 8.6%. With an effect, the share that the rows name earned 51%, 96% and 86% of the best plan's gain for visits with 10%, 50% and 90% treated, and 0%, 19% and 12% for revenue; the plan with the largest estimate 92%, 96% and 93%, and 77%, 85% and 81%. Where the test did not say, it earned 77% to 91%, over the cells with at least 100 such tests. Without an effect it lost 2% to 23% of the cost of treating everybody, and up to 23% where the test did not say; the rows lost up to 0.2%.
-- The size to detect a difference (D032, [`detect.json`](https://github.com/sHyanorn/uplift-checks/blob/main/compare/simulation/detect.json)): @detect@
+- The detectable difference (D032, [`detect.json`](https://github.com/sHyanorn/uplift-checks/blob/main/compare/simulation/detect.json)): in twelve rows of these worlds a first test of 20,000 people gave the number of people at which `MDD_sim` is the row's true difference, and a new test of that size was drawn, 300 times each and 100 times for revenue with 90% treated. In eleven rows it found the difference in 75.3% to 88.0% of the tests, and in the twelfth, the top 30% against nobody for revenue with half of the people treated, in 68.0%, below its band around 75% to 85%. A few large amounts carry most of that variance, and the first test measured it badly: the sizes ran from 46,499 to 513,738 people. An option `--detect` that printed the size was therefore left out of version 0.5.0. `MDD_sim` and `--size` rest on the same arithmetic.
 - Customers and copies (D033, [`rows.json`](https://github.com/sHyanorn/uplift-checks/blob/main/compare/simulation/rows.json)): 2,000 files of 3,000 to 20,000 rows of each kind. Nothing was said in any of the 22,000 files whose rows were treated one by one, among them files with scores of few values, with several rows a customer, with pairs of which one is treated and with 5% or 95% treated. The command would have stopped on all 18,000 files with customers treated as a whole, and printed a note for all 2,000 files with 2% of second rows. In 1,000 tests of customers with four rows, 90% of them treated and no effect, some verdict of the shares or of V3 was wrong in 24.2% with a label for each row and in 10.1% with the customer as `--group`; three tables of 5% each give up to 15%.
 - Parts with treated shares of their own (D034, [`strata.json`](https://github.com/sHyanorn/uplift-checks/blob/main/compare/simulation/strata.json)): 1,500 tests without an effect in each of seven cells: purchases and amounts in four weeks treated 20%, 40%, 60% and 80%, in 15 countries and in 60 days, and customers with four rows. With `--strata` some verdict of a table was wrong in up to 6.1% of the tests, within the bound of 8.3%, and in that of the shares against nobody and everybody in up to 4.9%. Without it, 300 tests a cell in the weeks and the countries, that table was wrong in 13.0% to 56.3%. With an effect the strata gave 99% as many right verdicts as the true probabilities.
 

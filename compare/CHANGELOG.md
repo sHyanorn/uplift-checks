@@ -12,7 +12,6 @@ Version 0.5.0 ends its output with the answer in words: which model, whether tre
 
 - **Read the answer.** The last lines name the model, say whether treating everybody pays, and give the share to treat with its gain per 1,000 people and the interval. If no share is shown to pay, they give both ways on: a larger test, with the gain that this one can find, or the share with the largest estimate and what that came to in simulated tests. They are made from the rows of the tables ([D031](https://github.com/sHyanorn/uplift-checks/blob/main/DECISIONS.md)). In Python they are `out["answer"]`.
 - **Decide between everybody and nobody.** The table of the shares has a row for it, with an interval that holds together with the others (D030).
-- **Plan the next test.** `--detect 0.01` gives for each row the number of people at which 80% of tests find a difference of 0.01 (D032). @detect@
 - **Test in weeks, campaigns or countries with different treated shares.** `--strata week` takes the share of each week from the rows, so nobody has to work out a probability (D034). In simulated tests without an effect whose weeks or countries had different shares, verdicts on treating a share were wrong in up to 56.3% without it and in up to 4.9% with it.
 - **Hear of rows that make verdicts wrong.** The command stops when rows with the same scores were treated alike, as those of one customer are, and asks for `--group` (D033). A note counts rows that repeat others.
 
@@ -27,7 +26,8 @@ Version 0.5.0 ends its output with the answer in words: which model, whether tre
 ### Changed
 
 - The intervals of the shares are a little wider, as they hold for one more difference: by 3.1% with two models at one share, 0.9% with two models at three, and 0.05% with three models at five (D030).
-- By default the command prints V3, or the version named with `--primary`, and the shares per 1,000 people with their intervals, and of the other versions and of two models at a share the verdicts alone. The example in the README prints 38 lines of up to 136 characters in place of 70 of up to 210.
+- By default the command prints V3, or the version named with `--primary`, and the shares per 1,000 people with their intervals, and of the other versions and of two models at a share the verdicts alone. With `--size` these tables give `MDD_sim`, which holds for the intervals that they print, and `--details` still gives `MDD`. The example in the README prints 38 lines of up to 136 characters in place of 70 of up to 210.
+- The README says how far to trust `MDD_sim`, whose numbers are those of 0.4.0. In simulated tests that it planned for 80%, 11 of 12 rows were found in 75% to 88% of the cases, and one, on revenue, in 68%: plan for more people when the outcome is a skewed amount (D032).
 - The command reads every column of the file, to find rows that repeat others.
 - The message on a treated share that follows a score asks first whether customers have several rows, then for `--strata`, and only then for `--propensity`.
 - The message on a missing column lists those of the file, that on a treatment with more than two groups says to compare them two by two, and that on an outcome such as `$0.00` asks for a number.

@@ -961,7 +961,6 @@ def bad(data, column, value, row=5):
     (lambda d: (d, {"top": [1.5]}), "a top share must be above 0 and at most 1; got 1.5"),
     (lambda d: (d, {"top": [0.1], "cost": -0.01}), "cost must be a finite number of at least 0; got -0.01"),
     (lambda d: (d, {"cost": 0.5}), "cost 0.5 needs at least one top share to apply to"),
-    (lambda d: (d, {"detect": [0.1, 0]}), "a difference to detect must be a finite number above 0; got 0"),
     (lambda d: (d.assign(p=0.5, s=1), {"propensity": "p", "strata": "s"}), "give the propensity or the strata, not both"),
     (lambda d: (bad(d.assign(s="a"), "s", None), {"strata": "s"}), "strata column 's' has 1 empty cell, the first in row 5"),
     (lambda d: (d.assign(s=np.where(d["w"].cumsum() < 9, "early", "late")).query("w == 1 or s == 'late'"), {"strata": "s"}),

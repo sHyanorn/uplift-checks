@@ -1,6 +1,6 @@
 # uplift-compare
 
-Says from one randomised test which of several uplift models ranks people better, how many people to treat at a given cost, and how many the next test needs. It reads a CSV file with the treatment, the outcome and each model's scores.
+Says from one randomised test which of several uplift models ranks people better, how many people to treat at a given cost, and what a larger test would find. It reads a CSV file with the treatment, the outcome and each model's scores.
 
 ```
 python -m uplift_compare.example example.csv
@@ -73,7 +73,9 @@ The last case is common, and both ways have a price. In simulated tests of 20,00
 
 ## How large the next test must be
 
-`--detect 0.01` adds to each row the number of people at which 80% of tests with the same treated share find a gain of 10 per 1,000 people, which is 0.01 per person, or a difference of 0.01 in V3. Take the smallest difference worth acting on, not the one you measured: the largest of many estimates is too high on average, and a test planned for it too small. New simulated tests of the size it gave found the difference in @dmin@ to @dmax@ of the cases. `--size 100000` gives the reverse, the difference that a test of 100,000 people finds.
+`--size 100000` adds to each row `MDD_sim at 100,000`, the difference that 80% of tests of 100,000 people with the same treated share find. Raise the size until this is no larger than the smallest difference worth acting on. Do not plan for the one you measured: the largest of many estimates is too high on average, and a test planned for it too small.
+
+Take more people if the outcome is a skewed amount, whose spread one test measures badly. Of 12 rows in simulated tests planned for 80%, 11 were found in 75% to 88% of the cases, and one, on revenue, in 68% ([D032](https://github.com/sHyanorn/uplift-checks/blob/main/DECISIONS.md)).
 
 V3 and its detectable difference grow with the treated share, so divide both by it before you compare tests with different shares.
 

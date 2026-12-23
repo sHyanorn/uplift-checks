@@ -6,7 +6,8 @@ readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.11"
-dependencies = ["numpy>=1.23.2", "pandas>=1.5.0"]
+# numpy 1.23 has OpenBLAS 0.3.20, whose products of small matrices are wrong with its Cooperlake kernel
+dependencies = ["numpy>=1.24.0", "pandas>=1.5.0"]
 classifiers = [
     "Operating System :: MacOS",
     "Operating System :: Microsoft :: Windows",

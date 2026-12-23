@@ -10,6 +10,7 @@ Notable changes to `uplift-compare`, in the form of [Keep a Changelog](https://k
 - Breaking: `few` no longer counts 20 outcomes. It marks a difference that no outcome decides or whose standard error is 0. Such a difference has no interval and no detectable difference: the command leaves them blank, and the JSON has `null`. The field `outcomes` is gone.
 - With a small control group fewer differences in purchases get a verdict. A build that relied on `few` to stop on a small test set reads the MDD in its place.
 - The standard errors at the top shares are computed by a formula in place of the half-samples, and differ a little from those before.
+- numpy 1.24.0 or later is needed, in place of 1.23.2. On some processors numpy 1.23 returns wrong products of matrices.
 - Breaking: a call stops when no group has treated and control rows and the rows of one have different probabilities of treatment, and when the outcome predictions equal the outcome in every row.
 
 ### Fixed

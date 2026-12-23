@@ -495,7 +495,7 @@ def test_a_group_treated_as_a_whole_needs_one_probability():
     data.loc[100, "e"] = 0.05
     for rows, name in ((data, "'store 4'"), (data[::-1], "'store 4'"), (data.assign(store=np.repeat(np.arange(12), 25)), "4")):
         with pytest.raises(ValueError, match=f"group {name} of column 'store' needs one probability of treatment, and its rows have from "
-                                             "0.05 to 0.5 in propensity column 'e': no group has treated and control rows"):
+                                             "0.05 to 0.5 in propensity column 'e': no group has treated and control rows.*leave out the group"):
             values_of(rows)
     data.loc[0, "w"] = 1 - data.loc[0, "w"]  # rows treated on their own may each have a probability
     assert values_of(data)[0] > 0

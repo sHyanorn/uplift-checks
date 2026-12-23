@@ -136,8 +136,8 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
     workers map the ranked scores from files in a temporary directory of the call, which is removed when the call
     returns or raises and left behind when the process is killed by a signal. `propensity`:
     optional column of each row's probability of treatment, which weights the rows in the eight own versions; the
-    library versions, which take no weights, are then left out. If every group lies in one arm, the groups were treated as a
-    whole, and the rows of each need one probability. Without the column every row is taken to have had the same
+    library versions, which take no weights, are then left out. If every group lies in one arm, the groups are taken to have
+    been treated as a whole, and the rows of each need one probability. Without the column every row is taken to have had the same
     probability, and compare() stops when the treated share differs between the deciles of a model's score
     (`resample.share_test`, p below SHARE_LEVEL over the number of models) or there are fewer groups than deciles.
     `primary`: optional name of one of the eight own versions, chosen before the results are seen; the output then
@@ -212,7 +212,8 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
         of = groups == np.argmin(one)
         raise ValueError(f"group {_shown(data[group].iloc[int(np.argmax(of))])} of column {group!r} needs one probability of treatment, "
                          f"and its rows have from {e[of].min()} to {e[of].max()} in propensity column {propensity!r}: no group has treated "
-                         "and control rows, so each was treated as a whole")
+                         "and control rows, so the groups are taken to have been treated as a whole; if each row was treated on its own, "
+                         "leave out the group")
     level = SHARE_LEVEL / len(names)
     for m in names if e is None else []:
         shares, p = resample.share_test(scores[m][0], w, groups)

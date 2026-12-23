@@ -5,7 +5,8 @@
 
 "even" and "drift" are the files of rows.py, with other seeds: one treated share, where no column may be named, and a column that sets the
 share, which alone must be. "small parts": one treated share and a column of 200 parts of about 20 rows, where none may be named either.
-"parts of 100": the same with 90 parts of about 100 rows, reported and not judged.
+"parts of 100": the same with 90 parts of about 100 rows, reported and not judged. The script needs the package at 08d9901, as the note did
+not meet its rule and was taken out.
 """
 
 import json

@@ -137,15 +137,20 @@ def test_the_true_differences_from_nobody_and_everybody_are_those_of_d025(monkey
 
 
 def test_a_trial_counts_wrong_right_and_covered_by_the_true_difference(monkeypatch):
-    """Of four differences above, above, below and equal to 0, the verdicts 1, -1, 0 and 1."""
+    """Of four differences above, above, below and equal to 0, the verdicts 1, -1, 0 and 1. A table of the first alone is covered, and
+    not with another whose true value lies above its interval, below it, or that is `few` and has none."""
     module = script("draws", monkeypatch)
-    pairs = [{"a": "a", "b": "b", "share": k, "separated": s, "few": k == 2, "low": low, "high": high}
-             for k, (s, low, high) in enumerate(((1, 0.5, 2), (-1, -2, -1), (0, -2, 1), (1, 1, 2)))]
-    monkeypatch.setattr(module, "compare", lambda *args, **options: {"top": {"against": {"pairs": pairs}, "pairs": pairs[:1]}})
+    pair = lambda k, s, low, high: {"a": "a", "b": "b", "share": k, "separated": s, "few": low is None, "low": low, "high": high}
+    pairs = [pair(0, 1, 0.5, 2), pair(1, -1, -2, -1), pair(2, 0, None, None), pair(3, 1, 1, 2)]
+    models = pairs[:1]
+    monkeypatch.setattr(module, "compare", lambda *args, **options: {"top": {"against": {"pairs": pairs}, "pairs": models}})
     monkeypatch.setattr(module, "setting", lambda i, t: (None, {}, lambda table, a, b, share: [1, 1, -1, 0][share]))
     monkeypatch.setattr(module, "CELLS", [("coverage", 1, ("a world", 0.5))])
     assert module.trial((0, 0)) == {"few": 1, "against wrong": 1, "against right": 1, "against covered": 0,
                                     "models wrong": 0, "models right": 1, "models covered": 1}
+    for other in (pair(0, 0, -1, 0.5), pair(0, 0, 1.5, 2), pairs[2]):
+        models = [pairs[0], other]
+        assert module.trial((0, 0))["models covered"] == 0, other
 
 
 def test_the_margin_of_everybody_is_the_mean_effect(monkeypatch):

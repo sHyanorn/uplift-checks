@@ -102,7 +102,8 @@ def draw(weights, count, y, rest, gain, w, e, groups, draws, seed):
     difference of its weights in a version. A difference is the mean of weight times `rest` over the treated rows, each row counted
     1 / e times, less that over the control rows, counted 1 / (1 - e) times, plus the mean of weight times `gain` over all rows.
     `rest`: the outcomes `y` less their predictions; `gain`: the predicted effects; `e`: each row's probability of treatment. An
-    outcome is a value of `y` other than its arm's median. A group that lies in one arm and has one probability is drawn as a whole,
+    outcome is a value of `y` other than its arm's median, and decides no difference that every draw leaves without a standard error.
+    A group that lies in one arm and has one probability is drawn as a whole,
     and the rows of the others one by one. A standard error sums over the groups, and only that of the data has the part of `gain`,
     which a draw leaves as it is."""
     order = np.argsort(groups, kind="stable")
@@ -158,7 +159,7 @@ def draw(weights, count, y, rest, gain, w, e, groups, draws, seed):
     variance -= 2 * (x1x0 - x0 / n0 * x1n0 - x1 / n1 * x0n1 + x1 / n1 * x0 / n0 * n1n0) / (n1 * n0)
     live = variance > 1e-12 * np.nanmax(variance, axis=0)  # below it the rounding of the sums
     t = np.divide(x1 / n1 - x0 / n0, np.sqrt(np.where(live, variance, 1)), out=np.zeros_like(variance), where=live)
-    return np.sqrt(square), same, decided, t
+    return np.sqrt(square), same, decided & live.any(axis=0), t
 
 
 def critical(t, live):

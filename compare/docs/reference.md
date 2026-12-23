@@ -53,7 +53,7 @@ A          0.0103
 C      -0.0009019
 random          0
 
-V3: simultaneous 95% intervals over 3 pairs, c* = 2.325 below and 2.346 above
+V3: simultaneous 95% intervals over 3 pairs, low = difference - 2.325 SE, high = difference + 2.346 SE
 pair        difference         SE        low      high  separated  seed rule       MDD   MDD_sim
 A - C           0.0112   0.001381   0.007993   0.01444      a > b      holds  0.003866  0.004401
 A - random      0.0103  0.0009735   0.008038   0.01259      a > b      holds  0.002703  0.003102
@@ -100,17 +100,16 @@ A record holds:
 | Field | Meaning |
 |---|---|
 | `a`, `b`, `share` | what is compared, `a` minus `b`; the share only in `top` |
-| `misses` | how many times as often as it says the interval [misses on one side](#few-outcomes), or `null` when no outcome decides the difference |
 | `difference` | value of `a` minus value of `b` |
-| `se` | standard deviation (ddof 1) of the difference over the replicates. Replicate `r` keeps half of the `G` groups, `default_rng([20261115, 1, seed, r]).choice(G, G // 2, replace=False)`, and recomputes every statistic on them, the treated share included, with the scores and row weights fixed (half-sample bootstrap, Section 5.5) |
-| `c` | c*, one for the family: the 95th percentile over replicates of the largest `\|d*_r - d\| / SE` over its differences; those with SE 0 are left out |
-| `low`, `high` | `d - c* SE` and `d + c* SE`: 95% intervals that hold for all differences of the family at once |
+| `se` | standard deviation (ddof 1) of the difference over the replicates. Replicate `r` keeps half of the `G` groups, `default_rng([20261115, 1, seed, r]).choice(G, G // 2, replace=False)`, and recomputes every statistic on them, the treated share included, with the scores and row weights fixed (half-sample bootstrap, Section 5.5). In `top` it is that of two weighted means, by group (D029) |
+| `c` | the two critical values of the family, for the lower and for the upper ends of its intervals. The treatments are drawn again, five times for each replicate, and the outcomes stay. The first is the 97.5th percentile over the draws of the largest difference over its SE, and the second that of the largest of the negatives (D029) |
+| `low`, `high` | `d - c[0] SE` and `d + c[1] SE`: 95% intervals that hold for all differences of the family at once |
 | `seed values`, `seed rule` | the difference on each score column; the rule holds when every value has the sign of the first. With one column per model it is `null` and not applied |
 | `separated` | 1 or -1 (the sign of the difference) when the interval excludes 0, the seed rule holds, the SE is above 0 and `few` is false, otherwise 0; the command prints `a > b`, `a < b` and `no` |
-| `few` | `misses` is above 2 or `null`, so the difference gets no verdict; the command prints `few` in place of one |
+| `few` | the [outcomes say nothing](#few-outcomes) on the difference. It gets no verdict, and `low`, `high`, `MDD` and `MDD_sim` are `null`; the command prints `few` and leaves them blank |
 | `identical` | the two sides treat the same part of every row, or in the table of a version the two models rank the rows alike with the same ties, so that the difference is 0 with SE 0 |
-| `MDD` | `2.80 SE`: the difference that a two-sided 5% test of this difference alone detects with 80% power |
-| `MDD_sim` | `(c* + 0.84) SE`: the same within the family's simultaneous intervals |
+| `MDD` | `(c' + 0.84) SE`, `c'` the larger critical value of this difference alone, near 1.96: the difference that a two-sided 5% test of this difference alone detects with 80% power |
+| `MDD_sim` | `(c + 0.84) SE`, `c` the larger of the family's two: the same within its simultaneous intervals |
 | `at sizes` | `MDD` and `MDD_sim` at each planned test size `n'`, scaled by `sqrt(G / n')` |
 
 ### Top shares
@@ -121,21 +120,9 @@ The pairs of models form one family over all shares (D017), and the differences 
 
 ### Few outcomes
 
-`misses` says how many times as often as it claims the interval of a difference misses the truth on one side (D028). It is 1 when nothing makes the difference lopsided. A small group with few outcomes raises it, and so do very large amounts and very unequal probabilities. Above 2 the difference is `few`: it gets no verdict, and the family's `note` names it with the number. Four times the rows halve the part above 1.
+An outcome decides a difference when it is not the median of its arm, which is 0 for rare purchases, and the two sides treat its row differently, or in the table of a version give it another place. A difference is `few` when no outcome decides it, as when no purchase lies outside a share, or when its standard error is 0, in the data or in every new draw of the treatments (D029). It says nothing on the people left out. Only an `identical` pair is exempt.
 
-Row `i` contributes `u_i = a_i (y_i - m) / sqrt(e_i (1 - e_i))`:
-
-- `a_i` is the part of the row that one side treats less the part that the other treats. It is not 0 inside the share for the difference from nobody, outside it for the difference from everybody, and between the two cuts for two models at a share. For the versions it is the difference of the row's places in the two rankings.
-- `m` is the median outcome of the row's arm, which is 0 for rare purchases.
-- `e_i` is the row's probability of treatment, the treated share without `--propensity`.
-
-If the treatments were drawn again and the outcomes stayed, the sum of the cubed contributions would have the mean `M = Σ u_i³ (1 - 2 e_i) / sqrt(e_i (1 - e_i))` and the variance `V = Σ u_i⁶ ((1 - 3 e_i (1 - e_i)) / (e_i (1 - e_i)))²`. With `g = sqrt(M² + V) / (Σ u_i²)^1.5`, the skewness over the square root of the number of rows, and `φ` and `Φ` the normal density and distribution,
-
-`misses = 1 + g (2 c*² + 1) φ(c*) / (6 Φ(-c*))`.
-
-With `--group` the sums run over the groups. Both arms' outcomes enter, so a small control group is judged also by the outcomes that it could have had. In groups of equal size `M` is 0, and even a small test set is seldom `few`: read the MDD for how little it can find.
-
-A difference that no outcome decides has `misses` `null` and is `few`, as when no purchase lies outside a share: it says nothing on the people left out. Only an `identical` pair is exempt.
+A difference that a few outcomes decide has no rule of its own. The draws put the outcomes of a small control group into either arm, so the interval reaches farther where chance does. Read the MDD for how little a small test set can find.
 
 ## Versions
 
@@ -192,7 +179,7 @@ A         0.3042     0.3042     0.6448     0.6135     0.6095      1.941
 B         0.2683     0.2683     0.5578     0.5337     0.5347      1.768
 C       -0.07821   -0.07821    -0.1264    -0.1605    -0.1353    -0.3077
 ...
-V6: simultaneous 95% intervals over 3 pairs, c* = 2.366 below and 2.347 above
+V6: simultaneous 95% intervals over 3 pairs, low = difference - 2.366 SE, high = difference + 2.347 SE
 pair   difference      SE      low    high  separated  seed rule     MDD  MDD_sim
 A - B     0.08702  0.1029  -0.1563  0.3284         no      holds  0.2953   0.3298
 A - C      0.7712   0.162    0.388   1.151      a > b      holds  0.4591   0.5193
@@ -213,7 +200,7 @@ After the first 1% of the replicates, and at least one per process, the command 
 
 Each band below was committed before its run, and `DECISIONS.md` reports every run.
 
-- Equality with the study: [`study_tests/test_study.py`](https://github.com/sHyanorn/uplift-checks/blob/main/compare/study_tests/test_study.py) requires `compare()` and the study's code to give equal values of the 14 versions, c*, standard errors, intervals and separations on three synthetic cases, and the top-share values to within rounding. CI runs it in the study's locked environment.
+- Equality with the study: [`study_tests/test_study.py`](https://github.com/sHyanorn/uplift-checks/blob/main/compare/study_tests/test_study.py) requires `compare()` and the study's code to give equal values of the 14 versions, standard errors and seed values on three synthetic cases, and the top-share values to within rounding. The critical values, and with them the intervals, are `compare()`'s own (D029). CI runs it in the study's locked environment.
 - Definitions: [`tests/test_definitions.py`](https://github.com/sHyanorn/uplift-checks/blob/main/compare/tests/test_definitions.py) checks every statistic, on all rows and on half-samples, without and with a propensity, for both kinds of outcome, against the definitions written row by row.
 - Method: Section 5.5 cites the half-sample bootstrap for RATE (Yadlowsky et al., Lemma 4). For the other versions it rests on analogy (Section 13) and on the simulations below.
 - Separations by chance (D005, [`record.json`](https://github.com/sHyanorn/uplift-checks/blob/main/compare/simulation/record.json)): in 400 trials of 4,000 rows with four models that score noise, some pair was separated in 5.25% of the trials under V3 and under V6, within the band of 2.2% to 7.8%, and in 3.0% (V5) to 7.5% (V11) under the others. Under at least one of the eight it was 10.5% (D016, [`versions.json`](https://github.com/sHyanorn/uplift-checks/blob/main/compare/simulation/versions.json)).

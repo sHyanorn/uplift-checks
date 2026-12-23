@@ -33,7 +33,7 @@ A         0.0103
 B        0.00762
 C     -0.0009019
 
-V3: simultaneous 95% intervals over 3 pairs, c* = 2.331 below and 2.299 above
+V3: simultaneous 95% intervals over 3 pairs, low = difference - 2.331 SE, high = difference + 2.299 SE
 pair   difference         SE        low      high  separated  seed rule       MDD   MDD_sim  MDD at 1,000,000
 A - B    0.002682  0.0008665  0.0006626  0.004674      a > b      holds  0.002441  0.002747         0.0003452
 A - C      0.0112   0.001381   0.007985   0.01438      a > b      holds  0.003866  0.004379         0.0005467
@@ -72,7 +72,7 @@ Name shares with `--top` and the cost of treating one person with `--cost`, in u
 
 ```
 ...
-Treating each model's top share against treating nobody, worth 0 per row, and everybody, worth 0.007642: simultaneous 95% intervals over 30 differences, c* = 3.007 below and 2.987 above
+Treating each model's top share against treating nobody, worth 0 per row, and everybody, worth 0.007642: simultaneous 95% intervals over 30 differences, low = difference - 3.007 SE, high = difference + 2.987 SE
 pair           share  difference        SE        low      high  separated  seed rule       MDD   MDD_sim  MDD at 1,000,000
 A - nobody       0.1     0.01155  0.002066   0.005341   0.01773      a > b      holds  0.005792  0.007948         0.0008191
 A - nobody       0.3     0.02707  0.003516     0.0165   0.03758      a > b      holds  0.009819   0.01353          0.001389

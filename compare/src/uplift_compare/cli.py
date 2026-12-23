@@ -53,7 +53,7 @@ def parser():
 
 
 def number(x):
-    return f"{x:.4g}"
+    return "" if x is None else f"{x:.4g}"
 
 
 def table(out):
@@ -97,7 +97,8 @@ def pairs(title, f, share=False):
                      seeds, number(p["MDD"]), number(p["MDD_sim"]), *(number(s["MDD"]) for s in p["at sizes"])])
     widths = [max(len(r[c]) for r in rows) for c in range(len(head))]
     lines = ["  ".join(c.rjust(wd) if k else c.ljust(wd) for k, (c, wd) in enumerate(zip(r, widths))) for r in rows]
-    return ["", f"{title}, c* = {f['c'][0]:.3f} below and {f['c'][1]:.3f} above", *lines, *([f["note"]] if "note" in f else [])]
+    ends = f"low = difference - {f['c'][0]:.3f} SE, high = difference + {f['c'][1]:.3f} SE"
+    return ["", f"{title}, {ends}", *lines, *([f["note"]] if "note" in f else [])]
 
 
 def read(p, path, **options):

@@ -107,9 +107,10 @@ def draw(weights, count, y, rest, gain, w, e, groups, draws, seed):
     spread, sums = 0.0, [np.zeros((draws, 3 * count + 2)) for _ in arms]
     for first, block in unit_sums(parts, order, group_starts if whole else np.arange(len(w) + 1)):
         spread = spread + np.sum(block[:count]**2, axis=1)
-        chosen = (rng.random((draws, len(first)), dtype=np.float32) < e[first]).astype(np.float32)
-        for total, kept, u in zip(sums, (chosen, 1 - chosen), (block[count:2 * count + 1].T, block[2 * count + 1:].T)):
-            total += kept @ np.hstack([u, u**2, u[:, :-1] * u[:, -1:]]).astype(np.float32)
+        chosen = (rng.random((draws, len(first)), dtype=np.float32) < e[first]).astype(float)
+        for total, u in zip(sums, (block[count:2 * count + 1].T, block[2 * count + 1:].T)):
+            total += chosen @ np.hstack([u, u**2, u[:, :-1] * u[:, -1:]])
+            np.subtract(1, chosen, out=chosen)  # the control rows after the treated ones
     value, variance = 0.0, spread
     for sign, total in zip((1, -1), sums):
         x, n, x2, n2, xn = np.split(total, [count, count + 1, 2 * count + 1, 2 * count + 2], axis=1)

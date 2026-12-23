@@ -6,7 +6,8 @@
 "one by one": every row is treated on its own, and nothing may be said of customers or copies. "as a whole": every customer is, and the
 call must stop. "a part of the rows": 2% of the rows are second rows of a customer, which is a note. "even": the treated share is the same
 in every part, and no column may be named. "drift": it differs, and its column must be. "harm": how often a table has a wrong verdict when
-customers are not named, as with version 0.4.0 and a propensity, and when they are.
+customers are not named, as with version 0.4.0 and a propensity, and when they are. The cells "even" and "drift" need the package at
+29cdb2e, as their note did not meet its rule and was taken out.
 """
 
 import json

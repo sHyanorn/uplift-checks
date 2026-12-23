@@ -72,7 +72,8 @@ def trial(job):
     top = compare(data, "w", "y", {m: m for m in MODELS}, replicates=REPLICATES, seed=seed, propensity="e", primary="V3",
                   top=SHARES, cost=cost)["top"]
     family = lambda f: {"c": f["c"], "difference": short(p["difference"] for p in f["pairs"]), "se": short(p["se"] for p in f["pairs"])}
-    return {"world": name, "seed": seed, "zeros": float(np.mean(y == 0)), "against": family(top["against"]), "pairs": family(top)}
+    against = top["against"] | {"pairs": top["against"]["pairs"][:len(AGAINST)]}  # without everybody against nobody, the row that D030 added
+    return {"world": name, "seed": seed, "zeros": float(np.mean(y == 0)), "against": family(against), "pairs": family(top)}
 
 
 def jobs():

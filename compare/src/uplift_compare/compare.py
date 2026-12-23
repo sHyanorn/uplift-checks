@@ -25,6 +25,7 @@ except ModuleNotFoundError as error:  # the `libraries` extra is not installed
 
 REPLICATES = resample.REPLICATES
 SHARE_LEVEL = 0.005  # of the share test, over all models of a call (DECISIONS.md D014)
+REFERENCES = ("nobody", "everybody")  # what each model's top shares are set against, so no name for a model
 LEFT_OUT = {  # versions left out for an outcome with values other than 0 and 1, and why (DECISIONS.md D020)
     "V2*": "its perfect ranking needs an outcome of 0 or 1",
     "V5": "it divides by q(1), which such an outcome can put near or below 0",
@@ -144,7 +145,7 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
     holds only its values and its family. `top`: optional shares of the rows, above 0 and at most 1; for each, every
     model's value of treating that share of the rows with its highest scores, per row of the test set and less `cost`
     for each treated row (in units of the outcome), the family of every pair at every share, and the family of each model's
-    differences from treating nobody and from treating everybody at every share. The two critical values of a family, `c`, one for
+    differences from treating nobody and from treating everybody at every share, whose last is everybody less nobody. The two critical values of a family, `c`, one for
     the lower ends of its intervals and one for the upper ends, come from new draws of the treatments (DECISIONS.md D029). A
     difference that no outcome decides, or whose standard error is 0, is `few`: it gets no verdict and no interval, and its family a
     `note`.
@@ -173,6 +174,8 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
     if cost and not top:
         raise ValueError(f"cost {cost!r} needs at least one top share to apply to")
     cost = float(cost)
+    if top and (taken := set(names) & set(REFERENCES)):
+        raise ValueError(f"with top shares {min(taken)!r} is a row of their table; give that model another name")
     if processes > 1 and "forkserver" not in multiprocessing.get_all_start_methods():
         raise ValueError(f"processes={processes} needs the forkserver start method, which this platform lacks; use 1")
     main = sys.modules["__main__"]
@@ -307,10 +310,10 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
 
         def differences(x):
             """From values (..., model, share, row): every pair of models at the first share, then at the next, and so on; then each
-            model's shares less nobody, then less everybody, whose value is the last share's."""
+            model's shares less nobody, then less everybody, whose value is the last share's; and last everybody less nobody."""
             between = (x[..., i, :-1, :] - x[..., j, :-1, :]).swapaxes(-3, -2)
             against = np.stack([x[..., :-1, :], x[..., :-1, :] - x[..., -1:, :]], axis=-3)
-            return np.concatenate([part.reshape(*x.shape[:-3], -1, x.shape[-1]) for part in (between, against)], axis=-2)
+            return np.concatenate([part.reshape(*x.shape[:-3], -1, x.shape[-1]) for part in (between, against, x[..., :1, -1:, :])], axis=-2)
 
         parts = lambda rows: np.array([[model.part(share, rows) for share in (*top, 1)] for model in placed[0]])
         costs = differences(np.broadcast_to(cost * np.r_[shares, 1][:, None], (len(names), len(top) + 1, 1)))[:, 0]
@@ -323,6 +326,6 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
         cut = len(top) * len(pairs)
         of = lambda at: (by_seed[0, at], by_seed[:, at], *(x[..., at] for x in per_difference))
         out["top"] |= family(*of(slice(cut)), [label | {"share": share} for share in top for label in labels])
-        out["top"]["against"] = family(*of(slice(cut, None)), [{"a": m, "b": b, "share": share} for m in names
-                                                              for b in ("nobody", "everybody") for share in top])
+        out["top"]["against"] = family(*of(slice(cut, None)), [{"a": m, "b": b, "share": share} for m in names for b in REFERENCES
+                                                              for share in top] + [{"a": "everybody", "b": "nobody", "share": 1.0}])
     return out

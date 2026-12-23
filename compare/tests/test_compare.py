@@ -132,7 +132,7 @@ def test_the_critical_values_are_those_of_new_draws_written_out(design, monkeypa
 
     ahead = {m: [(sum(data[m] > s), sum(data[m] == s)) for s in data[m]] for m in "abc"}
     part = {(m, k): [min(max((k * n - before) / size, 0), 1) for before, size in ahead[m]] for m in "abc" for k in (0.2, 0.55)}
-    part |= {("nobody", k): [0] * n for k in (0.2, 0.55)} | {("everybody", k): [1] * n for k in (0.2, 0.55)}
+    part |= {("nobody", k): [0] * n for k in (0.2, 0.55, 1)} | {("everybody", k): [1] * n for k in (0.2, 0.55, 1)}
     places = {m: [sum(np.arange(before + 1, before + size + 1)) / size / n for before, size in ahead[m]] for m in "abc"}
     sums = {m: [np.mean([sum(1 / k for k in range(place, n + 1)) for place in range(before + 1, before + size + 1)])
                 for before, size in ahead[m]] for m in "abc"}
@@ -289,12 +289,12 @@ def test_top_shares_give_each_models_difference_from_treating_nobody_and_everybo
     shares, cost = [0.1, 0.5, 1.0], 0.02
     top = run(data, top=shares, cost=cost)["top"]
     pairs = top["against"]["pairs"]
-    assert [(p["a"], p["b"], p["share"]) for p in pairs] == [(m, b, k) for m in MODELS for b in ("nobody", "everybody") for k in shares]
+    assert [(p["a"], p["b"], p["share"]) for p in pairs] == [(m, b, k) for m in MODELS for b in ("nobody", "everybody") for k in shares] + [("everybody", "nobody", 1.0)]
     w, y, mu0, mu1 = (data[c].to_numpy() for c in ("w", "y", "mu0", "mu1"))
     gamma = mu1 - mu0 + w * (y - mu1) / w.mean() - (1 - w) * (y - mu0) / (1 - w.mean())
     assert top["everybody"] == pytest.approx(gamma.mean() - cost, abs=1e-15)
     for p in pairs:
-        value = top["values"][p["a"]][shares.index(p["share"])]
+        value = top["everybody"] if p["a"] == "everybody" else top["values"][p["a"]][shares.index(p["share"])]
         assert p["difference"] == pytest.approx(value - (top["everybody"] if p["b"] == "everybody" else 0), abs=1e-15)
         assert p["low"] <= p["difference"] <= p["high"] and p["MDD_sim"] == (max(top["against"]["c"]) + 0.84) * p["se"]
         assert p["seed values"][0] == p["difference"] and len(p["seed values"]) == 3
@@ -958,6 +958,7 @@ def bad(data, column, value, row=5):
     (lambda d: (d, {"top": [1.5]}), "a top share must be above 0 and at most 1; got 1.5"),
     (lambda d: (d, {"top": [0.1], "cost": -0.01}), "cost must be a finite number of at least 0; got -0.01"),
     (lambda d: (d, {"cost": 0.5}), "cost 0.5 needs at least one top share to apply to"),
+    (lambda d: (d, {"top": [0.1], "models": {"A": MODELS["A"], "nobody": MODELS["B"]}}), "with top shares 'nobody' is a row of their table"),
 ])
 def test_bad_input_names_the_column_and_value(data, change, message):
     frame, kwargs = change(data)

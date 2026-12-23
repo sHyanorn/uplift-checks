@@ -238,8 +238,9 @@ def test_the_cells_run_in_parts_give_the_result_of_one_run(tmp_path, monkeypatch
 
 
 def test_the_run_needs_the_package_of_its_checkout(tmp_path, monkeypatch):
-    """Not one installed from elsewhere, whose commit no one knows."""
+    """Not one installed from elsewhere, whose commit no one knows. The release runs this test with an installed wheel."""
     module = script("draws", monkeypatch)
+    monkeypatch.setattr(module.uplift_compare, "__file__", str(Path(__file__).parents[1] / "src/uplift_compare/__init__.py"))
     monkeypatch.setattr(module.subprocess, "run", lambda *args, **options: type("", (), {"returncode": 0, "stdout": "c" * 40}))
     assert module.commit()["commit"] == "c" * 40
     monkeypatch.setattr(module.uplift_compare, "__file__", str(tmp_path / "site-packages/uplift_compare/__init__.py"))

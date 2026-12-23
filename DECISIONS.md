@@ -334,6 +334,7 @@ Decisions about the code outside the registration. Changes to the registered stu
   - Amounts capped at 100: wrong in at most 4.2% of 500 trials without an effect. In the 8 cells that the amounts without a cap have too, 320 of 1,399 right verdicts stay (23%), against 4 of 1,482 without a cap (0.3%). Over all 12 capped cells 50% stay where 20 purchases of the control group are expected in the file or in a fifth of it, and 15% where 10 are.
   - Verdicts in print: the tables of the README and the reference, 141 differences with those they leave out, keep every verdict under the new rule.
   - The command stopped 8 of the 139,700 trials. The run was stopped after 63,292 and after 135,940 trials by a time limit on the job and resumed from them, as the log records. After the run the 125 shares were counted again from the records by a second script, and seven trials were run again with equal records.
+- Replaced by D029 (2026-12-23): intervals with two ends from new draws of the treatments take the place of `misses` and its limit of 2. The run and the numbers above stand.
 
 ## D029 The two ends of an interval come from new draws of the treatments
 - Date: 2026-12-23, committed with the code before the run of `compare/simulation/draws.py`
@@ -388,3 +389,32 @@ Decisions about the code outside the registration. Changes to the registered stu
   - Reported beside: the same for the other seven versions; the 49 cells of D028 with an effect, 200 trials each, for the right verdicts; and the known weakness, three cells of 1,500 trials: log-SD 1.5 and 1.25 against 0.5, and half the purchases at twice the amount. The reference names the weakness with these numbers. The count of 20 and `misses` stand beside with the rates in the records of D028.
   - Before this entry the script was run on five trials of each cell but the last three, t from 9,000 to 9,004, to test and time it. No rate was computed. The last three were tried on the seeds above only.
   - Stopping: each cell runs once, and a stopped run resumes at the first missing cell. One run may be split by cell over several machines, all at one commit with the same versions of Python, numpy and pandas. The script runs only with the package of its own checkout and does not resume a part of another commit or other versions. The merge refuses a cell that is given twice or missing or has another number of trials. The parts, their logs and the record are committed together. A bug found after the run is fixed, the whole run is repeated from the same seeds, and both results are reported.
+- Result (run from 2026-12-23 06:35:35Z to 09:10:11Z in three parts at once, after the commit at 06:30:31Z, with the package and the script at 89306b9, Python 3.14.6, numpy 2.5.5 and pandas 3.1.2; `compare/simulation/draws.json`, its parts `draws-part1.jsonl` to `draws-part3.jsonl` and their logs): every share judged is within its bound, so the draws stay.
+  - Wrong verdicts, 157 shares in the 96 cells, bound 8.3%: the largest is 7.2%, 108 of 1,500 trials, for the shares against nobody and everybody in cell 49, amounts with an effect and a cost, 6,900 rows and half of them treated, where 3 purchases on average lie beyond the cut. Then come 6.7% for V3 in cell 11, purchases with 6,000 rows and 90% treated, and 6.1% for the two models at the shares in cell 0, purchases with 2,000 rows and half treated. Half of the 157 are at most 4.5%.
+  - Coverage, 19 shares in the 9 cells, bound 91.4%: the lowest is 94.1%, 941 of 1,000 trials, three times: for the pairs of models with half of the rows treated, in the world of a visit without an effect and in that of revenue with one, and for the shares against nobody and everybody with 90% treated, in the world of revenue without an effect. The highest is 96.7%. With half treated the shares against nobody and everybody have 95.1%, 95.0%, 94.8% and 95.2% in the worlds of D025, which had 94.8%, 93.4%, 94.5% and 95.1%. In the world of D020 V3 has 94.8% and V6 and V10 94.4%, in place of 93.2%, 92.9% and 92.7%.
+  - Stopped trials: 6 in cell 6, purchases with 400 rows, and 3 in cell 156, the stores treated as a whole but for one row, so no cell is near 5%. Differences that are `few`: 732 in 10 of the 96 cells, 614 of them in the three cells where 1 to 5 purchases lie beyond the cut, and none in the cells for coverage.
+  - Beside the rules before: the largest share of trials with a wrong verdict in a table, and the right verdicts of the cells with an effect as a share of those of the intervals without a rule. "No rule", the count of 20, which is the rule of version 0.3.0, and `misses` are from the record of D028, the same cells with other seeds.
+
+  | Data | Cells | Wrong: no rule | count of 20 | `misses` of 2 | draws | Right: count of 20 | `misses` of 2 | draws |
+  |---|---:|---:|---:|---:|---:|---:|---:|---:|
+  | purchase, half treated | 4 | 5.7% | 4.7% | 5.7% | 6.1% | 83% | 98% | 94% |
+  | purchase, 80% to 95% treated | 20 | 50.7% | 6.7% | 6.5% | 6.7% | 74% | 77% | 62% |
+  | amount, half treated | 4 | 6.2% | 5.3% | 5.3% | 5.4% | 76% | 75% | 75% |
+  | amount, 80% to 95% treated | 12 | 42.1% | 13.0% | 1.5% | 5.7% | 71% | 3% | 39% |
+  | purchase, probabilities 0.5 and 0.95 | 4 | 28.4% | 19.9% | 6.7% | 5.3% | 97% | 34% | 45% |
+  | amount, probabilities 0.5 and 0.95 | 1 | 27.1% | 21.7% | 0.0% | 4.9% | 100% | 0% | 40% |
+  | profit without a common value, half treated | 1 | 5.3% | 5.3% | 4.3% | 5.3% | 100% | 84% | 89% |
+  | profit without a common value, 90% treated | 2 | 34.8% | 34.8% | 1.2% | 5.5% | 100% | 26% | 64% |
+  | amount, half treated, with an effect and a cost | 3 | 8.3% | 0.7% | 0.9% | 7.2% | 78% | 84% | 66% |
+  | purchase, 5% to 20% treated | 10 | 19.3% | 6.1% | 6.5% | 5.5% |  |  |  |
+  | amount, 5% to 20% treated | 10 | 42.9% | 11.4% | 2.5% | 5.8% |  |  |  |
+  | purchase, 90% treated, persons with four rows | 3 | 19.7% | 6.4% | 6.1% | 5.2% |  |  |  |
+  | amount, 90% treated, persons with four rows | 1 | 26.7% | 11.3% | 0.0% | 4.6% |  |  |  |
+  | orders, 90% treated | 3 | 28.5% | 7.4% | 3.5% | 5.4% |  |  |  |
+  | heavier amount, 90% treated | 2 | 37.4% | 20.3% | 0.0% | 5.2% |  |  |  |
+
+  - The 16 cells that D028 lacks: at most 6.1%, for the two models in cell 81, visits treated by visit. The three with the errors found at e194169 have at most 5.1%, 4.5% and 3.9%.
+  - Worse than the count of 20: fewer right verdicts, 57% in place of 81% over the 49 cells with an effect, for purchases with 80% to 95% treated 62% in place of 74%, where the largest share of wrong verdicts is 6.7% with both. For profits and unequal probabilities the count kept nearly all of them and was wrong in up to 34.8%. Where a few amounts lie beyond the cut, up to 7.2% of the trials are wrong in place of 0.7%, and 66% of the right verdicts are left in place of 78%. Purchases with half of the rows treated are wrong in up to 6.1% in place of 4.7%. Better: amounts with a small group, treated or control, are wrong in up to 5.8% in place of 13.0%, and no table in more than 7.2% in place of 34.8%.
+  - The other seven versions, not judged: the largest shares are 7.3% (V10), 6.8% (V9), 6.7% (V4) and 6.5% (V6) in cell 11, 6.4% (V11) and 6.2% (V2*) in cell 26, purchases with 4,000 rows and 95% treated, and 2.6% (V5) in cell 6. With `misses` V11 had 9.3%, and with the count of 20 the seven had 0.9% (V5) to 11.1% (V11).
+  - The known weakness, amounts whose shape the treatment changes and whose mean it leaves, half of the rows treated, 1,500 trials each: with a log-SD of 1.5 against 0.5 the table against nobody and everybody is wrong in 23.8% and that of the two models in 8.4%, with 1.25 against 0.5 in 11.2% and 5.9%, and with half the purchases at twice the amount in 6.7% and 5.2%. The last had 5.4% with the count of 20 and 6.0% with `misses`. The cell with 1.5 has 8,000 rows, that with 1.25 20,000 and the last 8,000.
+  - After the run the judgement was counted again from the three parts by a second script, with the same result.

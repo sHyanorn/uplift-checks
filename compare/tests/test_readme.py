@@ -14,8 +14,6 @@ import pytest
 from uplift_compare import cli
 from uplift_compare.metrics import OWN
 
-compare_module = sys.modules["uplift_compare.compare"]
-
 ROOT = Path(__file__).resolve().parents[1]
 README, REFERENCE = ((ROOT / path).read_text("utf-8") for path in ("README.md", "docs/reference.md"))
 # the command without the `libraries` extra, whose versions the blocks leave out
@@ -129,9 +127,6 @@ def test_the_pipeline_fails_a_build_for_a_worse_model_only(runs):
     assert '"new": ["c0", "c1", "c2"]' in code
     worse, better = (python("-c", code.replace('"c', f'"{m}'), cwd=runs[0]) for m in "ca")
     assert (worse.returncode, worse.stderr, better.returncode, better.stderr) == (1, "", 0, "")
-    few = python("-c", code.replace('"c', '"a').replace('read_csv("example.csv")', 'read_csv("example.csv").query("w == 1 or index < 40")'),
-                 cwd=runs[0])
-    assert (few.returncode, few.stderr) == (1, "")  # A is no worse, and a control group of about 20 rows is too small to say so
     assert worse.stdout.startswith("old - new: 0.0085 [") and better.stdout.startswith("old - new: -0.0027 [")
 
 
@@ -217,8 +212,6 @@ def test_the_checks_give_the_numbers_of_their_records():
     gives(paragraph(CHECKS, "- Right verdicts").replace("80% to 95% treated", ""),
           [*(kept(o, s) for o in ("purchase", "amount") for s in shares), *cap,
            max(wrong(c, "misses of 2") for c in cells if c["outcome"] == "capped" and not c["effect"])], PERCENT)
-    limit = float(re.search(r"Above (\d+) the difference is `few`", REFERENCE)[1])
-    assert "Above twice as often the verdict is `few`" in SMALL and limit == compare_module.MISSES == 2
     covered = [100 * top[every], *margin.values(), *heavy, *against, *pairs]
     assert sorted(margin, key=margin.get)[:2] == ["V10", "V6"] and sorted(covered)[:2] == [margin["V10"], margin["V6"]]
     gives(paragraph(LIMITS, "- Apart from the trials for `few`").replace("95% intervals", ""), [min(covered), max(covered)], PERCENT)

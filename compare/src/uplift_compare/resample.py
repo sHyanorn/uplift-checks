@@ -1,8 +1,8 @@
 """Half-sample replicates, standard errors, simultaneous intervals and detectable differences (Section 5.5).
 
-Copied from ranking/src/uplift_ranking/resample.py at 2c8dcb0, with the budget values of H5 at the shares
-given (`top`) and the value of treating every row, from the scores of V6 and V11 only, without the unused
-`interval` and `separated`, with `family` from propositions.py, with each call's models passed to its own
+Copied from ranking/src/uplift_ranking/resample.py at 2c8dcb0, without the budget values of H5, the critical
+value c* and the unused `interval` and `separated`, whose places draws.py takes (DECISIONS.md D029), with
+`family` from propositions.py, with each call's models passed to its own
 workers in place of a module variable, with row weights from a propensity when one is given, with V2* and V5
 left as NaN for an outcome with values other than 0 and 1, with the test of the treated share that compare()
 runs before the replicates (`share_test`), and with only the versions asked for computed. Each model is
@@ -53,17 +53,14 @@ class Ranked:
 
     With `propensity`, each row's probability of treatment e, every count of rows and sum of outcomes is weighted:
     a treated row by s / e and a control row by (1 - s) / (1 - e), s the treated share of all rows. Positions in
-    the ranking still count rows. `top`: shares of the rows; after STATISTICS, statistics() gives the value of
-    treating each share of the rows with the highest scores (H5), then that of treating every row. `versions`: those of
-    STATISTICS to compute; the others are NaN, and the arrays that only they use are left out. With an outcome other
-    than 0 or 1, V2* and V5 are NaN (DECISIONS.md D020).
+    the ranking still count rows. `versions`: those of STATISTICS to compute; the others are NaN, and the arrays
+    that only they use are left out. With an outcome other than 0 or 1, V2* and V5 are NaN (DECISIONS.md D020).
     """
 
-    def __init__(self, score, w, y, mu0, mu1, perm, propensity=None, top=(), versions=STATISTICS):
+    def __init__(self, score, w, y, mu0, mu1, perm, propensity=None, versions=STATISTICS):
         w, y = w.astype(float), y.astype(float)
         self.binary = bool(np.isin(y, (0.0, 1.0)).all())
         self.rows = len(w)
-        self.top = np.array(top, dtype=float)
         self.versions = tuple(versions)
         self.weighted = propensity is not None
         weight = np.where(w == 1, w.mean() / propensity, (1 - w.mean()) / (1 - propensity)) if self.weighted else 1.0
@@ -74,12 +71,10 @@ class Ranked:
         terms = {"n_t": counts["n_t"], "s_a": lambda: mu1 - mu0, "s_b": lambda: weight * w * (y - mu1),
                  "s_c": lambda: weight * (1 - w) * (y - mu0)}
         summed = (counts if self._wants(*CURVES) else {}) | (terms if self._wants(*RATES) else {})
-        self.summed = list(summed)  # the columns whose cumulative sums the versions use
         self.columns = self.columns4 = self.arms = None
-        if summed or len(self.top):
+        if summed:
             self.order, self.ends = tie_blocks(score)
-            self.columns = {name: column()[self.order] for name, column in
-                            (summed | (terms if len(self.top) else {})).items()}
+            self.columns = {name: column()[self.order] for name, column in summed.items()}
         if self._wants("V4"):
             self.order4 = permuted_order(score, perm)
             self.columns4 = {name: column()[self.order4] for name, column in counts.items()}
@@ -96,25 +91,22 @@ class Ranked:
         return not set(versions).isdisjoint(self.versions)
 
     def statistics(self, rows):
-        """The values of STATISTICS, NaN for those not in `versions`, then of the `top` shares and of everybody, on the
-        rows where `rows` (boolean, file order) is True."""
-        values, shares = dict.fromkeys(STATISTICS, math.nan), []
+        """The values of STATISTICS, NaN for those not in `versions`, on the rows where `rows` (boolean, file order) is
+        True."""
+        values = dict.fromkeys(STATISTICS, math.nan)
         if self.columns:
             kept = np.flatnonzero(rows[self.order])
             at = kept_ends(kept, self.ends)
-            columns = {name: column[kept] for name, column in self.columns.items()}
-            sums = {name: np.cumsum(columns[name])[at] for name in self.summed}
+            sums = {name: np.cumsum(column[kept])[at] for name, column in self.columns.items()}
             if self._wants(*CURVES):
                 values |= self._curves(at, sums)
             if self._wants(*RATES):
                 values |= self._rates(at, sums)
-            if len(self.top):
-                shares = self._top_values(kept, at, columns)
         if self.columns4:
             values["V4"] = self._v4(rows)
         if self.arms:
             values["V10"] = self._v10(rows)
-        return np.array([*values.values(), *shares])
+        return np.array(list(values.values()))
 
     def _curves(self, at, sums):
         """V3, V2*, V5 and V9, those in `versions`."""
@@ -176,41 +168,12 @@ class Ranked:
             v += sign * ratio(np.interp(PERCENT * size[-1], size, np.r_[0.0, responders]), size[-1])
         return np.mean(v - PERCENT * v[-1])
 
-    def _top_values(self, kept, at, columns):
-        """H5: (1/n) times the sum of the scores of V6 and V11 over the first share x n rows, the row or tie block at
-        the cut in proportion. Each row's weight in the share times its score is summed in the order of the rows in the
-        data, so models that treat the same rows have equal values. Then the value of treating every row, the mean score,
-        summed in the same order, so that it equals the value of a share whose left-out rows all have a score of 0."""
-        in_data = np.zeros(self.rows)  # a value per row in the order of the data, 0 for rows not kept
-        rows = self.order[kept]
-        in_data[rows] = columns["n_t"]
-        n = len(kept)
-        e = in_data.sum() / n
-        gamma = columns["s_a"] + columns["s_b"] / e - columns["s_c"] / (1 - e)
-        size = np.diff(at, prepend=-1)  # rows per tie block
-        before = at + 1.0 - size
-        values = []
-        for share in self.top:
-            in_data[rows] = np.repeat(np.clip((share * n - before) / size, 0, 1), size) * gamma
-            values.append(in_data.sum() / n)
-        in_data[rows] = gamma
-        return [*values, in_data.sum() / n]
-
-    def treated_part(self, share):
-        """The part of each row that lies in the top `share` of the rows, 0 or 1 except in a tie block at the cut."""
-        before = np.r_[0, self.ends[:-1] + 1]
-        size = self.ends + 1 - before
-        part = np.empty(self.rows)
-        part[self.order] = np.repeat(np.clip((share * self.rows - before) / size, 0, 1), size)
-        return part
-
 
 def _replicates(models, job):
     """The replicates of `job`, NaN where a replicate has no row of a kind in `required`, and the seconds they took."""
     group, required, unit, start, stop = job
     began = time.perf_counter()
-    shares = len(models[0].top)
-    out = np.full((stop - start, len(models), len(STATISTICS) + shares + (shares > 0)), math.nan)
+    out = np.full((stop - start, len(models), len(STATISTICS)), math.nan)
     for i, r in enumerate(range(start, stop)):
         rows = replicate_rows(group, unit, r)
         if all((rows & kind).any() for kind in required):
@@ -317,23 +280,6 @@ def standard_error(values):
     return np.where(np.ptp(values, axis=0) > 0, np.std(values, axis=0, ddof=1), 0.0)
 
 
-def critical_value(point, values):
-    """c* of a family: 95th percentile over replicates of max_p |d*_rp - d_p| / SE_p, differences with SE 0 left out.
-
-    `point` holds the family's values (P,), `values` their replicates (R, P). Returns c* and the SEs.
-    """
-    se = standard_error(values)
-    live = se > 0
-    if not live.any():
-        return 0.0, se
-    t = np.abs(values[:, live] - point[live]) / se[live]
-    return float(np.percentile(t.max(axis=1), 95)), se
-
-
-def identical(point, se):
-    return (se == 0) & (point == 0)
-
-
 def seed_rule(values):
     """K values of a difference (seed columns 0 to K - 1): all have the sign of the seed-0 value (Section 5.5).
 
@@ -341,19 +287,17 @@ def seed_rule(values):
     return bool(np.all(np.sign(values) == np.sign(values[0])))
 
 
-def family(point, replicates, seeds):
-    """Simultaneous 95% intervals over a family, its separated differences (-1, 0 or +1) and its identical
-    ones (0 with SE 0, Section 5.5). Copied from propositions.py, without the marginal option, and with a
-    difference of SE 0 not separated (DECISIONS.md D025).
+def family(point, se, c, seeds):
+    """Simultaneous 95% intervals over a family and its separated differences (-1, 0 or +1). Copied from
+    propositions.py, without the marginal option, with a critical value for the lower and one for the upper ends
+    (DECISIONS.md D029), and with a difference of SE 0 not separated (D025).
 
-    `point` (P,), `replicates` (R, P), `seeds` (K, P): the K seed values of each difference."""
-    c, se = critical_value(point, replicates)
-    low, high = point - c * se, point + c * se
+    `point` and `se` (P,), `c`: the two critical values, `seeds` (K, P): the K seed values of each difference."""
+    low, high = point - c[0] * se, point + c[1] * se
     rule = np.array([seed_rule(seeds[:, p]) for p in range(len(point))])
     live = rule & (se > 0)
     direction = np.where(live & (low > 0), 1, np.where(live & (high < 0), -1, 0))
-    return {"c": c, "se": se, "low": low, "high": high, "seed_rule": rule, "separated": direction,
-            "identical": identical(point, se)}
+    return {"low": low, "high": high, "seed_rule": rule, "separated": direction}
 
 
 def incomplete_beta(x, a, b):
@@ -415,11 +359,6 @@ def share_test(score, w, group):
     # x is at most the number of groups G; Hotelling's T^2 = (G - 1) x / (G - x) of G group sums in d - 1 dimensions
     t2 = (groups - 1) * x / (groups - x) if x < groups else math.inf
     return shares, f_tail(t2 * (groups - d + 1) / ((groups - 1) * (d - 1)), d - 1, groups - d + 1)
-
-
-def mdd(se, c=None):
-    """2.80 SE, or (c* + 0.84) SE within a family."""
-    return (2.80 if c is None else c + 0.84) * se
 
 
 def at_size(value, groups, n):

@@ -1,18 +1,22 @@
 """The coverage script of D025 sets compare()'s differences beside their own true values. That of D020 passes the true expected margins as the outcome predictions. That of D023, heavy.py, runs
-with the package at 38a6a34, as D023's result removed the Gaussian value it calls, and D025's arms.py with that at 0db0e0a, as
-D028 removed the count of outcomes."""
+with the package at 38a6a34, as D023's result removed the Gaussian value it calls, D025's arms.py with that at 0db0e0a, as D028
+removed the count of outcomes, and D028's misses.py with that at 53d10c1, as D029 removed `misses`."""
 
 import importlib.util
 import json
 from pathlib import Path
 
 import numpy as np
+import pandas as pd
 import pytest
 
 from uplift_compare import compare
 
 
-def script(name):
+def script(name, monkeypatch=None):
+    """A module of simulation/; with `monkeypatch`, one that imports others there."""
+    if monkeypatch:
+        monkeypatch.syspath_prepend(Path(__file__).parents[1] / "simulation")
     spec = importlib.util.spec_from_file_location(name, Path(__file__).parents[1] / "simulation" / f"{name}.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -99,21 +103,96 @@ def test_the_threshold_holds_in_every_purchase_cell_for_every_judged_kind():
     assert module.threshold([low, cell("purchase", "models", *[0.08] * 5)]) == (30, False)
 
 
-def cell(module, *start):
-    return next(i for i, cell in enumerate(module.CELLS) if cell[:len(start)] == start)
-
-
-@pytest.mark.parametrize("start", [("purchase", True, 0.5, "shares"), ("capped", True, 0.8, "shares"), ("purchase", True, "unequal", "wide"),
-                                   ("amount", True, 0.5, "cut")])
+@pytest.mark.parametrize("start", [("purchase", True, 0.5, "shares"), ("purchase", True, "unequal", "wide"), ("amount", True, 0.5, "cut")])
 def test_the_signs_of_the_true_differences(start, monkeypatch):
-    """On 200,000 rows no interval that excludes 0 lies on the wrong side of it, and most exclude it."""
-    module = script("misses")
-    i = cell(module, *start)
-    monkeypatch.setattr(module, "REPLICATES", 30)
-    monkeypatch.setattr(module, "CELLS", {i: (*start, 200_000)})
-    given = module.trial((i, 9_000))["given"]  # a trial that the run does not have
-    models, shares = module.TABLES[start[3]]
-    assert not any(wrong for *_, wrong, _, _ in given) and len(given) > 0.6 * 2 * len(models) * len(shares)
+    """On 200,000 rows no verdict is wrong, and most differences get one."""
+    module = script("draws", monkeypatch)
+    monkeypatch.setattr(module, "CELLS", [("wrong", 1, (*start, 200_000))])
+    record, (models, shares) = module.trial((0, 9_000)), module.misses.TABLES[start[3]]
+    assert not any(count for key, count in record.items() if key.endswith("wrong"))
+    assert sum(count for key, count in record.items() if key.endswith("right")) > 0.6 * 2 * len(models) * len(shares)
+
+
+@pytest.mark.parametrize("world", [("revenue, effect", 0.9), ("margin", 0.5)])
+def test_the_true_differences_of_the_coverage_worlds(world, monkeypatch):
+    """Every difference of a trial lies within 5 standard errors of the true one."""
+    module = script("draws", monkeypatch)
+    data, options, true = module.setting(next(i for i, cell in enumerate(module.CELLS) if cell[2] == world), 9_000)
+    assert data["w"].mean() == pytest.approx(world[1], abs=0.03)
+    out = compare(data, "w", "y", replicates=20, **options)
+    tables = {"against": out["top"]["against"], "models": out["top"]} | (out["families"] if world[0] == "margin" else {})
+    for name, family in tables.items():
+        for p in family["pairs"]:
+            assert abs(p["difference"] - true(name, p["a"], p["b"], p.get("share"))) < 5 * p["se"], (name, p)
+
+
+def test_the_margin_of_everybody_is_the_mean_effect(monkeypatch):
+    module = script("draws", monkeypatch)
+    _, _, mu0, mu1, _ = module.margin.margin(1_000_000, 50_000)
+    assert np.mean(mu1 - mu0) == pytest.approx(module.MARGIN_OF_EVERYBODY, abs=0.02)
+
+
+def test_the_added_worlds_have_no_effect_and_the_share_treated_that_they_name(monkeypatch):
+    module = script("draws", monkeypatch)
+    for name, _, _ in module.MORE + module.SHAPE:
+        d = module.more(name, 60_000 if name.startswith("visits") else 300_000, np.random.default_rng(3))
+        person = d.get("person", d.index)
+        weight = np.where(d["w"] == 1, 1 / d["e"], 1 / (1 - d["e"])) * np.where(d["w"] == 1, 1, -1)
+        mean = [np.average(d["y"][d["w"] == arm], weights=1 / (d["e"] if arm else 1 - d["e"])[d["w"] == arm]) for arm in (0, 1)]
+        error = np.bincount(pd.factorize(person)[0], weight * (d["y"] - np.where(d["w"] == 1, mean[1], mean[0])))
+        assert abs(mean[1] - mean[0]) < 4 * np.sqrt(np.sum(error**2)) / len(d), name
+        share = 0.5 if "half" in name or "log-SD" in name else 0.8 if "80%" in name else 0.95 if "95%" in name or name in (
+            "three tariffs", "uniform from 3 to 4") else 0.9
+        assert name.startswith("estimated") or d["w"].mean() == pytest.approx(share, abs=0 if "fixed" in name else 0.01), name
+        assert (d.groupby(person)["w"].nunique().max() == 1) == (name != "visits, treated by visit")
+
+
+class Here:
+    """In place of a pool, the trials one after the other in this process."""
+    __init__ = __exit__ = lambda self, *args: None
+    __enter__ = lambda self: self
+    imap_unordered = staticmethod(lambda function, jobs, chunksize: map(function, jobs))
+
+
+def test_the_cells_run_in_parts_give_the_result_of_one_run(tmp_path, monkeypatch, capsys):
+    module = script("draws", monkeypatch)
+    monkeypatch.setattr(module, "REPLICATES", 20)
+    monkeypatch.setattr(module, "CELLS", [("wrong", 3, cell) for cell in module.MORE[5:8]])
+    monkeypatch.setattr(module, "commit", lambda: {"commit": "a" * 40, "software": {"numpy": "2.5.5"}})
+    monkeypatch.setattr(module.multiprocessing, "get_context", lambda method: type("", (), {"Pool": Here}))
+    ran, trial = [], module.trial
+    monkeypatch.setattr(module, "trial", lambda job: ran.append(job) or trial(job))
+    whole, first, second, again = (tmp_path / f"{name}.jsonl" for name in ("whole", "first", "second", "again"))
+    module.run(whole, range(3))
+    module.run(second, range(1, 3))
+    module.run(first, range(1))
+    lines = second.read_text().splitlines(keepends=True)
+    second.write_text(lines[0] + lines[1][:30])  # stopped while it wrote the last cell
+    ran.clear()
+    module.run(second, range(1, 3))
+    assert sorted(ran) == [(2, 0), (2, 1), (2, 2)]  # the cell that was done is not run again
+    module.merge(tmp_path / "one.json", [whole])
+    module.merge(tmp_path / "parts.json", [second, first])
+    assert (tmp_path / "one.json").read_text() == (tmp_path / "parts.json").read_text()
+
+    def refused(*parts):
+        with pytest.raises(SystemExit) as stop:
+            module.merge(tmp_path / "no.json", parts)
+        return str(stop.value)
+
+    assert "cells missing: [0]" in refused(second) and "cells given twice: [1, 2]" in refused(whole, second)
+    for old, new in (("a" * 40, "b" * 40), ("2.5.5", "2.5.4")):
+        again.write_text(first.read_text().replace(old, new))
+        assert f"commits: {'a' * 40} numpy 2.5" in refused(again, second) and not (tmp_path / "no.json").exists()
+
+
+def test_a_share_beyond_its_bound_is_named(monkeypatch):
+    module = script("draws", monkeypatch)
+    line = lambda i, **counts: {"cell": i, "counts": {key.replace("_", " "): n for key, n in counts.items()}}
+    assert module.CELLS[0][:2] == ("wrong", 1500) and module.CELLS[93][:2] == ("coverage", 1000) and module.CELLS[102][0] == "right"
+    assert module.beyond(line(0, against_wrong=125, models_wrong=124, V11_wrong=900)) == ["against"]  # 8.33% and 8.27%
+    assert module.beyond(line(93, against_covered=929, models_covered=930, V3_covered=930, against_wrong=900)) == ["against"]
+    assert module.beyond(line(102, against_wrong=200)) == []
 
 
 @pytest.mark.parametrize("start", [("profit", False, 0.9), ("amount", "halved", 0.5), ("purchase", False, "by person"), ("orders", False, 0.9)])

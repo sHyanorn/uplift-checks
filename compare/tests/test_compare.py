@@ -17,6 +17,7 @@ import pandas as pd
 import pytest
 
 from uplift_compare import compare, resample
+from uplift_compare import draws as draws_module
 from uplift_compare.example import example, rct
 from uplift_compare.metrics import OWN
 
@@ -54,28 +55,102 @@ def test_every_pair_of_every_version(n_models):
         for p in pairs:
             assert p["difference"] == out["values"][v][p["a"]] - out["values"][v][p["b"]]
             assert p["low"] <= p["difference"] <= p["high"]
-            assert p["MDD"] == 2.80 * p["se"] and p["MDD_sim"] == (out["families"][v]["c"] + 0.84) * p["se"]
+            assert p["MDD"] <= p["MDD_sim"] == (max(out["families"][v]["c"]) + 0.84) * p["se"]
             assert p["seed rule"] == bool(np.all(np.sign(p["seed values"]) == np.sign(p["seed values"][0])))
 
 
-def test_a_0_1_outcome_keeps_c_star(data, monkeypatch):
-    kept, shares = [], []
-    replicate_values = resample.replicate_values
-    monkeypatch.setattr(resample, "replicate_values", lambda *args: shares.extend(list(model.top) for model in args[0]) or
-                        kept.append(replicate_values(*args)) or kept[0])
-    out = run(data, top=(0.2, 0.5), cost=0.1, seed=3)  # a seed at which no part of the last family has its c*
-    assert shares == [[0.2, 0.5]] * 3  # the value of everybody comes without a share of its own
-    pairs = [(0, 1), (0, 2), (1, 2)]
-    columns = {v: [OWN.index(v)] for v in OWN} | {"top": [len(OWN), len(OWN) + 1]}
-    for name, at in columns.items():
-        family = out["top"] if name == "top" else out["families"][name]
-        point = np.array([p["difference"] for p in family["pairs"]])
-        values = np.array([kept[0][:, a, s] - kept[0][:, b, s] for s in at for a, b in pairs]).T
-        assert family["c"] == resample.critical_value(point, values)[0]
-    against, top, everybody = out["top"]["against"], kept[0][..., len(OWN):-1], kept[0][..., -1:]
-    values = np.stack([top, top - everybody], axis=2).reshape(20, -1)  # by model, then against nobody and everybody
-    point = np.array([p["difference"] for p in against["pairs"]]) + 0.1 * np.array(3 * [0.2, 0.5, -0.8, -0.5])
-    assert against["c"] == pytest.approx(resample.critical_value(point, values)[0], rel=1e-9)
+def slow_quantile(values):
+    """The 97.5th percentile of the values: the one at place 0.975 (n + 1), on a straight line between two of them."""
+    ranked, at = sorted(values), 0.975 * (len(values) + 1)
+    return ranked[int(at) - 1] + (at - int(at)) * (ranked[int(at)] - ranked[int(at) - 1])
+
+
+def slow_draws(sides, rest, gain, w, e, groups, draws, seed):
+    """draws.draw() row by row: the standard error of each difference, and each difference over its own in each draw. `sides`: for
+    each difference, the part of each row that the first side treats less that of the second."""
+    rows = range(len(w))
+    whole = all(len({w[i] for i in rows if groups[i] == g}) == 1 for g in set(groups))
+    of_unit = [[i for i in rows if groups[i] == g] for g in sorted(set(groups))]
+    blocks = [of_unit[at:at + draws_module.BLOCK] for at in range(0, len(of_unit), draws_module.BLOCK)]
+    if not whole:
+        blocks = [[[i] for unit in block for i in unit] for block in blocks]
+        of_unit = [unit for block in blocks for unit in block]
+    level = [sum(a[i] * gain[i] for i in rows) / len(w) for a in sides]
+
+    def one(a, treated):
+        """The two weighted means and each row's part of the error of their difference."""
+        size = {arm: sum(1 / (e[i] if arm else 1 - e[i]) for i in rows if treated[i] == arm) for arm in (0, 1)}
+        mean = {arm: sum(a[i] * rest[i] / (e[i] if arm else 1 - e[i]) for i in rows if treated[i] == arm) / size[arm] for arm in (0, 1)}
+        part = [(a[i] * rest[i] - mean[1]) / e[i] / size[1] if treated[i] else (mean[0] - a[i] * rest[i]) / (1 - e[i]) / size[0] for i in rows]
+        return mean[1] - mean[0], part
+
+    gains = [[(a[i] * gain[i] - m) / len(w) for i in rows] for a, m in zip(sides, level)]
+    se = [math.sqrt(sum(sum(own + g for i, (own, g) in enumerate(zip(one(a, w)[1], more)) if groups[i] == k)**2 for k in set(groups)))
+          for a, more in zip(sides, gains)]
+    rng = np.random.default_rng([20261115, 5, seed])
+    uniform = np.hstack([rng.random((draws, len(block)), dtype=np.float32) for block in blocks])
+    t = []
+    for u in uniform:
+        treated = [0] * len(w)
+        for unit, x in zip(of_unit, u):
+            for i in unit:
+                treated[i] = int(x < e[unit[0]])
+        t.append([])
+        if len(set(treated)) == 1:  # a draw without one of the arms
+            t[-1] = [0.0] * len(sides)
+            continue
+        for a, more in zip(sides, gains):
+            d, part = one(a, treated)
+            t[-1].append(d / math.sqrt(sum(sum(part[i] for i in unit)**2 + sum(more[i] for i in unit)**2 for unit in of_unit)))
+    return se, t
+
+
+@pytest.mark.parametrize("design", ["one share", "propensity", "groups", "groups in two arms"])
+def test_the_critical_values_are_those_of_new_draws_written_out(design, monkeypatch):
+    """Skewed amounts, a small control group, three models and two shares, one with a tie at the cut. Each family's two critical
+    values, the standard errors at the shares, the intervals and the detectable differences against the draws row by row."""
+    monkeypatch.setattr(draws_module, "BLOCK", 16)
+    r = np.random.default_rng(8)
+    n, person = 80, r.permutation(np.repeat(np.arange(40), r.permutation([1, 2, 2, 3] * 10)))
+    e = np.where(r.random(n) < 0.5, 0.6, 0.9) if design == "propensity" else np.full(n, 0.8)
+    w = ((r.random(40) < 0.6)[person] if design == "groups" else r.random(n) < e).astype(int)
+    data = pd.DataFrame({"w": w, "y": r.lognormal(0, 1, n), "mu0": r.random(n), "mu1": r.random(n) + 0.2, "a": r.normal(size=n),
+                         "b": r.integers(0, 6, n).astype(float), "c": r.normal(size=n), "e": e, "person": person})
+    options = ({"group": "person"} if "groups" in design else {}) | ({} if "one share" in design else {"propensity": "e"})
+    monkeypatch.setattr(resample, "share_test", lambda *args: (np.zeros(1), 1.0))  # too few rows for it
+    out = compare(data, "w", "y", {m: m for m in "abc"}, "mu0", "mu1", replicates=20, seed=5, top=[0.2, 0.55], cost=0.1, **options)
+
+    ahead = {m: [(sum(data[m] > s), sum(data[m] == s)) for s in data[m]] for m in "abc"}
+    part = {(m, k): [min(max((k * n - before) / size, 0), 1) for before, size in ahead[m]] for m in "abc" for k in (0.2, 0.55)}
+    part |= {("nobody", k): [0] * n for k in (0.2, 0.55)} | {("everybody", k): [1] * n for k in (0.2, 0.55)}
+    places = {m: [sum(np.arange(before + 1, before + size + 1)) / size / n for before, size in ahead[m]] for m in "abc"}
+    sums = {m: [np.mean([sum(1 / k for k in range(place, n + 1)) for place in range(before + 1, before + size + 1)])
+                for before, size in ahead[m]] for m in "abc"}
+    y, mu0, mu1, groups = (data[c].to_numpy() for c in ("y", "mu0", "mu1", "person"))
+    if "groups" not in design:
+        groups = np.arange(n)
+    groups = pd.factorize(groups)[0]
+    e = e if options.get("propensity") else np.full(n, w.mean())
+    less = lambda x, y, sign=1: [sign * (p - q) for p, q in zip(x, y)]
+    mean = {arm: np.average(y[w == arm], weights=1 / (e if arm else 1 - e)[w == arm]) for arm in (0, 1)}
+    centred, rest = [v - mean[arm] for v, arm in zip(y, w)], y - np.where(w == 1, mu1, mu0)
+    of, apart = lambda family: [(p["a"], p["b"], p.get("share")) for p in family["pairs"]], []
+    for family, side, outcomes in (
+            (out["top"], lambda a, b, k: less(part[a, k], part[b, k]), (rest, mu1 - mu0)),
+            (out["top"]["against"], lambda a, b, k: less(part[a, k], part[b, k]), (rest, mu1 - mu0)),
+            (out["families"]["V3"], lambda a, b, k: less(places[a], places[b], -1), (centred, [0] * n)),
+            (out["families"]["V6"], lambda a, b, k: less(places[a], places[b], -1), (rest, mu1 - mu0)),
+            (out["families"]["V11"], lambda a, b, k: less(sums[a], sums[b]), (rest, mu1 - mu0))):
+        se, t = slow_draws([side(*label) for label in of(family)], *outcomes, w, e, groups, 100, 5)
+        assert family["c"] == pytest.approx([slow_quantile([max(x) for x in t]), slow_quantile([-min(x) for x in t])], rel=3e-5)
+        apart.append(abs(family["c"][0] - family["c"][1]))
+        for p, own, each in zip(family["pairs"], se, zip(*t)):
+            if "share" in p:
+                assert p["se"] == pytest.approx(own, rel=1e-9)
+            alone = max(slow_quantile(each), slow_quantile([-x for x in each]))
+            assert p["MDD"] == pytest.approx((alone + 0.84) * p["se"], rel=3e-5)
+            assert (p["low"], p["high"]) == (p["difference"] - family["c"][0] * p["se"], p["difference"] + family["c"][1] * p["se"])
+    assert max(apart) > 0.1  # the two are far enough apart to tell which is which
 
 
 def test_one_seed_column_has_no_seed_rule(data):
@@ -140,7 +215,7 @@ def test_model_order_does_not_change_a_pair(data):
     out = run(data)
     swapped = run(data, {"C": MODELS["C"], "B": MODELS["B"], "A": MODELS["A"]})
     for v in OWN:
-        assert out["families"][v]["c"] == swapped["families"][v]["c"]
+        assert out["families"][v]["c"] == swapped["families"][v]["c"][::-1]  # below for one is above for the other
         before = {(p["a"], p["b"]): p for p in out["families"][v]["pairs"]}
         for p in swapped["families"][v]["pairs"]:
             q = before[(p["b"], p["a"])]
@@ -186,7 +261,7 @@ def test_top_shares_give_each_models_value_and_one_family_over_pairs_and_shares(
     for p in top["pairs"]:
         k = top["shares"].index(p["share"])
         assert p["difference"] == pytest.approx(top["values"][p["a"]][k] - top["values"][p["b"]][k], abs=1e-15)
-        assert p["low"] <= p["difference"] <= p["high"] and p["MDD_sim"] == (top["c"] + 0.84) * p["se"]
+        assert p["low"] <= p["difference"] <= p["high"] and p["MDD_sim"] == (max(top["c"]) + 0.84) * p["se"]
         assert p["identical"] == (p["share"] == 1)  # every model treats every row
     w, y, mu0, mu1 = (data[c].to_numpy() for c in ("w", "y", "mu0", "mu1"))
     gamma = mu1 - mu0 + w * (y - mu1) / w.mean() - (1 - w) * (y - mu0) / (1 - w.mean())
@@ -196,8 +271,8 @@ def test_top_shares_give_each_models_value_and_one_family_over_pairs_and_shares(
     assert (free["pairs"], free["c"]) == (top["pairs"], top["c"])
     for m in MODELS:
         assert free["values"][m] == pytest.approx([v + 0.02 * k for v, k in zip(top["values"][m], top["shares"])], abs=1e-15)
-    alone = run(data, top=[0.1], primary="V6")["top"]  # c* holds for every pair at every share at once
-    assert alone["pairs"][0]["se"] == top["pairs"][0]["se"] and alone["c"] <= top["c"]
+    alone = run(data, top=[0.1], primary="V6")["top"]  # the critical values hold for every pair at every share at once
+    assert alone["pairs"][0]["se"] == top["pairs"][0]["se"] and all(np.less_equal(alone["c"], top["c"]))
 
 
 def test_top_shares_give_each_models_difference_from_treating_nobody_and_everybody(data):
@@ -211,16 +286,16 @@ def test_top_shares_give_each_models_difference_from_treating_nobody_and_everybo
     for p in pairs:
         value = top["values"][p["a"]][shares.index(p["share"])]
         assert p["difference"] == pytest.approx(value - (top["everybody"] if p["b"] == "everybody" else 0), abs=1e-15)
-        assert p["low"] <= p["difference"] <= p["high"] and p["MDD_sim"] == (top["against"]["c"] + 0.84) * p["se"]
+        assert p["low"] <= p["difference"] <= p["high"] and p["MDD_sim"] == (max(top["against"]["c"]) + 0.84) * p["se"]
         assert p["seed values"][0] == p["difference"] and len(p["seed values"]) == 3
         assert p["identical"] == (p["b"] == "everybody" and p["share"] == 1), p  # the top 100% are everybody
     # a cost C per treated row takes C x share off the difference from nobody, adds C x (1 - share) to that from
-    # everybody, and leaves the standard errors and c* as they are
+    # everybody, and leaves the standard errors and the critical values as they are
     free = run(data, top=shares)["top"]["against"]
-    assert free["c"] == pytest.approx(top["against"]["c"], rel=1e-9)
+    assert free["c"] == top["against"]["c"]
     for p, q in zip(free["pairs"], pairs):
         shift = cost * p["share"] if p["b"] == "nobody" else -cost * (1 - p["share"])
-        assert q["difference"] == pytest.approx(p["difference"] - shift, abs=1e-15) and q["se"] == pytest.approx(p["se"], rel=1e-9)
+        assert q["difference"] == pytest.approx(p["difference"] - shift, abs=1e-15) and q["se"] == p["se"]
     assert run(data, top=shares, cost=cost, primary="V4")["top"] == top  # whichever version is computed
 
 
@@ -231,23 +306,20 @@ def no_outcome_below_the_cut(rows=2000):
     return pd.DataFrame({"w": w, "y": ((r.random(rows) < 0.04) & (a > 0)).astype(int), "a": a, "b": r.normal(size=rows)})
 
 
-def test_a_difference_that_no_half_sample_changes_has_se_zero_and_leaves_c_star_as_it_is(monkeypatch):
-    """No outcome lies below a's cuts at 0.6 and 0.9, so everybody earns what the top shares do in every half-sample."""
-    kept, replicate_values = [], resample.replicate_values
-    monkeypatch.setattr(resample, "replicate_values", lambda *args: kept.append(replicate_values(*args)) or kept[-1])
-    top = compare(no_outcome_below_the_cut(), "w", "y", {"a": "a", "b": "b"}, replicates=200, top=[0.6, 0.9])["top"]
-    against = {(p["a"], p["b"], p["share"]): p for p in top["against"]["pairs"]}
-    for share in (0.6, 0.9):
-        p = against["a", "everybody", share]
-        assert (p["difference"], p["se"], p["separated"]) == (0, 0, 0)
-    value, everybody = kept[0][..., len(OWN):-1], kept[0][..., -1:]
-    changing = np.concatenate([value.reshape(200, -1), (value - everybody)[:, 1]], axis=1)
-    point = np.array([p["difference"] for key, p in against.items() if key[1] == "nobody" or key[0] == "b"])
-    assert top["against"]["c"] == pytest.approx(resample.critical_value(point, changing)[0], rel=1e-9)
+def test_a_difference_that_no_outcome_decides_has_se_zero_and_leaves_the_critical_values_as_they_are(monkeypatch):
+    """No outcome lies below a's cuts at 0.6 and 0.9, so everybody earns what the top shares do in every draw."""
+    kept, draw = [], draws_module.draw
+    monkeypatch.setattr(draws_module, "draw", lambda *args: kept.append(draw(*args)) or kept[-1])
+    top = compare(no_outcome_below_the_cut(), "w", "y", {"a": "a", "b": "b"}, replicates=50, top=[0.6, 0.9])["top"]
+    against = [(p["a"], p["b"]) for p in top["against"]["pairs"]]
+    for key, p in zip(against, top["against"]["pairs"]):
+        assert ((p["difference"], p["se"], p["separated"]) == (0, 0, 0)) == (key == ("a", "everybody"))
+    t = kept[-1][-1][:, len(top["pairs"]):][:, [key != ("a", "everybody") for key in against]]
+    assert top["against"]["c"] == draws_module.critical(t, np.full(t.shape[1], True))[0]
 
 
 def test_a_difference_with_se_zero_is_not_separated():
-    """With a cost, the share left out earns the cost in every half-sample: 0.1 x 0.003, with an interval of width 0."""
+    """With a cost, the share left out earns the cost in every draw: 0.1 x 0.003, with an interval of width 0."""
     pairs = compare(no_outcome_below_the_cut(), "w", "y", {"a": "a", "b": "b"}, replicates=200, top=[0.9], cost=0.003)["top"][
         "against"]["pairs"]
     p = next(p for p in pairs if (p["a"], p["b"]) == ("a", "everybody"))
@@ -255,61 +327,19 @@ def test_a_difference_with_se_zero_is_not_separated():
     assert (p["se"], p["separated"], p["identical"]) == (0, 0, False)
 
 
-MODULE = sys.modules["uplift_compare.compare"]
-
-
 def test_a_share_treats_the_first_rows_and_a_place_is_the_average_over_the_shares():
     """Against both written out: rows with a higher score go first, and those of its own score share."""
     rng = np.random.default_rng(6)
-    w, y = rng.integers(0, 2, 60), rng.integers(0, 2, 60)
 
     def part(score, share):
         return [min(max((share * 60 - sum(score > s)) / sum(score == s), 0), 1) for s in score]
 
     for score in (rng.normal(size=60), rng.integers(0, 3, 60).astype(float), np.zeros(60)):
-        model = resample.Ranked(score, w, y, np.zeros(60), np.zeros(60), np.arange(60), None, (0.1,))
+        model = draws_module.Placed(score)
         for share in (0.1, 0.333, 0.5, 1.0):
-            np.testing.assert_allclose(model.treated_part(share), part(score, share), atol=1e-12)
+            np.testing.assert_allclose(model.part(share), part(score, share), atol=1e-12)
         average = np.mean([part(score, share) for share in (np.arange(600) + 0.5) / 600], axis=0)
-        np.testing.assert_allclose(1 - MODULE._position(score), average, atol=1e-3)
-
-
-@pytest.mark.parametrize("rows, unequal", [(1, False), (1, True), (2, True)])
-def test_the_skewness_is_that_of_new_draws_of_the_treatments(rows, unequal):
-    """Against every draw of ten treatments, each for a group of `rows` rows: the root mean square of the sum of the cubed
-    contributions to the difference, over their mean sum of squares to the power 1.5."""
-    rng = np.random.default_rng(3)
-    groups = np.repeat(np.arange(10), rows)
-    e = (rng.uniform(0.1, 0.95, 10) if unequal else np.full(10, 0.8))[groups]
-    w = np.where(groups < 5, 1, 0)
-    y, part = rng.lognormal(size=len(w)) + 3 * w, rng.choice([-1, 0, 0.4, 1], len(w))
-    outcome = y - np.where(w == 1, np.median(y[w == 1]), np.median(y[w == 0]))
-    squares = cubes = 0
-    for draw in itertools.product((0, 1), repeat=10):
-        treated = np.array(draw)[groups]
-        probability = np.prod(np.where(treated == 1, e, 1 - e)[::rows])
-        each = np.bincount(groups, part * outcome * np.where(treated == 1, 1 / e, -1 / (1 - e)))
-        squares += probability * np.sum(each**2)
-        cubes += probability * np.sum(each**3)**2
-    assert MODULE._skewness(part, np.zeros(len(w)), MODULE._terms(y, w, e), groups) == pytest.approx(np.sqrt(cubes / squares**3))
-    assert MODULE._skewness(part, part, MODULE._terms(y, w, e), groups) is None
-
-
-def test_misses_is_the_exact_error_on_one_side_for_many_equal_outcomes():
-    """Of k purchases each is a treated one with probability 0.9. The chance that the mean difference lies more than c standard
-    errors above 0, over the normal one, averaged over c near 2 as the number of purchases of the control group is whole."""
-    k, e = 3000, 0.9
-    control = np.arange(k + 1)
-    log = [math.lgamma(k + 1) - math.lgamma(i + 1) - math.lgamma(k - i + 1) + i * math.log(1 - e) + (k - i) * math.log(e) for i in control]
-    difference = (k - control) / e - control / (1 - e)
-    t = difference / np.sqrt((k - control) / e**2 + control / (1 - e)**2)
-    skewness = (2 * e - 1) / math.sqrt(k * e * (1 - e))
-    levels = np.linspace(1.8, 2.2, 201)
-    exact = [np.exp(log)[t > c].sum() / (math.erfc(c / math.sqrt(2)) / 2) for c in levels]
-    assert np.mean(exact) == pytest.approx(np.mean([MODULE._misses(skewness, c) for c in levels]), rel=0.03)
-    assert np.mean(exact) > 1.15 and MODULE._misses(0, 2) == 1
-    # a c* from two replicates can be above 100, where the normal tail is 0 as a float
-    assert MODULE._misses(0.1, 30) == pytest.approx(MODULE._misses(0.1, 29.99), rel=0.01) and MODULE._misses(0.1, 100) < math.inf
+        np.testing.assert_allclose(1 + model.weight("places"), average, atol=1e-3)
 
 
 def small_control(seed, rows=12_500):
@@ -319,46 +349,30 @@ def small_control(seed, rows=12_500):
     return pd.DataFrame({"w": w, "y": (r.random(rows) < 0.02).astype(int), "a": r.normal(size=rows), "constant": 0, "e": w.mean()})
 
 
-def test_a_difference_whose_interval_misses_too_often_gets_no_verdict(monkeypatch):
-    call = lambda: compare(small_control(18), "w", "y", {"a": "a", "constant": "constant"}, replicates=100, propensity="e",
-                           primary="V3", top=[0.1, 0.9])
-    monkeypatch.setattr(MODULE, "MISSES", math.inf)
-    without = call()
-    monkeypatch.setattr(MODULE, "MISSES", 3)
-    out = call()
-    families = [(f["families"]["V3"], f["top"], f["top"]["against"]) for f in (without, out)]
-    first = families[1][2]["pairs"][0]
-    assert (first["a"], first["b"], first["share"]) == ("a", "nobody", 0.1)
-    assert families[0][2]["pairs"][0]["separated"] == 1  # a wrong verdict, as nothing has an effect
-    assert (first["separated"], first["few"]) == (0, True) and first["misses"] > 3
-    for before, after in zip(*families):
-        assert "note" not in before and before["c"] == after["c"]
-        for p, q in zip(before["pairs"], after["pairs"]):
-            assert q["few"] == (q["misses"] > 3) and not p["few"]
-            assert q == p | {"few": q["few"], "separated": 0 if q["few"] else p["separated"]}
-    every = [p["few"] for p in families[1][2]["pairs"]]
-    assert any(every) and not all(every)
-    named = [f"{p['a']} - {p['b']} at {p['share']:g} ({p['misses']:.1f})" for p in families[1][2]["pairs"] if p["few"]]
-    assert families[1][2]["note"] == ("few: the outcomes that decide these differences are too few or too skewed for a verdict, as the "
-                                      f"interval misses on one side more than 3 times as often as it says: {', '.join(named)}")
+def test_a_control_group_without_a_purchase_in_a_share_gives_no_verdict():
+    """The top tenth holds 27 purchases, all of treated rows, which happens in a quarter of the draws. The difference is five standard
+    errors above 0 and its interval reaches below 0."""
+    data = small_control(18)
+    inside = data[(data["a"] >= data["a"].quantile(0.9)) & (data["y"] == 1)]
+    p = compare(data, "w", "y", {"a": "a", "constant": "constant"}, replicates=100, propensity="e", primary="V3",
+                top=[0.1, 0.9])["top"]["against"]["pairs"][0]
+    assert (p["a"], p["b"], p["share"], inside["w"].min()) == ("a", "nobody", 0.1, 1)
+    assert p["difference"] > 4 * p["se"] and p["low"] < 0 and (p["separated"], p["few"]) == (0, False)
 
 
-def test_the_two_designs_that_a_count_of_outcomes_misses_are_few():
-    """5% purchases with probabilities of 0.5 and 0.95, and a profit with cents in every row and 90% treated, where more than 20
-    outcomes of each arm decide each difference. With equal arms no difference of the same outcomes is few."""
+def test_a_tie_between_the_data_and_the_draws_is_no_verdict():
+    """Of a difference that is three standard errors in the data and in half of the draws, the interval ends below 0."""
+    c, _ = draws_module.critical(np.tile([[3.0], [-3.0]], (50, 1)), np.array([True]))
+    assert resample.family(np.array([0.3]), np.array([0.1]), c, np.array([[0.3]]))["separated"] == 0 and c[0] < 3.001
+
+
+def test_a_constant_added_to_the_outcome_leaves_the_value_of_everybody_as_it_is():
+    """With a propensity too: each arm's outcomes are averaged by weights with sum 1."""
     r = np.random.default_rng(1)
-
-    def few(n, e, profit):
-        buy, e = r.random(n) < 0.05, np.where(r.random(n) < 0.5, *e)
-        data = pd.DataFrame({"w": (r.random(n) < e).astype(int), "y": buy.astype(int), "a": r.normal(size=n), "b": r.normal(size=n), "e": e})
-        assert min(np.count_nonzero(buy & (data["w"] == 0) & side) for side in (data["a"] > 0, data["a"] < 0)) > 20
-        if profit:
-            data["y"] = buy * r.lognormal(3, 1, n) + np.round(r.normal(0, 0.5, n), 2)
-        out = compare(data, "w", "y", {"a": "a", "b": "b"}, replicates=100, propensity="e", primary="V3", top=[0.5])
-        return {p["few"] for p in out["top"]["against"]["pairs"]}
-
-    assert few(5000, (0.5, 0.95), False) == few(20_000, (0.9, 0.9), True) == {True}
-    assert few(5000, (0.5, 0.5), False) == few(20_000, (0.5, 0.5), True) == {False}
+    e = np.where(r.random(2000) < 0.5, 0.5, 0.9)
+    data = pd.DataFrame({"w": (r.random(2000) < e).astype(int), "y": r.normal(size=2000), "a": r.normal(size=2000), "b": 0, "e": e})
+    value = lambda frame: compare(frame, "w", "y", {"a": "a", "b": "b"}, replicates=2, propensity="e", top=[0.5])["top"]["everybody"]
+    assert value(data.assign(y=data["y"] + 100)) == pytest.approx(value(data), abs=1e-12)
 
 
 def test_the_rows_of_a_group_count_as_one():
@@ -368,17 +382,18 @@ def test_the_rows_of_a_group_count_as_one():
                                             primary="V3", top=[0.5], **options)
     once, twice = call(data), call(pd.concat([data, data]).assign(g=[*range(3000)] * 2), group="g")
     for table in (lambda out: out["families"]["V3"], lambda out: out["top"]["against"]):
-        assert [p["misses"] for p in table(twice)["pairs"]] == pytest.approx([p["misses"] for p in table(once)["pairs"]], rel=1e-6)
+        assert table(twice)["c"] == pytest.approx(table(once)["c"], rel=1e-6)
+    assert [p["se"] for p in twice["top"]["pairs"]] == pytest.approx([p["se"] for p in once["top"]["pairs"]], rel=1e-9)
 
 
 def test_leaving_out_rows_without_an_outcome_is_few_and_not_identical():
-    """No outcome lies below a's cuts at 0.6 and 0.9, so the difference from everybody is 0 in every half-sample; the two
-    treat different rows all the same."""
+    """No outcome lies below a's cuts at 0.6 and 0.9, so the difference from everybody is 0 in every draw; the two treat different
+    rows all the same."""
     top = compare(no_outcome_below_the_cut(), "w", "y", {"a": "a", "b": "b"}, replicates=50, top=[0.6, 0.9, 1])["top"]
     a = [p for p in top["against"]["pairs"] if (p["a"], p["b"]) == ("a", "everybody")]
-    assert [(p["difference"], p["se"], p["misses"]) for p in a] == [(0, 0, None)] * 3
+    assert [(p["difference"], p["se"]) for p in a] == [(0, 0)] * 3
     assert [(p["identical"], p["few"]) for p in a] == [(False, True), (False, True), (True, False)]
-    assert "a - everybody at 0.6 (no outcome), a - everybody at 0.9 (no outcome)" in top["against"]["note"]
+    assert top["against"]["note"] == "few: no outcome decides these differences: a - everybody at 0.6, a - everybody at 0.9"
 
 
 def test_only_equal_rankings_are_identical():
@@ -398,20 +413,19 @@ def test_only_equal_rankings_are_identical():
     assert out["top"]["pairs"][1]["identical"]  # the same half of the rows
 
 
-def test_a_cost_written_into_the_outcome_gives_the_misses_and_verdicts_of_cost():
+def test_a_cost_written_into_the_outcome_gives_the_verdicts_of_cost():
     """Treated rows without a purchase then have a negative outcome, the most common one of their arm."""
     r = np.random.default_rng(2)
     a, w = r.normal(size=4000), r.integers(0, 2, 4000)
-    y = (r.random(4000) < 0.02 * np.exp(a - 0.5) + 0.01 * w).astype(int)
+    y = (r.random(4000) < 0.02 * np.exp(a - 0.5) * (1 + 3 * w)).astype(int)
     data = pd.DataFrame({"w": w, "y": y, "net": y - 0.003 * w, "a": a, "b": r.normal(size=4000), "e": 0.5})
-    call = lambda outcome, cost: compare(data, "w", outcome, {"a": "a", "b": "b"}, replicates=100, primary="V3", top=[0.3, 0.9],
+    call = lambda outcome, cost: compare(data, "w", outcome, {"a": "a", "b": "b"}, replicates=100, primary="V3", top=[0.3, 0.99],
                                          cost=cost)["top"]
     given, written = call("y", 0.003), call("net", 0)
     keys = ("a", "b", "share", "few", "separated")
     for before, after in ((given, written), (given["against"], written["against"])):
         assert [[p[k] for k in keys] for p in before["pairs"]] == [[p[k] for k in keys] for p in after["pairs"]]
-        assert [p["misses"] for p in before["pairs"]] == pytest.approx([p["misses"] for p in after["pairs"]], rel=0.02)
-    assert any(p["few"] for p in given["against"]["pairs"]) and not all(p["few"] for p in given["against"]["pairs"])
+    assert any(p["few"] for p in given["against"]["pairs"]) and any(p["separated"] for p in given["against"]["pairs"])
 
 
 def test_a_cost_above_every_effect_puts_every_share_below_nobody_and_above_everybody(data):

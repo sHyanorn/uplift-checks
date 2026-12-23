@@ -13,11 +13,10 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from uplift_compare import compare, resample
+from uplift_compare import compare, draws, resample
 from uplift_compare.example import rct
 
-TOP = (0.1, 0.333, 0.35, 1.0)  # shares of the rows, 0.333 with a part of a row, whose values follow the statistics,
-# then that of everybody
+TOP = (0.1, 0.333, 0.35, 1.0)  # shares of the rows, 0.333 with a part of a row
 
 
 def tied(values, rng, levels, noise=0.0):
@@ -127,9 +126,9 @@ def slow_top(score, gamma, share):
     return total / len(score)
 
 
-def slow_values(score, w, y, mu0, mu1, perm, weight=None, shares=()):
-    """V2*, V3, V4, V5, V6, V9, V10, V11 and, with `shares`, the values of those top shares and that of treating
-    everybody from their definitions; `perm` orders V4's ties, `weight` weights rows. V2* and V5 are NaN for an outcome with values other than 0 and 1 (DECISIONS.md D020)."""
+def slow_values(score, w, y, mu0, mu1, perm, weight=None):
+    """V2*, V3, V4, V5, V6, V9, V10 and V11 from their definitions; `perm` orders V4's ties, `weight` weights rows. V2* and
+    V5 are NaN for an outcome with values other than 0 and 1 (DECISIONS.md D020)."""
     n = len(w)
     binary = set(np.unique(y)) <= {0, 1}
     weight = np.ones(n) if weight is None else weight
@@ -144,8 +143,7 @@ def slow_values(score, w, y, mu0, mu1, perm, weight=None, shares=()):
     toc = slow_toc(score, gamma)
     v6 = sum(k / n * toc[k - 1] for k in range(1, n + 1)) / n
     return np.array([v3 / perfect if binary else np.nan, v3, v4, (v3 / q1 if q1 else 0.0) if binary else np.nan, v6,
-                     slow_area(blocks, slow_u, w, y, weight), slow_separate(score, w, y, weight), sum(toc) / n,
-                     *(slow_top(score, gamma, k) for k in shares), *([np.sum(gamma) / n] if shares else [])])
+                     slow_area(blocks, slow_u, w, y, weight), slow_separate(score, w, y, weight), sum(toc) / n])
 
 
 @pytest.mark.parametrize("real", [False, True])
@@ -158,8 +156,8 @@ def test_statistics_follow_the_definitions(seed, levels, propensity, real):
     e = np.random.default_rng(seed + 2000).uniform(0.1, 0.9, len(w)) if propensity else None
     # a treated row weighs share / e, a control row (1 - share) / (1 - e)
     weight = None if e is None else np.where(w == 1, w.mean() / e, (1 - w.mean()) / (1 - e))
-    ranked = resample.Ranked(score, w, y, mu0, mu1, perm, e, TOP)
-    np.testing.assert_allclose(resample.point_values([ranked])[0], slow_values(score, w, y, mu0, mu1, perm, weight, TOP),
+    ranked = resample.Ranked(score, w, y, mu0, mu1, perm, e)
+    np.testing.assert_allclose(resample.point_values([ranked])[0], slow_values(score, w, y, mu0, mu1, perm, weight),
                                rtol=1e-10, atol=1e-12)
     group = np.arange(len(w)) // 2  # pairs of rows drawn together
     for r in range(2):
@@ -169,8 +167,21 @@ def test_statistics_follow_the_definitions(seed, levels, propensity, real):
         index[kept] = np.arange(len(kept))
         sub_perm = index[perm][index[perm] >= 0]
         part = None if weight is None else weight[kept]
-        expected = slow_values(score[kept], w[kept], y[kept], mu0[kept], mu1[kept], sub_perm, part, TOP)
+        expected = slow_values(score[kept], w[kept], y[kept], mu0[kept], mu1[kept], sub_perm, part)
         np.testing.assert_allclose(ranked.statistics(rows), expected, rtol=1e-10, atol=1e-12)
+
+
+@pytest.mark.parametrize("propensity", [False, True])
+@pytest.mark.parametrize("levels", [1, 3, 12, None])
+def test_the_values_of_the_shares_follow_their_definition(levels, propensity):
+    """The AIPW score with each arm's rows weighted by 1 / e and 1 / (1 - e) to a mean of 1; without a propensity, that of H5."""
+    w, y, mu0, mu1, score = sample(240, 3, levels, treated=0.4, real=True)
+    e = np.random.default_rng(5).uniform(0.1, 0.9, len(w)) if propensity else np.full(len(w), w.mean())
+    treated, control = sum(1 / e[w == 1]), sum(1 / (1 - e[w == 0]))
+    gamma = [m1 - m0 + len(w) * (t * (v - m1) / p / treated - (1 - t) * (v - m0) / (1 - p) / control)
+             for t, v, m0, m1, p in zip(w, y, mu0, mu1, e)]
+    got = draws.share_values([draws.Placed(score)], TOP, y, mu0, mu1, w, e)
+    np.testing.assert_allclose(got, [[*(slow_top(score, gamma, share) for share in TOP), np.mean(gamma)]], rtol=1e-10, atol=1e-12)
 
 
 @pytest.mark.parametrize("propensity", [False, True])
@@ -178,7 +189,7 @@ def test_statistics_follow_the_definitions(seed, levels, propensity, real):
 def test_a_named_version_is_computed_alone_and_bit_for_bit(version, propensity):
     w, y, mu0, mu1, score = sample(400, 6, 12)
     e = np.random.default_rng(7).uniform(0.1, 0.9, len(w)) if propensity else None
-    every, named = (resample.Ranked(score, w, y, mu0, mu1, np.arange(400), e, TOP, versions)
+    every, named = (resample.Ranked(score, w, y, mu0, mu1, np.arange(400), e, versions)
                     for versions in (resample.STATISTICS, (version,)))
     rows = resample.replicate_rows(np.arange(400), 1, 0)
     expected = every.statistics(rows)
@@ -213,10 +224,11 @@ def test_compare_follows_the_definitions_on_a_real_valued_outcome():
     perm = np.random.default_rng([20261115, 4, 11]).permutation(len(data))
     w, y, mu0, mu1 = (data[c].to_numpy() for c in ("w", "y", "mu0", "mu1"))
     for m in "abc":
-        expected = slow_values(data[m].to_numpy(), w, y, mu0, mu1, perm, shares=TOP)
+        expected = slow_values(data[m].to_numpy(), w, y, mu0, mu1, perm)
+        gamma = mu1 - mu0 + w * (y - mu1) / w.mean() - (1 - w) * (y - mu0) / (1 - w.mean())
         got = [out["values"][v][m] for v in REAL] + out["top"]["values"][m]
-        reported = [resample.STATISTICS.index(v) for v in REAL] + list(range(8, 8 + len(TOP)))
-        np.testing.assert_allclose(got, expected[reported], rtol=1e-12, atol=1e-12)
+        shares = [slow_top(data[m].to_numpy(), gamma, share) for share in TOP]
+        np.testing.assert_allclose(got, [*expected[[resample.STATISTICS.index(v) for v in REAL]], *shares], rtol=1e-12, atol=1e-12)
 
 
 def interpolated(curve):
@@ -286,28 +298,6 @@ def test_the_perfect_score_has_v2_star_one():
     assert resample.point_values([ranked])[0][resample.STATISTICS.index("V2*")] == pytest.approx(1.0, abs=1e-12)
 
 
-def brute_critical_value(point, values):
-    se = [np.sqrt(sum((v - np.mean(values[:, p])) ** 2 for v in values[:, p]) / (len(values) - 1)) for p in range(len(point))]
-    maxima = sorted(
-        max(abs(values[r, p] - point[p]) / se[p] for p in range(len(point)) if se[p] > 0) for r in range(len(values))
-    )
-    h = 0.95 * (len(maxima) - 1)
-    return maxima[int(h)] + (h - int(h)) * (maxima[int(h) + 1] - maxima[int(h)])
-
-
-def test_critical_value_is_the_95th_percentile_of_the_max_t():
-    rng = np.random.default_rng(5)
-    # With 300 replicates the 95th percentile lies between two of them, so the interpolation counts.
-    values = rng.normal(size=(300, 6)) @ rng.normal(size=(6, 6)) * 0.01
-    point = values.mean(axis=0) + rng.normal(size=6) * 0.001
-    c, _ = resample.critical_value(point, values)
-    assert c == pytest.approx(brute_critical_value(point, values), rel=1e-12)
-    assert 1.96 < c < 3.0
-    c0, se0 = resample.critical_value(np.r_[point, 0.0], np.c_[values, np.zeros(300)])
-    assert c0 == c and se0[-1] == 0
-    assert list(resample.identical(np.r_[point, 0.0], se0)) == [False] * 6 + [True]
-
-
 def test_seed_rule():
     assert resample.seed_rule(np.array([0.1, 0.2, 0.05, 0.3, 0.01]))
     assert not resample.seed_rule(np.array([0.1, 0.2, -0.05, 0.3, 0.01]))
@@ -316,9 +306,7 @@ def test_seed_rule():
     assert resample.seed_rule(np.array([-0.3]))
 
 
-def test_detectable_differences():
-    assert resample.mdd(0.01) == pytest.approx(0.028)
-    assert resample.mdd(0.01, c=2.9) == pytest.approx(0.0374)
+def test_a_detectable_difference_at_another_size():
     assert resample.at_size(0.028, groups=100, n=400) == 0.014
 
 
@@ -328,7 +316,7 @@ def test_parallel_replicates_equal_serial_ones(weighted):
         pytest.skip("no forkserver start method on this platform")
     x, w, y, mu0, mu1 = rct(1500, 2)
     e = 0.3 + 0.4 * (x[:, 1] > 0) if weighted else None
-    models = [resample.Ranked(mu1 - mu0 + 0.1 * x[:, k], w, y, mu0, mu1, np.arange(1500), e, TOP) for k in range(2)]
+    models = [resample.Ranked(mu1 - mu0 + 0.1 * x[:, k], w, y, mu0, mu1, np.arange(1500), e) for k in range(2)]
     serial = resample.replicate_values(models, np.arange(1500), unit=1, replicates=12)
     assert np.array_equal(serial, resample.replicate_values(models, np.arange(1500), unit=1, replicates=12, processes=3))
 
@@ -351,11 +339,11 @@ def test_workers_map_the_models_arrays_from_files(tmp_path, weighted):
     if "forkserver" not in multiprocessing.get_all_start_methods():
         pytest.skip("no forkserver start method on this platform")
     _, w, y, mu0, mu1 = rct(500, 2)
-    model = resample.Ranked(mu1 - mu0, w, y, mu0, mu1, np.arange(500), np.full(500, w.mean()) if weighted else None, TOP)
+    model = resample.Ranked(mu1 - mu0, w, y, mu0, mu1, np.arange(500), np.full(500, w.mean()) if weighted else None)
     saved = [resample._save(vars(model), tmp_path, "model0")]
     with multiprocessing.get_context("forkserver").Pool(1, resample._keep_models, (saved,)) as pool:
         mapped = pool.apply(worker_arrays)
-    assert len(mapped) == len(arrays(vars(model))) == (23 if weighted else 19)
+    assert len(mapped) == len(arrays(vars(model))) == (22 if weighted else 18)
     assert all(kind is np.memmap and Path(name).parent == tmp_path for kind, name in mapped)
 
 
@@ -393,7 +381,7 @@ def test_workers_see_the_parents_arrays_with_their_dtypes_and_shapes(tmp_path, m
     x, w, y, mu0, mu1 = rct(900, 2)
     e = np.where(x[:, 1] > 0, 0.4, 0.6) if weighted else None
     scores = (np.round(mu1 - mu0, 2), mu1 - mu0 + 0.1 * x[:, 0])  # the first with heavy ties
-    models = [resample.Ranked(s, w, y, mu0, mu1, np.arange(900), e, (0.25, 1.0)) for s in scores]
+    models = [resample.Ranked(s, w, y, mu0, mu1, np.arange(900), e) for s in scores]
     monkeypatch.setattr(resample, "_worker_models", models)
     expected = worker_view()
     saved = [resample._save(vars(m), tmp_path, f"model{i}") for i, m in enumerate(models)]

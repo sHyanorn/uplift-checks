@@ -1,4 +1,5 @@
-"""The copy against the study: compare() gives exactly what uplift_ranking.results.unit_outputs gives.
+"""The copy against the study: compare() gives exactly the values, standard errors and seed values of
+uplift_ranking.results.unit_outputs. Its critical values, and so its intervals, are its own (DECISIONS.md D029).
 
 Runs in the study's locked environment with this package installed without its dependencies, from
 ranking/: `uv pip install --no-deps -e ../compare`, then `uv run --no-sync pytest -q ../compare/study_tests`.
@@ -64,19 +65,15 @@ def test_compare_equals_the_study(case):
     for v in OWN:
         expected, pairs = study["H1 families"][v], out["families"][v]["pairs"]
         assert [(p["a"], p["b"]) for p in pairs] == P.PAIRS
-        assert out["families"][v]["c"] == expected["c"]
-        for key in ("se", "low", "high", "separated"):
-            assert [p[key] for p in pairs] == expected[key], key
+        assert [p["se"] for p in pairs] == expected["se"]
         assert [int(p["identical"]) for p in pairs] == expected["identical"]
         assert [p["seed values"] for p in pairs] == expected["seeds"]
-        mdd = np.array([p["MDD"] for p in pairs])
-        assert {"median": float(np.median(mdd)), "min": float(mdd.min()), "max": float(mdd.max())} == study["H4"]["MDD"][v]
 
 
 @pytest.mark.parametrize("case", [heavy_ties, no_ties_a_fifth_treated, duplicated_rows])
 def test_top_shares_equal_the_studys_budget_values(case):
     """H5 (Section 8): each model's value of treating its top k n rows under AIPW scores, and under IPW scores without
-    outcome predictions, less cost k; the contrasts with R* and their marginal intervals from the same replicates."""
+    outcome predictions, less cost k, and the contrasts with R*."""
     x, w, y, mu0, mu1, scores, unit = case()
     mu0, mu1 = mu0.astype(float), mu1.astype(float)
     group = groups(x)
@@ -98,5 +95,3 @@ def test_top_shares_equal_the_studys_budget_values(case):
             for item in study["H5"]:
                 p, expected = against[(item["model"], item["k"])], item[scores_kind]
                 assert -p["difference"] == pytest.approx(expected["value"], rel=1e-12, abs=0)
-                assert P.marginal_interval(-p["difference"], p["se"]) == pytest.approx((expected["low"], expected["high"]),
-                                                                                    rel=1e-12, abs=0)

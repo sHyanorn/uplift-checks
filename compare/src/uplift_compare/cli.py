@@ -97,7 +97,7 @@ def pairs(title, f, share=False):
                      seeds, number(p["MDD"]), number(p["MDD_sim"]), *(number(s["MDD"]) for s in p["at sizes"])])
     widths = [max(len(r[c]) for r in rows) for c in range(len(head))]
     lines = ["  ".join(c.rjust(wd) if k else c.ljust(wd) for k, (c, wd) in enumerate(zip(r, widths))) for r in rows]
-    return ["", f"{title}, c* = {f['c']:.3f}", *lines, *([f["note"]] if "note" in f else [])]
+    return ["", f"{title}, c* = {f['c'][0]:.3f} below and {f['c'][1]:.3f} above", *lines, *([f["note"]] if "note" in f else [])]
 
 
 def read(p, path, **options):

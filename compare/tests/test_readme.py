@@ -188,21 +188,40 @@ def test_the_checks_give_the_numbers_of_their_records():
              for t in few["table"]}
     gives(paragraph(CHECKS, "- Few outcomes").replace("reach 93%", ""), list(cells.values()), PERCENT)
 
-    arms = record("simulation/arms.json")
-    judged = ("nobody", "everybody", "models", "V3")
-    wrong = {(o, k): [100 * max(c["kinds"][kind]["wrong"][k] for c in arms["cells"] if c["outcome"] == o and kind in c["kinds"])
-                      for kind in judged] for o in ("purchase", "amount") for k in ("0", "20")}
-    right = {(size, k): sum(c["kinds"]["V3"]["right"][k] for c in arms["cells"] if (c["outcome"], c["effect"], c["table"], c[
-        "expected outcomes"]) == ("purchase", True, "file", size)) for size in (10, 20, 30) for k in ("0", "20")}
-    withheld = [100 * (1 - right[size, "20"] / right[size, "0"]) for size in (30, 20, 10)]
-    assert withheld.pop() == 100 and "with 10 all of them" in CHECKS and arms["a candidate meets the bound"]
-    gives(paragraph(CHECKS, "- Wrong verdicts").replace("50% to 95% of the rows", ""),
-          [*wrong["purchase", "0"], *wrong["purchase", "20"], 7.1, *wrong["amount", "20"], *withheld], PERCENT)
+    cells = record("simulation/misses.json")["cells"]
+    rules, tables = ("none", "count of 20", "misses of 2"), ("against", "models", "V3")
+
+    def wrong(cell, rule, kinds=tables):
+        return max(100 * cell["tables"].get(kind, {}).get(rule, {"wrong": 0})["wrong"] for kind in kinds)
+
+    def kept(outcome, designs):
+        """The share of the intervals' right verdicts that stay in the cells of these treated shares, tables and rows."""
+        right = {rule: sum(c["trials"] * c["tables"].get(kind, {}).get(rule, {"right": 0})["right"] for c in cells for kind in tables
+                           if c["effect"] is True and not c["judged"] and c["outcome"] == outcome and design(c) in designs) for rule in rules}
+        return 100 * right["misses of 2"] / right["none"]
+
+    design = lambda c: (c["treated"], c["table"], c["rows"])
+    judged = [c for c in cells if c["judged"]]
+    worst = [max(wrong(c, rule) for c in judged) for rule in rules]
+    versions = {v: max(wrong(c, "misses of 2", (v,)) for c in judged) for v in OWN if v != "V3"}
+    last = next(c for c in judged if wrong(c, "misses of 2", ("V11",)) == versions["V11"])
+    assert (last["outcome"], *design(last)) == ("purchase", 0.95, "file", 8000) and max(versions, key=versions.get) == "V11"
+    assert (len(judged), sum(not c["effect"] for c in judged), sum(c["treated"] == "by person" for c in judged)) == (80, 77, 4)
+    assert record("simulation/misses.json")["over the bound"] == []
+    gives(paragraph(CHECKS, "- Wrong verdicts").replace("5% to 95% are", "").replace("95% treated", ""),
+          [*worst, 100 * record("simulation/misses.json")["bound"], versions["V11"], sorted(versions.values())[-2]], PERCENT)
+    both = set.intersection(*({design(c) for c in cells if c["outcome"] == o and c["effect"] is True} for o in ("capped", "amount")))
+    cap = [kept(o, both) for o in ("capped", "amount")]
+    gives(paragraph(SMALL, "In simulated trials"), [worst[0], worst[2], *cap], PERCENT)
+    shares = [{design(c) for c in cells if c["treated"] in treated} for treated in ((0.5,), (0.8, 0.9, 0.95), ("unequal",))]
+    gives(paragraph(CHECKS, "- Right verdicts").replace("80% to 95% treated", ""),
+          [*(kept(o, s) for o in ("purchase", "amount") for s in shares), *cap,
+           max(wrong(c, "misses of 2") for c in cells if c["outcome"] == "capped" and not c["effect"])], PERCENT)
     limit = float(re.search(r"Above (\d+) the difference is `few`", REFERENCE)[1])
     assert "Above twice as often the verdict is `few`" in SMALL and limit == compare_module.MISSES == 2
     covered = [100 * top[every], *margin.values(), *heavy, *against, *pairs]
     assert sorted(margin, key=margin.get)[:2] == ["V10", "V6"] and sorted(covered)[:2] == [margin["V10"], margin["V6"]]
-    gives(paragraph(LIMITS, "- Apart from the trials").replace("95% intervals", ""), [min(covered), max(covered)], PERCENT)
+    gives(paragraph(LIMITS, "- Apart from the trials for `few`").replace("95% intervals", ""), [min(covered), max(covered)], PERCENT)
 
     shares = record("simulation/shares.json")
     refused = sum(shares["refused, by level and kind"]["0.005"].values())

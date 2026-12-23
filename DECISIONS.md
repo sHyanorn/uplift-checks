@@ -256,6 +256,7 @@ Decisions about the code outside the registration. Changes to the registered stu
   - Unequal probabilities: half of the rows treated with probability 0.5 and half with 0.95, given as the propensity, 5% purchases, no effect, shares 0.2 and 0.8. A verdict against nobody was wrong in 10.8% and against everybody in 10.2% of 400 trials of 8,000 rows, and in 8.5% and 9.5% of 200 trials of 24,000, none of them `few`: a few purchases of the control group carry most of the weight and count as one each.
   - An outcome without a common value: normal with SD 0.5 rounded to cents, plus a skewed amount in 5% of the rows, 90% of the rows treated, no effect. The same shares were 17.0% and 17.8% of 400 trials of 8,000 rows and 9.3% and 10.7% of 150 trials of 40,000, and about 3% with half of the rows treated, none `few`, as nearly every row counts as an outcome.
   - The README and the reference name both.
+- Replaced by D028 (2026-12-23): `misses` takes the place of the count and its threshold of 20. The runs and the numbers above stand.
 
 ## D026 A release starts by hand on GitHub's Actions page too, and its run makes the tag
 - Date: 2026-12-22
@@ -305,3 +306,30 @@ Decisions about the code outside the registration. Changes to the registered stu
   - Reported beside: the same shares without a rule and with the count of 20, nobody and everybody each alone, the other seven versions, and how many differences are `few`; the known weakness above, 1,500 trials; amounts capped at 100, a value fixed before the test, with 80% to 95% treated, 500 trials a cell without an effect and 200 with one; and 49 cells with an effect, 200 trials each, for the right verdicts that each rule keeps.
   - Before this entry the script was run on two trials of each cell to time it, and on 13 cells of an earlier list for the comparison with the linear form, at seeds within the exploration's.
   - Stopping: each trial runs once; a stopped run resumes at the first missing trial, and the summary refuses a file without all of them. The records, the log and the summary are committed together. A bug found after the run is fixed, the whole run is repeated from the same seeds, and both results are reported.
+- Result (run from 2026-12-22 20:24:27Z to 2026-12-23 00:35:25Z after the commit at 20:24:24Z, with the package and the script at 53d10c1, Linux, Python 3.14.6, numpy 2.5.5 and pandas 3.1.2; `compare/simulation/misses.json`, its records `misses.jsonl` and log `misses.log`): every judged share is within the bound of 8.3%, so `misses` with its limit of 2 stays. The 80 cells give 125 judged shares. The largest is 6.7%, against 50.7% without a rule and 34.8% with the count of 20, which leaves 22 of the 125 above the bound. The largest share of trials with a wrong verdict over the judged cells, the share of the differences that are `few`, and, from the cells with an effect, the share of the intervals' right verdicts kept:
+
+  | Data | Cells | Wrong: no rule | count of 20 | `misses` of 2 | `few` | Right kept: count of 20 | `misses` of 2 |
+  |---|---:|---:|---:|---:|---:|---:|---:|
+  | purchase, half treated | 4 | 5.7% | 4.7% | 5.7% | 3% | 83% | 98% |
+  | purchase, 80% to 95% treated | 20 | 50.7% | 6.7% | 6.5% | 53% | 74% | 77% |
+  | amount, half treated | 4 | 6.2% | 5.3% | 5.3% | 44% | 76% | 75% |
+  | amount, 80% to 95% treated | 12 | 42.1% | 13.0% | 1.5% | 98% | 71% | 3% |
+  | purchase, probabilities 0.5 and 0.95 | 4 | 28.4% | 19.9% | 6.7% | 84% | 97% | 34% |
+  | amount, probabilities 0.5 and 0.95 | 1 | 27.1% | 21.7% | 0.0% | 100% | 100% | 0% |
+  | profit without a common value, half treated | 1 | 5.3% | 5.3% | 4.3% | 29% | 100% | 84% |
+  | profit without a common value, 90% treated | 2 | 34.8% | 34.8% | 1.2% | 99% | 100% | 26% |
+  | amount, half treated, with an effect and a cost | 3 | 8.3% | 0.7% | 0.9% | 39% | 78% | 84% |
+  | purchase, 5% to 20% treated | 10 | 19.3% | 6.1% | 6.5% | 35% |  |  |
+  | amount, 5% to 20% treated | 10 | 42.9% | 11.4% | 2.5% | 98% |  |  |
+  | purchase, 90% treated, persons with four rows | 3 | 19.7% | 6.4% | 6.1% | 85% |  |  |
+  | amount, 90% treated, persons with four rows | 1 | 26.7% | 11.3% | 0.0% | 100% |  |  |
+  | orders, 90% treated | 3 | 28.5% | 7.4% | 3.5% | 91% |  |  |
+  | heavier amount, 90% treated | 2 | 37.4% | 20.3% | 0.0% | 100% |  |  |
+
+  - With skewed amounts and a small group, treated or control, the bound is met because hardly any verdict is given: 98% of the differences are `few`, and 3% of the right verdicts stay. For purchases with 80% to 95% treated the count of 20 meets the bound too, and the two rules keep about as many right verdicts, 74% and 77%. The gain is fewer wrong verdicts with unequal probabilities, profits and amounts, and more right ones in small tests with equal groups.
+  - Nobody and everybody each alone: wrong in at most 3.6% and 3.7%, below the 7.1% of D025.
+  - The other seven versions, not judged: V11 is wrong in 9.3% of the trials in the cell of purchases with 8,000 rows and 95% treated, above the bound, where it is 9.6% without a rule and 2.1% with the count of 20. Elsewhere V11 is wrong in at most 7.6%, and the other six in at most 0.3% (V5) to 7.3% (V6). The reference names it.
+  - The known weakness: 6.0% of 1,500 trials, 5.4% with the count of 20 and 8.6% without a rule. The exploration had 7.5% of 600.
+  - Amounts capped at 100: wrong in at most 4.2% of 500 trials without an effect. In the 8 cells that the amounts without a cap have too, 320 of 1,399 right verdicts stay (23%), against 4 of 1,482 without a cap (0.3%). Over all 12 capped cells 50% stay where 20 purchases of the control group are expected in the file or in a fifth of it, and 15% where 10 are.
+  - Verdicts in print: the tables of the README and the reference, 141 differences with those they leave out, keep every verdict under the new rule.
+  - The command stopped 8 of the 139,700 trials. The run was stopped after 63,292 and after 135,940 trials by a time limit on the job and resumed from them, as the log records. After the run the 125 shares were counted again from the records by a second script, and seven trials were run again with equal records.

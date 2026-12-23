@@ -105,7 +105,7 @@ When most people are treated, the control group holds few purchases, and by chan
 - When a few rows hold most of the outcome's total, the values describe those rows. Look at the largest outcomes first.
 - In nine kinds of simulated tests of 10,000 or 20,000 people the intervals of a table covered every true difference in 94.1% to 96.7% of 1,000 trials ([checks](https://github.com/sHyanorn/uplift-checks/blob/main/compare/docs/reference.md#checks)).
 - When the treatment changes the shape of the amounts and leaves their mean, as when more people buy less or fewer buy more, verdicts against nobody and everybody are wrong more often: in 6.7% of 1,500 trials with half the purchases at twice the amount, in 23.8% with most amounts smaller and a few very large.
-- At 1,000,000 rows and two models under V3 the command takes about 7 minutes in one process. After the first 1% it prints the time left.
+- At 1,000,000 rows and two models under V3 the command takes about 7 minutes in one process. After the first 1% it prints the time left, without the last minute.
 
 ## More
 

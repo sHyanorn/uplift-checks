@@ -255,17 +255,25 @@ def test_the_check_of_the_intervals_gives_the_numbers_of_its_record():
 def test_the_run_times_are_those_of_their_records():
     ms = record("timing/primary.json")["median ms per replicate, two models"]
     second = lambda v: ms[f"after, {v}"] / 1000
-    gives(paragraph(TIME, "Seconds per replicate at").split("json)): ")[1],
-          [second(v) for v in ("every version", "V3", "V5", "V4", "V6", "V10", "V11", "V3 and five top shares")])
+    gives(paragraph(TIME, "Seconds per half-sample at").split("json)): ")[1],
+          [second(v) for v in ("every version", "V3", "V5", "V4", "V6", "V10", "V11")])
     assert round(second("V3"), 2) == round(second("V2*"), 2) and round(second("V5"), 2) == round(second("V9"), 2)
-    assert f"about {2000 * second('V3') / 60:.0f} minutes in one process" in README
-    rows = [line.split(" | ") for line in TIME.splitlines() if re.match(r"\| [\d,]+ \| \d", line)]
-    runs = record("timing/record.json")["runs"]
-    keys = ("rows", "processes", "seconds per replicate per model per million rows", "wall seconds (time -v)",
-            "compare seconds outside the replicates", "peak RSS MiB (largest process)")
-    for row, r in zip(rows, runs, strict=True):
-        written = [cell.strip("| ").replace(",", "") for cell in row]
-        assert written == [f"{r[key]:.{len(cell.partition('.')[2])}f}" for cell, key in zip(written, keys, strict=True)]
+
+    runs = record("timing/versions.json")["runs"]
+    rows = [line.strip("| ").split(" | ")[1:] for line in TIME.splitlines() if re.match(r"\| .* \| [\d,]+ \| \d \|", line)]
+    keys = [("wall seconds", "0.3.0"), ("wall seconds", "0.4.0"), ("draw seconds", "0.4.0"),
+            *(("peak MiB of the largest process", v) for v in ("0.3.0", "0.4.0"))]
+    for (n, processes, *cells), (name, run) in zip(rows, runs.items(), strict=True):
+        written = [cell.replace(",", "") for cell in cells]
+        assert f"{n.replace(',', '')} rows" in name and processes == (re.findall(r"(\d) processes", name) or ["1"])[0]
+        assert written == [f"{run[v][key]:.{len(cell.partition('.')[2])}f}" for cell, (key, v) in zip(written, keys, strict=True)]
+    v3, large = runs["V3, 1000000 rows"], [runs[f"every version, 4200000 rows, {p} processes"]["0.4.0"] for p in (1, 4)]
+    repeated = [r["half-sample seconds"] + r["draw seconds"] for r in large]
+    gives(paragraph(TIME, "The half-samples of the first row"),
+          [*(v3[v]["half-sample seconds"] for v in ("0.3.0", "0.4.0")), *((9 * x + r["wall seconds"]) / 60 for x, r in zip(repeated, large))],
+          r"\b(\d+)(?= and \d+ seconds| seconds| minutes| in four)")
+    assert f"takes about {v3['0.4.0']['wall seconds'] / 60:.0f} minutes in one process" in README
+    assert "without the last minute" in README and round(v3["0.4.0"]["draw seconds"] / 60) == 1
 
 
 def test_the_readme_and_the_help_name_the_same_version_to_read(capsys):

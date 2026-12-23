@@ -220,20 +220,22 @@ Each band below was committed before its run, and `DECISIONS.md` reports every r
 
 ## Run time
 
-Seconds per replicate at 1,000,000 rows and two models, in one process on an Intel Xeon at 2.80 GHz with Python 3.14.6 and numpy 2.5.5 ([`timing/primary.json`](https://github.com/sHyanorn/uplift-checks/blob/main/compare/timing/primary.json)): 0.57 with all eight versions, and with one named 0.20 under V3 and V2*, 0.21 under V5 and V9, 0.08 under V4, 0.26 under V6, 0.15 under V10 and 0.27 under V11. V3 with five top shares takes 0.46.
+A run computes the half-samples and then the new draws of the treatments (D029). Versions 0.3.0 and 0.4.0 beside each other on one machine, one run after the other (Intel Xeon at 2.10 GHz, four processors, Python 3.14.6, numpy 2.5.5; [`timing/versions.json`](https://github.com/sHyanorn/uplift-checks/blob/main/compare/timing/versions.json)):
 
-At other sizes, with all eight versions, five models, 200 replicates and one score column each, with the code of version 0.2.0 (Intel Core Ultra 7 256V, Python 3.14.6, numpy 2.5.5; [`timing/record.json`](https://github.com/sHyanorn/uplift-checks/blob/main/compare/timing/record.json)):
+| Run | Rows | Processes | 0.3.0 (s) | 0.4.0 (s) | Of these the draws (s) | Peak memory of the largest process, 0.3.0 (MiB) | 0.4.0 (MiB) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| two models, V3, 2,000 replicates | 1,000,000 | 1 | 310 | 426 | 66 | 412 | 443 |
+| the same with five top shares | 1,000,000 | 1 | 663 | 574 | 228 | 481 | 445 |
+| five models, all eight versions, 200 replicates | 100,000 | 1 | 18.6 | 23 | 4.0 | 171 | 179 |
+| five models, all eight versions, 200 replicates | 100,000 | 4 | 7.3 | 9.8 | 3.1 | 171 | 180 |
+| five models, all eight versions, 200 replicates | 1,000,000 | 1 | 234 | 264 | 44 | 1,004 | 1,019 |
+| five models, all eight versions, 200 replicates | 1,000,000 | 4 | 80 | 126 | 45 | 1,004 | 1,020 |
+| five models, all eight versions, 200 replicates | 4,200,000 | 1 | 1,468 | 1,734 | 290 | 4,023 | 4,055 |
+| five models, all eight versions, 200 replicates | 4,200,000 | 4 | 363 | 860 | 452 | 4,023 | 4,055 |
 
-| Rows | Processes | Seconds per replicate per model per million rows | Whole run (s) | Outside the replicates (s) | Peak memory of the largest process (MiB) |
-|---:|---:|---:|---:|---:|---:|
-| 100,000 | 1 | 0.083 | 8.8 | 0.26 | 174 |
-| 100,000 | 4 | 0.026 | 3.0 | 0.23 | 174 |
-| 1,000,000 | 1 | 0.120 | 123 | 3.2 | 1,047 |
-| 1,000,000 | 4 | 0.054 | 57 | 3.0 | 1,047 |
-| 4,200,000 | 1 | 0.146 | 630 | 16.3 | 4,118 |
-| 4,200,000 | 4 | 0.071 | 319 | 17.6 | 4,118 |
+The half-samples of the first row are the same work in both versions and took 309 and 358 seconds, so a smaller difference than that may be chance. With top shares 0.4.0 needs fewer sums in each half-sample, as their standard errors come from a formula. Worker processes share the half-samples, and the draws run in one process. At 4,200,000 rows the draws took longer in the run with four processes. Workers add their own memory to that of the largest process. The default 2,000 replicates take ten times as long as these 200: at 4,200,000 rows about 282 minutes in one process and 137 in four.
 
-The default 2,000 replicates take ten times as long as these 200: at 4,200,000 rows about 102 minutes in one process and 50 in four. Worker processes add their own memory to that of the largest process.
+Seconds per half-sample at 1,000,000 rows and two models, in one process on an Intel Xeon at 2.80 GHz with the same software ([`timing/primary.json`](https://github.com/sHyanorn/uplift-checks/blob/main/compare/timing/primary.json)): 0.57 with all eight versions, and with one named 0.20 under V3 and V2*, 0.21 under V5 and V9, 0.08 under V4, 0.26 under V6, 0.15 under V10 and 0.27 under V11.
 
 ## Where the code comes from
 

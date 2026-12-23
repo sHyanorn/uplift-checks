@@ -6,7 +6,7 @@ Notable changes to `uplift-compare`, in the form of [Keep a Changelog](https://k
 
 ## [0.4.0] - DATE
 
-Version 0.4.0 gives verdicts that are wrong less often when one group is small, when a few people spend far more than the rest or when people had unequal chances of treatment. An interval is now wider on the side where a few outcomes could have fallen by chance. Some verdicts change, a run takes longer, and two fields of the JSON change; follow the steps below.
+Version 0.4.0 gives verdicts that are wrong less often when one group is small, when a few people spend far more than the rest or when people had unequal chances of treatment. An interval is now wider on the side where a few outcomes could have fallen by chance. Some verdicts change, most runs take longer, and two fields of the JSON change; follow the steps below.
 
 ### What you can do now
 
@@ -21,7 +21,7 @@ Version 0.4.0 gives verdicts that are wrong less often when one group is small, 
 4. Where code reads `outcomes`, remove it: the field is gone.
 5. Where code reads `low`, `high`, `MDD` or `MDD_sim`, also those in `at sizes`, read `few` first: they are `null` when it is true, and the command leaves them blank.
 6. If a build stopped on `few` because the test set was small, let it stop on the MDD: `few` now marks only a difference that no outcome decides or whose standard error is 0. The [reference](https://github.com/sHyanorn/uplift-checks/blob/main/compare/docs/reference.md#in-a-pipeline) has the lines.
-7. Plan for more time and memory: the new draws of the treatments come after the half-samples, and the time left that the command prints leaves them out.
+7. Plan for more time and memory. At 1,000,000 rows and two models the default run under V3 took 426 seconds in place of 310, with a peak of 443 MiB in place of 412. With five top shares it took 574 seconds in place of 663. The new draws of the treatments come after the half-samples in one process, whatever `processes` is, so a run with workers grows the most: with five models, all eight versions, 200 replicates and four processes, 126 seconds in place of 80. The time left that the command prints leaves the draws out.
 8. If a call stops with a message about groups, no group has rows in both arms, and the rows of one have different probabilities of treatment. Leave out the group if each row was treated on its own. A call also stops when the outcome predictions equal the outcome in every row.
 9. To keep the intervals of 0.3.0, which are those of the study in `ranking/`, install `uplift-compare==0.3.0`.
 

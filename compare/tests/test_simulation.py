@@ -297,3 +297,91 @@ def test_the_cells_are_distinct_and_the_judged_ones_have_no_verdict_to_give_but_
     module = script("misses")
     assert len(set(module.CELLS)) == len(module.CELLS) == len(module.TRIALS)
     assert {cell[3] for cell in module.JUDGED if cell[1]} == {"cut"} and set(module.TRIALS[:len(module.JUDGED)]) == {1500}
+
+
+def test_a_run_goes_on_from_the_lines_it_wrote(tmp_path, monkeypatch):
+    """A last line that a stopped run left incomplete is run again, the others are not, and a run of other software stops."""
+    module = script("runs", monkeypatch)
+    monkeypatch.setattr(module, "made", lambda: {"package": "a"})
+    path, jobs = tmp_path / "trials.jsonl", [(0, t) for t in range(5)]
+    module.run(path, square, jobs)
+    whole = path.read_text()
+    assert [json.loads(line) for line in whole.splitlines()] == [{"package": "a"}, *({"job": [0, t], "square": t * t} for t in range(5))]
+    lines = whole.splitlines(keepends=True)
+    path.write_text("".join(lines[:4]) + lines[4][:9])
+    module.run(path, square, jobs)
+    assert path.read_text() == whole and path.with_suffix(".log").read_text().count("resume, 3 trials done, 2 left") == 1
+    assert module.summarised(path, jobs) == ({"package": "a"}, [json.loads(line) for line in lines[1:]])
+    with pytest.raises(SystemExit, match=r"lacks 1 of 6 trials, the first \(1, 0\)"):
+        module.summarised(path, [*jobs, (1, 0)])
+    monkeypatch.setattr(module, "made", lambda: {"package": "b"})
+    with pytest.raises(SystemExit, match="was begun with"):
+        module.run(path, square, jobs)
+
+
+def square(job):
+    return {"square": job[1] ** 2}
+
+
+def test_the_true_v3_is_the_treated_share_times_the_area(monkeypatch):
+    module = script("answers", monkeypatch)
+    for treated in (0.1, 0.9):
+        data = module.test("visit, effect", treated, 7, 400_000)
+        out = compare(data, "w", "y", {m: m for m in ("m0", "m2")}, replicates=20, primary="V3")["families"]["V3"]["pairs"][0]
+        areas = module.areas("visit, effect", 1)
+        assert abs(out["difference"] - treated * (areas["m0"] - areas["m2"])) < 5 * out["se"] and areas["m0"] > areas["m2"] > areas["m1"]
+    assert set(module.areas("visit, no effect", 1).values()) == {0.0}
+
+
+def test_the_summary_of_the_answers_counts_what_the_plans_earn(monkeypatch):
+    """Four tests with an effect: two say which share to treat, one of them a share that earns less, and two do not say. The second of
+    these would treat nobody."""
+    module = script("answers", monkeypatch)
+    monkeypatch.setattr(module, "areas", lambda name: {"m0": 0.3, "m1": 0.1, "m2": 0.2})
+    name, best = "visit, effect", max(module.value("visit, effect", m, s) for m in ("m0", "m1", "m2") for s in module.treat.SHARES)
+    cell = module.CELLS.index((name, 0.5))
+    assert best == module.value(name, "m0", 0.5) > module.value(name, "everybody", 1) > 0 == module.value(name, "nobody", 1)
+    no, some = [0] * 31, [1] + [0] * 30
+    of = lambda says, plan, largest, shares, v3: {"c": [3, 3], "without": [2.5, 3], "shares": shares, "before": some[:-1], "V3": v3, "says": says,
+                                                  "plan": plan, "largest": largest}
+    records = [of("share", ["m0", 0.5], ["m0", 0.5], some, [1, 1, -1]), of("share", ["m1", 0.1], ["m0", 0.5], no, [0, 0, 1]),
+               of("open", ["m0", 0.5], ["m0", 0.5], no, [0, 0, 0]), of("open", ["nobody", 1], ["nobody", 1], [-1] + no[:-1], [0, 0, 0])]
+    c = module.cell(cell, records)
+    part = module.value(name, "m1", 0.1) / best
+    assert c["by the rule"] == pytest.approx((1 + part) / 4) and c["by the largest estimate"] == pytest.approx(3 / 4)
+    assert c["by the largest estimate where the test does not say"] == pytest.approx(1 / 2) and c["says"]["open"] == 0.5
+    assert (c["wrong verdict, shares"], c["wrong verdict, V3"], c["wrong advice"]) == (0.25, 0.25, 0)
+    assert c["c with the row over c without"] == pytest.approx(1.1) and c["right verdicts with the row over those without"] == 1 / 4
+    loses = module.cell(module.CELLS.index(("visit, no effect", 0.5)), [records[0] | {"V3": [0, 0, 0]}, records[3] | {"V3": [0, 0, 0]}])
+    assert loses["by the largest estimate"] == pytest.approx(0.5 / 2) and loses["wrong advice"] == 0.5  # half of the tests lose the cost of a half
+
+
+def test_the_strata_have_no_effect_and_the_signs_are_those_of_the_true_differences(monkeypatch):
+    module = script("strata", monkeypatch)
+    for parts in ("weeks", "countries", "weeks, customers"):
+        d = pd.concat([module.data(False, parts, "purchase", s)[0].assign(test=s) for s in range(30)])
+        mean = d.groupby(["test", "part", "w"])["y"].agg(["mean", "size"]).unstack()
+        assert abs(((mean["mean"][1] - mean["mean"][0]) * mean["size"].sum(axis=1)).sum() / len(d)) < 0.002
+        assert np.abs(d.groupby(["test", "part"])["w"].mean() - d.groupby(["test", "part"])["e"].first()).max() < 0.2
+    # with an effect, the gain of each plan from the probabilities of a purchase: half of it goes in the cost
+    d, rate, _ = module.data(True, "weeks", "purchase", 3)
+    gain = 0.5 * rate[d["part"]] * np.exp(0.8 * d["x"] - 0.32)
+    cost = 0.25 * rate.mean()
+    value = lambda m, share: 0 if m == "nobody" else gain.mean() - cost if m == "everybody" else (gain * (d[m].rank(ascending=False) <= share * len(d))).mean() - cost * share
+    for share in (0.2, 0.8):
+        for a, b in (("x", "nobody"), ("x", "everybody"), ("z", "nobody"), ("z", "everybody"), ("x", "z")):
+            true = module.misses.sign(("purchase", True, 0.5, "shares", 0), *({"z": "random"}.get(m, m) for m in (a, b)), share)
+            assert true == np.sign(value(a, share) - value(b, share)), (a, b, share)
+
+
+def test_customers_treated_as_a_whole_stop_the_check_and_rows_treated_one_by_one_do_not(monkeypatch):
+    module = script("rows", monkeypatch)
+    for i, (kind, _, _) in enumerate(module.CELLS):
+        if kind in ("one by one", "as a whole", "a part of the rows"):
+            said = module.trial((i, 9_500))
+            assert said == {"one by one": {"said": 0, "stop": 0}, "as a whole": {"said": 1, "stop": 1}}.get(kind, {"said": 1, "stop": 0})
+
+
+@pytest.mark.parametrize("found, trials, within", [(0.704, 300, True), (0.703, 300, False), (0.896, 300, True), (0.897, 300, False), (0.92, 100, True)])
+def test_the_band_of_the_tests_that_find_the_difference(found, trials, within, monkeypatch):
+    assert script("detect", monkeypatch).within(found, trials) == within

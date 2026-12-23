@@ -126,6 +126,28 @@ def test_the_true_differences_of_the_coverage_worlds(world, monkeypatch):
             assert abs(p["difference"] - true(name, p["a"], p["b"], p.get("share"))) < 5 * p["se"], (name, p)
 
 
+def test_the_true_differences_from_nobody_and_everybody_are_those_of_d025(monkeypatch):
+    module = script("draws", monkeypatch)
+    treat, name = module.treat, "revenue, effect"
+    _, _, true = module.setting(next(i for i, cell in enumerate(module.CELLS) if cell[2] == (name, 0.5)), 9_000)
+    values = json.loads((module.HERE / "treat.json").read_text())["worlds"][name]["true values"]
+    of = np.array([values[m] for m in treat.MODELS])
+    assert [true("against", treat.MODELS[m], b, treat.SHARES[k]) for m, b, k in treat.AGAINST] == treat.against(of).tolist()
+    assert [true("models", treat.MODELS[a], treat.MODELS[b], treat.SHARES[k]) for a, b, k in treat.PAIRS] == treat.between(of).tolist()
+
+
+def test_a_trial_counts_wrong_right_and_covered_by_the_true_difference(monkeypatch):
+    """Of four differences above, above, below and equal to 0, the verdicts 1, -1, 0 and 1."""
+    module = script("draws", monkeypatch)
+    pairs = [{"a": "a", "b": "b", "share": k, "separated": s, "few": k == 2, "low": low, "high": high}
+             for k, (s, low, high) in enumerate(((1, 0.5, 2), (-1, -2, -1), (0, -2, 1), (1, 1, 2)))]
+    monkeypatch.setattr(module, "compare", lambda *args, **options: {"top": {"against": {"pairs": pairs}, "pairs": pairs[:1]}})
+    monkeypatch.setattr(module, "setting", lambda i, t: (None, {}, lambda table, a, b, share: [1, 1, -1, 0][share]))
+    monkeypatch.setattr(module, "CELLS", [("coverage", 1, ("a world", 0.5))])
+    assert module.trial((0, 0)) == {"few": 1, "against wrong": 1, "against right": 1, "against covered": 0,
+                                    "models wrong": 0, "models right": 1, "models covered": 1}
+
+
 def test_the_margin_of_everybody_is_the_mean_effect(monkeypatch):
     module = script("draws", monkeypatch)
     _, _, mu0, mu1, _ = module.margin.margin(1_000_000, 50_000)

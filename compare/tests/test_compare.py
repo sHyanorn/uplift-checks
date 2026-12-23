@@ -101,7 +101,8 @@ def slow_draws(sides, rest, gain, w, e, groups, draws, seed):
             continue
         for a, more in zip(sides, gains):
             d, part = one(a, treated)
-            t[-1].append(d / math.sqrt(sum(sum(part[i] for i in unit)**2 + sum(more[i] for i in unit)**2 for unit in of_unit)))
+            square = sum(sum(part[i] for i in unit)**2 + sum(more[i] for i in unit)**2 for unit in of_unit)
+            t[-1].append(d / math.sqrt(square) if square > 1e-20 else 0.0)  # no verdict without a standard error, as in the data
     return se, t
 
 
@@ -361,9 +362,24 @@ def test_a_control_group_without_a_purchase_in_a_share_gives_no_verdict():
 
 
 def test_a_tie_between_the_data_and_the_draws_is_no_verdict():
-    """Of a difference that is three standard errors in the data and in half of the draws, the interval ends below 0."""
-    c, _ = draws_module.critical(np.tile([[3.0], [-3.0]], (50, 1)), np.array([True]))
-    assert resample.family(np.array([0.3]), np.array([0.1]), c, np.array([[0.3]]))["separated"] == 0 and c[0] < 3.001
+    """Of a difference of as many standard errors in the data as in half of the draws, up to the rounding of the draws, the interval
+    reaches 0."""
+    for t in np.linspace(2, 4, 101):
+        c, _ = draws_module.critical(np.tile([[t], [-t]], (50, 1)) * (1 - 1e-6), np.array([True]))
+        d = np.array([t * 0.1])
+        assert resample.family(d, np.array([0.1]), c, d[None])["separated"] == 0 and c[0] < 1.001 * t
+
+
+@pytest.mark.filterwarnings("error")
+def test_a_draw_that_leaves_an_arm_empty_counts_as_zero():
+    """Seven rows, all of them treated in a fifth of the draws."""
+    w, y, e = np.array([1, 1, 0, 1, 1, 0, 1]), np.array([1.0, 0, 2, 5, 0, 1, 0]), np.full(7, 0.8)
+    parts, gain = [[1, 1, 0, 0, 1, 1, 0], [0, 1, 1, 1, 0, 0, 1]], np.zeros(7)
+    se, _, _, t = draws_module.draw(lambda rows: np.array(parts, float)[:, rows], 2, y, y, gain, w, e, np.arange(7), 200, 1)
+    slow_se, slow_t = slow_draws(parts, y, gain, w, e, np.arange(7), 200, 1)
+    assert sum(x == [0, 0] for x in slow_t) > 20
+    np.testing.assert_allclose(se, slow_se)
+    np.testing.assert_allclose(t, slow_t, rtol=1e-4, atol=1e-6)
 
 
 def test_a_constant_added_to_the_outcome_leaves_the_value_of_everybody_as_it_is():

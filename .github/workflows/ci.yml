@@ -50,7 +50,7 @@ jobs:
         working-directory: ranking
         run: |
           uv sync --locked --group test
-          uv pip install --no-deps -e ../compare
+          uv pip install --no-deps uplift-compare==0.3.0 # the last version with the intervals of the study's registration (D029)
       - name: Install the authors' environment
         run: |
           echo "AUTHORS=$RUNNER_TEMP/authors/bin/python" >> "$GITHUB_ENV"

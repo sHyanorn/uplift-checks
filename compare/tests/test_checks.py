@@ -1,4 +1,4 @@
-"""The check of a file's rows (DECISIONS.md D033) and the treated share of each part of a test (D034)."""
+"""The checks of a file's rows (DECISIONS.md D033 and D035) and the treated share of each part of a test (D034)."""
 
 import numpy as np
 import pandas as pd
@@ -78,12 +78,16 @@ def weeks(shares, seed=0, rows=2000, level=(0.05, 0.1, 0.15, 0.2)):
 DRIFT = (0.2, 0.4, 0.6, 0.8)
 
 
-def test_the_strata_take_the_treated_share_of_each_part():
+def test_a_treated_share_that_drifts_is_named_and_the_strata_take_each_part_s_own():
     data = weeks(DRIFT)
+    out = run(data, top=[0.2, 0.8])
+    note, = out["notes"]
     share = data.groupby("week")["w"].mean()
-    assert run(data, top=[0.2, 0.8])["top"]["against"]["pairs"][-1]["separated"] == 1  # wrong, as nothing has an effect
+    assert note.startswith(f"the treated share differs between the values of column 'week', from {100 * share[1]:.0f}% (1) to {100 * share[4]:.0f}% (4). ")
+    assert "--strata" in note and out["top"]["against"]["pairs"][-1]["separated"] == 1  # wrong, as nothing has an effect
     own = run(data, top=[0.2, 0.8], strata="week")
-    assert own["strata"] == {str(k): x for k, x in share.items()} and not any(p["separated"] for p in own["top"]["against"]["pairs"])
+    assert own["notes"] == [] and own["strata"] == {str(k): x for k, x in share.items()}
+    assert not any(p["separated"] for p in own["top"]["against"]["pairs"])
     given = run(data.assign(e=share[data["week"]].to_numpy()), top=[0.2, 0.8], propensity="e")
     assert {k: v for k, v in own.items() if k != "strata"} == given
 
@@ -94,11 +98,49 @@ def test_everybody_with_strata_is_the_mean_of_the_parts():
     assert run(data, top=[0.5], strata="week")["top"]["everybody"] == pytest.approx((means[1] - means[0]).mean(), abs=1e-12)
 
 
+def test_a_column_that_does_not_set_the_share_gives_no_note():
+    data = weeks((0.5, 0.5, 0.5, 0.5))
+    r = np.random.default_rng(1)
+    data = data.assign(group=np.where(data["w"] == 1, r.choice(["mail A", "mail B"], len(data)), "none"), bought=data["y"],
+                       small=np.where(data.index < 150, data["w"] + 5, 0), country=r.choice(list("abc"), len(data)), row=np.arange(len(data)))
+    assert run(data)["notes"] == []
+    slight = weeks((0.46, 0.49, 0.51, 0.54), rows=20_000)
+    assert run(slight)["notes"] == []  # 8 points
+
+
+def test_the_share_of_a_column_counts_customers_and_not_rows():
+    """Four weeks of 30 customers with 100 rows each: their shares differ by chance, and more than those of rows would."""
+    r = np.random.default_rng(8)
+    customer = np.repeat(np.arange(120), 100)
+    data = pd.DataFrame({"w": (r.random(120) < 0.5)[customer].astype(int), "a": r.normal(size=len(customer)), "b": r.normal(size=len(customer)),
+                         "y": r.integers(0, 2, len(customer)), "customer": customer, "week": customer // 30})
+    share = data.groupby("week")["w"].mean()
+    assert np.ptp(share) > checks.DRIFT
+    assert run(data, group="customer")["notes"] == [] and len(run(data.drop(columns="customer"))["notes"]) == 1
+
+
+def test_a_part_with_few_treated_people_is_no_drift():
+    """As in the file that the note of D034 named: 30 days of 100 rows and 10% treated, some with a single treated row, in whose variance of
+    their own these days would be far apart. And a part in which too few treated people are expected is left out."""
+    r = np.random.default_rng(0)
+    day = np.repeat(np.arange(30), 100)
+    treated = np.r_[1, 1, 15, 13, np.full(26, 10)]
+    w = np.concatenate([r.permutation(np.arange(100) < k) for k in treated]).astype(int)
+    data, e, rows = pd.DataFrame({"day": day}), np.full(3000, w.mean()), np.arange(3000)
+    assert checks.drifts(data, set(), w, e, rows) == []
+    assert len(checks.drifts(data, set(), np.where(day < 10, r.random(3000) < 0.4, w).astype(int), e, rows)) == 1
+    rare = pd.DataFrame({"part": np.repeat([1, 2, 3], [100, 3000, 3000])})
+    w = np.r_[np.ones(20), np.arange(6000) % 50 == 0, np.zeros(80)].astype(int)
+    w = np.r_[w[:20], w[-80:], w[20:-80]]
+    assert checks.drifts(rare, set(), w, np.full(6100, 0.02), np.arange(6100)) == []  # 2 treated are expected in the first part, 20 are
+    assert len(checks.drifts(rare, set(), w, np.full(6100, 0.06), np.arange(6100))) == 1  # 6 are
+
+
 def test_a_score_that_follows_the_week_stops_the_call_and_the_strata_let_it_run():
     data = weeks(DRIFT)
     data["a"] += 3 * data["week"]
-    with pytest.raises(ValueError, match=r"model A's score .*Does one customer have several rows\?.*Did the share differ between weeks, .*\(--strata\)\. "
-                                         r".*\(--propensity\)$"):
+    with pytest.raises(ValueError, match=r"model A's score .*Does one customer have several rows\?.*Did the share differ between weeks, .*\(--strata\); "
+                                         r"the treated share differs between the values of column 'week', from .*\(--propensity\)$"):
         run(data)
     run(data, strata="week")
     with pytest.raises(ValueError, match="Then name another column as the strata"):  # within the weeks the share follows the score too

@@ -270,7 +270,10 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
                          "and control rows, so the groups are taken to have been treated as a whole; if each row was treated on its own, "
                          "leave out the group")
     chance = np.full(len(w), w.mean()) if e is None else e
-    notes = []
+    named = {treatment, outcome, mu0, mu1, group, propensity, strata, *(c for cs in columns.values() for c in cs)}
+    uneven = checks.drifts(data, named, w, chance, groups)
+    notes = [f"{text}. If the share was set by that column, name it as the strata (--strata), as the verdicts can be wrong without it. If the "
+             "treatment changed the column, leave it as it is" for text in uneven]
     if group is None:
         same, stop = checks.repeated(data, [x for of in scores.values() for x in of] + ([] if mu0 is None else [m0, m1]), w, chance)
         if stop:
@@ -290,7 +293,8 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
                              + ("" if group else "Does one customer have several rows? Then name the column that holds the customer as the group "
                                 "(--group). ")
                              + f"Did the share differ between weeks, campaigns or countries? Then name {'that' if e is None else 'another'} column as "
-                             "the strata (--strata). Did each row have a probability of its own? Then give it as the propensity (--propensity)")
+                             f"the strata (--strata){''.join(f'; {text}' for text in uneven)}. Did each row have a probability of its own? Then give it "
+                             "as the propensity (--propensity)")
 
     k = counts[names[0]]
     reported = [v for v in own if primary in (None, v)]

@@ -31,13 +31,47 @@ def test_json_equals_compare(path, capsys):
     assert printed == compare(data, "w", "y", models, "mu0", "mu1", sizes=[100_000], replicates=20, seed=3)
 
 
-def test_table(path, capsys):
-    cli.main([str(path), *ARGS])
+def test_details_print_every_row_with_all_its_numbers(path, capsys):
+    cli.main([str(path), *ARGS, "--details"])
     out = capsys.readouterr().out
     assert out.startswith("2000 rows, ")
     for v in ("V2*", "V3", "V4", "V5", "V6", "V9", "V10", "V11"):
         assert f"\n{v}: simultaneous 95% intervals over 3 pairs, low = difference - " in out
     assert "MDD at 100,000" in out and "\nA - B " in out
+
+
+def result(path, capsys, *args):
+    """What the command prints, as JSON and as text."""
+    cli.main([str(path), *ARGS, *args, "--json"])
+    printed = json.loads(capsys.readouterr().out)
+    cli.main([str(path), *ARGS, *args])
+    return printed, capsys.readouterr().out
+
+
+SHOWN = {1: "a > b", -1: "a < b", 0: "no"}
+
+
+def test_the_table_has_the_verdict_of_every_row(path, capsys):
+    """The cells under each title against the records: V3's pairs and the shares with their intervals, the other verdicts alone."""
+    printed, out = result(path, capsys, "--top", "0.1", "--top", "0.5", "--cost", "0.01")
+    body, answer = out.split("\n\nAnswer (")
+    assert "Answer (" + answer == printed["answer"] + "\n"
+    _, models, versions, shares, same = ([re.split(r"\s{2,}", line) for line in part.splitlines()] for part in body.split("\n\n"))
+    verdict = lambda p: "no (seeds)" if not p["separated"] and p["low"] * p["high"] > 0 else SHOWN[p["separated"]]
+    row = lambda p, scale=1: [cli.short(scale * p[x]) for x in ("difference", "low", "high")] + [verdict(p), cli.short(scale * p["at sizes"][0]["MDD"])]
+    label = lambda p: f"{p['a']} - {p['b']}"
+    others = [v for v in OWN if v != "V3"]
+    assert models[0] == ["Models by V3: 95% intervals that hold for all 3 differences at once"]
+    assert models[2:] == [[label(p), *row(p)] for p in printed["families"]["V3"]["pairs"]]
+    assert versions[1] == ["pair", *others]
+    assert versions[2:] == [[label(p), *(verdict(printed["families"][v]["pairs"][k]) for v in others)]
+                            for k, p in enumerate(printed["families"]["V3"]["pairs"])]
+    against = {(p["a"], p["b"], p["share"]): p for p in printed["top"]["against"]["pairs"]}
+    assert shares[0] == ["Top shares, per 1,000 people, less 10 per 1,000 treated: 95% intervals that hold for all 13 differences at once"]
+    assert shares[2] == ["everybody", "1", *row(against["everybody", "nobody", 1], 1000)]
+    assert shares[3:] == [[m, f"{s}", *row(against[m, "nobody", s], 1000), *row(against[m, "everybody", s], 1000)] for m in "ABC" for s in (0.1, 0.5)]
+    assert same[1:4] == [["pair", "0.1", "0.5"], *([label(a), verdict(a), verdict(b)] for a, b in zip(printed["top"]["pairs"][:2], printed["top"]["pairs"][3:]))]
+    assert max(map(len, body.splitlines())) <= 140
 
 
 def test_primary(path, capsys):
@@ -46,7 +80,7 @@ def test_primary(path, capsys):
     models = {m: [f"{m.lower()}{s}" for s in range(3)] for m in "ABC"}
     assert printed == compare(pd.read_csv(path), "w", "y", models, "mu0", "mu1", sizes=[100_000], replicates=20, seed=3,
                               primary="V6")
-    cli.main([str(path), *ARGS, "--primary", "V6"])
+    cli.main([str(path), *ARGS, "--primary", "V6", "--details"])
     out = capsys.readouterr().out
     assert "\nV6: simultaneous 95% intervals over 3 pairs, low = difference - " in out and out.count("simultaneous") == 1
     with pytest.raises(SystemExit) as stop:
@@ -69,7 +103,7 @@ def test_top_shares(path, capsys):
     models = {m: [f"{m.lower()}{s}" for s in range(3)] for m in "ABC"}
     assert printed == compare(pd.read_csv(path), "w", "y", models, "mu0", "mu1", sizes=[100_000], replicates=20, seed=3,
                               top=[0.1, 0.5], cost=0.01)
-    cli.main([str(path), *ARGS, *top])
+    cli.main([str(path), *ARGS, *top, "--details"])
     out = capsys.readouterr().out
     assert ("\nValue per row of treating each model's top share of rows, from the scores of V6 and V11, less 0.01 per "
             "treated row\n") in out
@@ -84,7 +118,10 @@ def test_few_outcomes_print_few_and_a_note_under_the_table(path, tmp_path, capsy
     data, file = pd.read_csv(path), tmp_path / "few.csv"
     data.assign(y=data["y"].where(data["a0"] > data["a0"].quantile(0.2), 0)).to_csv(file, index=False)
     cli.main([str(file), *ARGS, "--primary", "V3", "--top", "0.9"])
-    lines = capsys.readouterr().out.splitlines()
+    out = capsys.readouterr().out
+    assert re.search(r"^A +0\.9 .* few$", out, re.MULTILINE) and "\nfew: no outcome decides the difference, or its SE is 0\n" in out
+    cli.main([str(file), *ARGS, "--primary", "V3", "--top", "0.9", "--details"])
+    lines = capsys.readouterr().out.split("\n\nAnswer")[0].splitlines()
     # after the share, the difference and its SE: no interval, the verdict, the seed rule and no detectable difference
     assert next(line for line in lines if line.startswith("A - everybody")).split()[6:] == ["few", "holds"]
     assert lines[-1] == "few: no outcome decides these differences, or their SE is 0: A - everybody at 0.9"
@@ -180,7 +217,7 @@ def test_real_valued_outcome(path, tmp_path, capsys):
     assert out.splitlines()[1].startswith(
         f"Outcome with values other than 0 and 1 {first}, so left out: V2* (its perfect ranking needs an outcome of 0 "
         "or 1); V5 (it divides by q(1), which such an outcome can put near or below 0)")
-    assert "\nV2*: " not in out and "\nV5: " not in out and "\nV6: simultaneous 95% intervals over 3 pairs" in out
+    assert re.search(r"^pair +V4 +V6 +V9 +V10 +V11$", out, re.MULTILINE)
     with pytest.raises(SystemExit) as stop:
         cli.main([str(file), *ARGS, "--primary", "V5"])
     assert stop.value.code == 2 and (f"version V5 is not defined for outcome column 'y', which has values other than 0 and 1 "
@@ -196,7 +233,7 @@ def test_a_stray_value_shows_with_a_named_version(path, tmp_path, capsys):
     assert lines[1] == ("Outcome with values other than 0 and 1 (the first is 2 in row 19), so left out: V2* (its perfect "
                         "ranking needs an outcome of 0 or 1); V5 (it divides by q(1), which such an outcome can put near "
                         "or below 0)")
-    assert lines[3].split() == ["model", "V6"]
+    assert lines[3].startswith("Models by V6: ")
     cli.main([str(file), *ARGS, "--primary", "V6", "--json"])
     printed = json.loads(capsys.readouterr().out)
     assert printed["first value other than 0 and 1"] == {"row": 17, "value": 2.0}

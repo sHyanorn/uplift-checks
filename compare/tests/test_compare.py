@@ -246,7 +246,9 @@ def test_without_outcome_predictions_v6_and_v11_use_ipw_scores(data):
 def test_a_named_version_gives_only_its_values_and_family(data):
     every = own(run(data, top=[0.2]))
     for v in OWN:
-        assert run(data, primary=v, top=[0.2]) == every | {"values": {v: every["values"][v]}, "families": {v: every["families"][v]}}
+        named = run(data, primary=v, top=[0.2])
+        assert f"({v})" in named["answer"].splitlines()[1]
+        assert named == every | {"values": {v: every["values"][v]}, "families": {v: every["families"][v]}, "answer": named["answer"]}
 
 
 @pytest.mark.parametrize("primary", [None, *OWN])
@@ -263,8 +265,8 @@ def test_an_unknown_version_names_the_versions(data):
 
 def test_top_shares_give_each_models_value_and_one_family_over_pairs_and_shares(data):
     out = run(data, top=[0.1, 0.5, 1], cost=0.02)
-    top = out.pop("top")
-    assert out == run(data)
+    top, answer, alone = out.pop("top"), out.pop("answer"), run(data)
+    assert answer.splitlines()[1] == alone.pop("answer").splitlines()[0] and out == alone
     assert (top["shares"], top["cost"], list(top["values"])) == ([0.1, 0.5, 1.0], 0.02, list(MODELS))
     pairs = [("A", "B"), ("A", "C"), ("B", "C")]
     assert [(p["a"], p["b"], p["share"]) for p in top["pairs"]] == [(a, b, k) for k in (0.1, 0.5, 1.0) for a, b in pairs]
@@ -909,7 +911,7 @@ def test_naming_a_version_left_out_of_a_real_valued_outcome_stops(data, version)
 def test_a_named_version_of_a_real_valued_outcome_gives_its_values_and_family(data):
     every, named = run(margins(data)), run(margins(data), primary="V6")
     assert named == every | {
-        "values": {"V6": every["values"]["V6"]}, "families": {"V6": every["families"]["V6"]},
+        "answer": named["answer"], "values": {"V6": every["values"]["V6"]}, "families": {"V6": every["families"]["V6"]},
         "software": {k: every["software"][k] for k in ("uplift-compare", "numpy", "pandas")}, "left out": REASONS}
 
 
@@ -959,6 +961,7 @@ def bad(data, column, value, row=5):
     (lambda d: (d, {"top": [1.5]}), "a top share must be above 0 and at most 1; got 1.5"),
     (lambda d: (d, {"top": [0.1], "cost": -0.01}), "cost must be a finite number of at least 0; got -0.01"),
     (lambda d: (d, {"cost": 0.5}), "cost 0.5 needs at least one top share to apply to"),
+    (lambda d: (d, {"detect": [0.1, 0]}), "a difference to detect must be a finite number above 0; got 0"),
     (lambda d: (d.assign(p=0.5, s=1), {"propensity": "p", "strata": "s"}), "give the propensity or the strata, not both"),
     (lambda d: (bad(d.assign(s="a"), "s", None), {"strata": "s"}), "strata column 's' has 1 empty cell, the first in row 5"),
     (lambda d: (d.assign(s=np.where(d["w"].cumsum() < 9, "early", "late")).query("w == 1 or s == 'late'"), {"strata": "s"}),

@@ -5,13 +5,15 @@ holds it.
     python simulation/draws.py merge RECORD.json PART.jsonl [PART.jsonl ...]
 
 With OPENBLAS_NUM_THREADS=1 its four processes do not take each other's processors.
-The seeds of a trial follow from its cell and its number, so the cells can be run in parts, on several machines. merge refuses a cell
-that is given twice or missing and parts of different commits or software, writes every cell and prints the shares beyond their
-bounds.
+The seeds of a trial follow from its cell and its number, so the cells can be run in parts, on several machines. run needs the package
+of this checkout and goes on only with a part of its own commit and software. merge refuses a cell that is given twice or missing or
+has another number of trials, and parts of different commits or software, writes every cell and prints the shares beyond their bounds
+and the cells of which more than 5% of the trials stopped.
 
 CELLS holds, in this order: the judged cells of misses.py, whose docstring has their worlds; 13 more without an effect, in more();
 the worlds of treat.py, with half and with 90% of the rows treated, and that of margin.py, for the coverage; the cells of misses.py
-with an effect, for the right verdicts; and three worlds in which the treatment changes the shape of an amount and leaves its mean.
+with an effect, for the right verdicts; three worlds in which the treatment changes the shape of an amount and leaves its mean; and
+three more judged ones, with known effects and with 20 stores, in more() too.
 """
 
 import argparse
@@ -29,6 +31,7 @@ import numpy as np
 import pandas as pd
 import treat
 
+import uplift_compare
 from uplift_compare import compare
 
 REPLICATES, WRONG, COVERED = 200, 110_000_000, 120_000_000  # the first data seeds of the cells for verdicts and for coverage
@@ -42,14 +45,22 @@ MORE = [("visits, treated by person", "shares", 1500), ("visits, treated by visi
         ("blood pressure, 95% treated", "small", 2000), ("blood pressure, 90% treated", "five", 2000),
         ("purchase, 90% treated, a fixed number", "shares", 10_000), ("amount, half treated, a fixed number", "shares", 2000)]
 SHAPE = [("log-SD 1.5 against 0.5", "shares", 8000), ("log-SD 1.25 against 0.5", "shares", 20_000)]
+LAST = [("known effects", "shares", 4000), ("20 stores, treated by row", "shares", 400),
+        ("20 stores, treated as a whole but for one row", "shares", 400)]
 CELLS = [*(("wrong", 1500, cell) for cell in misses.JUDGED), *(("wrong", 1500, cell) for cell in MORE),
          *(("coverage", 1000, (name, treated)) for treated in (0.5, 0.9) for name in treat.WORLDS), ("coverage", 1000, ("margin", 0.5)),
          *(("right", 200, cell) for cell in misses.REPORTED if cell[1] is True and cell[0] != "capped"),
-         *(("weakness", 1500, cell) for cell in [*SHAPE, misses.REPORTED[0]])]
+         *(("weakness", 1500, cell) for cell in [*SHAPE, misses.REPORTED[0]]),
+         *(("wrong", 1500, cell) for cell in LAST)]
 
 
 def more(name, n, rng):
-    """No effect. x is standard normal, z a random score, and a purchase has probability 0.05 exp(0.8 x - 0.32), unless said."""
+    """No effect on average. x is standard normal, z a random score, and a purchase has probability 0.05 exp(0.8 x - 0.32), unless said.
+    With known effects each row has its own, normal with mean 0 and SD 3, which the predictions give and neither score knows: whom a
+    share treats is random, so every difference between two shares, nobody and everybody has the true value 0."""
+    if "stores" in name:  # n / 20 rows in the median store and a sixth of that or six times as many in others
+        store = np.repeat(np.arange(20), np.maximum(2, np.round(n / 20 * np.exp(rng.normal(size=20)))).astype(int))
+        n = len(store)
     x, treated, columns = rng.normal(size=n), 0.9, {}
     rate = 0.05 * np.exp(0.8 * x - 0.32)
     if name.startswith("visits"):  # of n persons with a rate k, gamma: 1 + Poisson(3 k) visits, a purchase with 0.04 k in each
@@ -73,7 +84,7 @@ def more(name, n, rng):
         treated, rate = 0.8, 0.2 * np.exp(0.5 * x - 0.125)
     elif name in ("three tariffs", "uniform from 3 to 4", "blood pressure, 95% treated"):
         treated = 0.95
-    elif "log-SD" in name or "half treated" in name:
+    elif "log-SD" in name or "half treated" in name or name in [cell[0] for cell in LAST]:
         treated = 0.5
     w = columns.pop("w", rng.random(len(x)) < treated)
     if "fixed number" in name:
@@ -90,6 +101,14 @@ def more(name, n, rng):
         y = 3 + rng.random(n)
     if name.startswith("blood pressure"):
         y = np.round(130 + 15 * rng.normal(size=n))
+    if name == "known effects":
+        columns = {"mu0": 0.0, "mu1": 3 * rng.normal(size=n)}
+        y = w * columns["mu1"] + rng.normal(size=n)
+    if "stores" in name:  # each with a level, normal with SD 1 as the noise of a row
+        y, columns = rng.normal(size=20)[store] + rng.normal(size=n), {"store": store}
+        if "as a whole" in name:  # ten of them
+            w = (rng.permutation(20) < 10)[store]
+            w[0] = not w[0]
     return pd.DataFrame({"w": w.astype(int), "y": y, "x": x, "z": rng.normal(size=len(x)), "e": np.mean(w)} | columns)
 
 
@@ -122,7 +141,8 @@ def setting(i, t):
     if len(cell) == 3:
         name, table, n = cell
         data = more(name, n, np.random.default_rng(seed))
-        options |= {"models": {"x": "x", "z": "z"}, "top": SHARES[table]} | ({"group": "person"} if "person" in data else {})
+        options |= {"models": {"x": "x", "z": "z"}, "top": SHARES[table]}
+        options |= {role: c for role, c in (("group", "person"), ("group", "store"), ("mu0", "mu0"), ("mu1", "mu1")) if c in data}
         return data, options, lambda *_: 0
     outcome, effect, treated, table, _ = cell
     models, shares = misses.TABLES[table]
@@ -161,6 +181,9 @@ def trial(job):
 
 def commit():
     """The commit of the package and the scripts, which hold no change after it, and the versions of the software."""
+    package = Path(uplift_compare.__file__).resolve()
+    if not package.is_relative_to(HERE.resolve().parent / "src"):
+        sys.exit(f"the package is that of {package.parent}; install the one of this checkout, ../src, before the run")
     git = lambda *args: subprocess.run(["git", *args], cwd=HERE, capture_output=True, text=True, check=False)
     if git("diff", "--quiet", "HEAD", "--", "../src", "*.py").returncode:
         sys.exit("the package or a script differs from the last commit; commit it before the run")
@@ -179,9 +202,15 @@ def read(path):
     return [json.loads(line) for line in path.read_text().splitlines(keepends=True) if line.endswith("\n")] if path.exists() else []
 
 
+def described(line):
+    return " ".join([line["commit"], *(f"{name} {of}" for name, of in line["software"].items())])
+
+
 def run(path, cells):
     """A line for each of the cells not yet in `path`: its number, trials, counts and commit."""
     made, done = commit(), read(path)
+    if other := [line for line in done if {key: line[key] for key in made} != made]:
+        sys.exit(f"{path} was begun with {described(other[0])}; this is {described(made)}")
     Path(path).write_text("".join(json.dumps(line) + "\n" for line in done))
     left = [i for i in cells if i not in {line["cell"] for line in done}]
     log(path, f"{'resume' if done else 'start'} at {made['commit'][:7]}, {len(done)} cells done, {len(left)} left")
@@ -197,22 +226,25 @@ def run(path, cells):
 
 
 def beyond(line):
-    """The judged tables of a cell beyond their bound: a wrong verdict in more than 8.3% of the trials, 7% and two standard errors, or
-    every true difference covered in less than 93%."""
+    """The judged tables of a cell beyond their bound, a wrong verdict, or a true difference that is not covered, in more than 7% and two
+    standard errors of the trials: 8.3% of 1,500 and 8.6% of 1,000. A trial that stopped has no wrong verdict and covers nothing, and a
+    judged cell of which more than 5% stopped is named "stopped"."""
     kind, trials, _ = CELLS[line["cell"]]
-    tables = ("against", "models", "V3")
-    if kind == "wrong":
-        return [t for t in tables if line["counts"].get(f"{t} wrong", 0) / trials > misses.bound(trials)]
-    return [t for t in tables if line["counts"].get(f"{t} covered", trials) / trials < 0.93] if kind == "coverage" else []
+    if kind not in ("wrong", "coverage"):
+        return []
+    counts, tables = line["counts"], ("against", "models", "V3")
+    missed = {t: counts.get(f"{t} wrong", 0) if kind == "wrong" else trials - counts.get(f"{t} covered", trials) for t in tables}
+    return ["stopped"] * (counts["stopped"] > 0.05 * trials) + [t for t in tables if missed[t] / trials > misses.bound(trials)]
 
 
 def merge(out, parts):
     lines = sorted((line for part in parts for line in read(part)), key=lambda line: line["cell"])
     given = [line["cell"] for line in lines]
     twice, missing = sorted({i for i in given if given.count(i) > 1}), sorted(set(range(len(CELLS))) - set(given))
-    commits = {" ".join([line["commit"], *(f"{name} {of}" for name, of in line["software"].items())]) for line in lines}
-    if twice or missing or len(commits) != 1:
-        sys.exit(f"cells given twice: {twice or 'none'}; cells missing: {missing or 'none'}; commits: {', '.join(sorted(commits)) or 'none'}")
+    trials, commits = [line["cell"] for line in lines if line["trials"] != CELLS[line["cell"]][1]], {described(line) for line in lines}
+    if twice or missing or trials or len(commits) != 1:
+        sys.exit(f"cells given twice: {twice or 'none'}; cells missing: {missing or 'none'}; cells with another number of trials: "
+                 f"{trials or 'none'}; commits: {', '.join(sorted(commits)) or 'none'}")
     over = [(line["cell"], table) for line in lines for table in beyond(line)]
     cells = [{"cell": line["cell"], "kind": CELLS[line["cell"]][0], "world": CELLS[line["cell"]][2], "trials": line["trials"],
               "counts": line["counts"]} for line in lines]

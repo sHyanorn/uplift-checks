@@ -169,6 +169,24 @@ def test_the_added_worlds_have_no_effect_and_the_share_treated_that_they_name(mo
         assert (d.groupby(person)["w"].nunique().max() == 1) == (name != "visits, treated by visit")
 
 
+def test_the_last_worlds_are_what_d029_says_of_them(monkeypatch):
+    """No score knows the effects, whose predictions are right; half of the rows in every store are treated, or ten stores but for a row."""
+    module = script("draws", monkeypatch)
+    known, by_row, whole = (module.more(name, 200_000, np.random.default_rng(3)) for name, _, _ in module.LAST)
+    assert (known["mu1"].mean(), known["mu1"].std()) == pytest.approx((0, 3), abs=0.03)
+    assert (known["y"] - known["w"] * known["mu1"]).std() == pytest.approx(1, abs=0.01)
+    assert abs(known[["mu1", "x", "z"]].corr().to_numpy() - np.eye(3)).max() < 0.01
+    assert known["w"].mean() == pytest.approx(0.5, abs=0.005)
+    assert by_row.groupby("store")["w"].mean().tolist() == pytest.approx([0.5] * 20, abs=0.03)
+    stores = whole.groupby("store")["w"].agg(["sum", "size"])
+    assert sorted(np.minimum(stores["sum"], stores["size"] - stores["sum"])) == [0] * 19 + [1]
+    assert sum(stores["sum"] > stores["size"] / 2) == 10 and stores["size"].max() > 5 * stores["size"].min()
+    monkeypatch.setattr(module, "WRONG", 95_900_000)  # no seed of the run
+    for name, _, _ in module.LAST:
+        monkeypatch.setattr(module, "CELLS", [("wrong", 1, (name, "shares", 400))])
+        assert module.trial((0, 9_000)) == {"few": 0, "against wrong": 0, "against right": 0, "models wrong": 0, "models right": 0}
+
+
 class Here:
     """In place of a pool, the trials one after the other in this process."""
     __init__ = __exit__ = lambda self, *args: None
@@ -206,15 +224,34 @@ def test_the_cells_run_in_parts_give_the_result_of_one_run(tmp_path, monkeypatch
     for old, new in (("a" * 40, "b" * 40), ("2.5.5", "2.5.4")):
         again.write_text(first.read_text().replace(old, new))
         assert f"commits: {'a' * 40} numpy 2.5" in refused(again, second) and not (tmp_path / "no.json").exists()
+        begun = again.read_text()
+        with pytest.raises(SystemExit, match=f"again.jsonl was begun with .*{new}.*; this is a{{40}} numpy 2.5.5"):
+            module.run(again, range(3))
+        assert again.read_text() == begun
+    again.write_text(first.read_text().replace('"trials": 3', '"trials": 2'))
+    assert "cells with another number of trials: [0]" in refused(again, second)
+
+
+def test_the_run_needs_the_package_of_its_checkout(tmp_path, monkeypatch):
+    """Not one installed from elsewhere, whose commit no one knows."""
+    module = script("draws", monkeypatch)
+    monkeypatch.setattr(module.subprocess, "run", lambda *args, **options: type("", (), {"returncode": 0, "stdout": "c" * 40}))
+    assert module.commit()["commit"] == "c" * 40
+    monkeypatch.setattr(module.uplift_compare, "__file__", str(tmp_path / "site-packages/uplift_compare/__init__.py"))
+    with pytest.raises(SystemExit, match="site-packages.*install the one of this checkout"):
+        module.commit()
 
 
 def test_a_share_beyond_its_bound_is_named(monkeypatch):
     module = script("draws", monkeypatch)
-    line = lambda i, **counts: {"cell": i, "counts": {key.replace("_", " "): n for key, n in counts.items()}}
+    line = lambda i, stopped=0, **counts: {"cell": i, "counts": {"stopped": stopped} | {key.replace("_", " "): n for key, n in counts.items()}}
     assert module.CELLS[0][:2] == ("wrong", 1500) and module.CELLS[93][:2] == ("coverage", 1000) and module.CELLS[102][0] == "right"
     assert module.beyond(line(0, against_wrong=125, models_wrong=124, V11_wrong=900)) == ["against"]  # 8.33% and 8.27%
-    assert module.beyond(line(93, against_covered=929, models_covered=930, V3_covered=930, against_wrong=900)) == ["against"]
+    assert module.beyond(line(93, against_covered=913, models_covered=914, V3_covered=914, against_wrong=900)) == ["against"]
     assert module.beyond(line(102, against_wrong=200)) == []
+    assert module.beyond(line(0, stopped=75)) == [] and module.beyond(line(0, stopped=76)) == ["stopped"]  # of 1,500
+    assert module.beyond(line(93, stopped=51, against_covered=914)) == ["stopped"]
+    assert {module.CELLS[i][2] for i in range(154, 157)} == set(module.LAST) and module.beyond(line(156, models_wrong=125)) == ["models"]
 
 
 @pytest.mark.parametrize("start", [("profit", False, 0.9), ("amount", "halved", 0.5), ("purchase", False, "by person"), ("orders", False, 0.9)])

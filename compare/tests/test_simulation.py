@@ -196,7 +196,7 @@ class Here:
     """In place of a pool, the trials one after the other in this process."""
     __init__ = __exit__ = lambda self, *args: None
     __enter__ = lambda self: self
-    imap_unordered = staticmethod(lambda function, jobs, chunksize: map(function, jobs))
+    imap = imap_unordered = staticmethod(lambda function, jobs, chunksize: map(function, jobs))
 
 
 def test_the_cells_run_in_parts_give_the_result_of_one_run(tmp_path, monkeypatch, capsys):
@@ -303,13 +303,17 @@ def test_a_run_goes_on_from_the_lines_it_wrote(tmp_path, monkeypatch):
     """A last line that a stopped run left incomplete is run again, the others are not, and a run of other software stops."""
     module = script("runs", monkeypatch)
     monkeypatch.setattr(module, "made", lambda: {"package": "a"})
-    path, jobs = tmp_path / "trials.jsonl", [(0, t) for t in range(5)]
+    monkeypatch.setattr(module.multiprocessing, "get_context", lambda method: type("", (), {"Pool": Here}))
+    path, jobs, ran = tmp_path / "trials.jsonl", [(0, t) for t in range(5)], []
+    square = lambda job: ran.append(job) or {"square": job[1] ** 2}
     module.run(path, square, jobs)
     whole = path.read_text()
     assert [json.loads(line) for line in whole.splitlines()] == [{"package": "a"}, *({"job": [0, t], "square": t * t} for t in range(5))]
     lines = whole.splitlines(keepends=True)
     path.write_text("".join(lines[:4]) + lines[4][:9])
+    ran.clear()
     module.run(path, square, jobs)
+    assert ran == [(0, 3), (0, 4)]
     assert path.read_text() == whole and path.with_suffix(".log").read_text().count("resume, 3 trials done, 2 left") == 1
     assert module.summarised(path, jobs) == ({"package": "a"}, [json.loads(line) for line in lines[1:]])
     with pytest.raises(SystemExit, match=r"lacks 1 of 6 trials, the first \(1, 0\)"):
@@ -317,10 +321,6 @@ def test_a_run_goes_on_from_the_lines_it_wrote(tmp_path, monkeypatch):
     monkeypatch.setattr(module, "made", lambda: {"package": "b"})
     with pytest.raises(SystemExit, match="was begun with"):
         module.run(path, square, jobs)
-
-
-def square(job):
-    return {"square": job[1] ** 2}
 
 
 def test_the_true_v3_is_the_treated_share_times_the_area(monkeypatch):

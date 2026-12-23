@@ -86,7 +86,7 @@ def test_few_outcomes_print_few_and_a_note_under_the_table(path, tmp_path, capsy
     cli.main([str(file), *ARGS, "--primary", "V3", "--top", "0.9"])
     lines = capsys.readouterr().out.splitlines()
     assert next(line for line in lines if line.startswith("A - everybody")).split()[8] == "few"
-    assert lines[-1].startswith("few: the outcomes ") and "as it says: A - everybody at 0.9 (no outcome)" in lines[-1]
+    assert lines[-1] == "few: no outcome decides these differences: A - everybody at 0.9"
     assert not any("few" in line for line in lines[:lines.index("model        0.9")])  # the whole file decides V3's table
     cli.main([str(path), *ARGS, "--primary", "V3", "--top", "0.5"])
     assert "few" not in capsys.readouterr().out

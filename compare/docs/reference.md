@@ -53,11 +53,11 @@ A          0.0103
 C      -0.0009019
 random          0
 
-V3: simultaneous 95% intervals over 3 pairs, c* = 2.254
+V3: simultaneous 95% intervals over 3 pairs, c* = 2.325 below and 2.346 above
 pair        difference         SE        low      high  separated  seed rule       MDD   MDD_sim
-A - C           0.0112   0.001381   0.008091   0.01432      a > b      holds  0.003867  0.004273
-A - random      0.0103  0.0009735   0.008107    0.0125      a > b      holds  0.002726  0.003012
-C - random  -0.0009019  0.0009549  -0.003054  0.001251         no      holds  0.002674  0.002955
+A - C           0.0112   0.001381   0.007993   0.01444      a > b      holds  0.003866  0.004401
+A - random      0.0103  0.0009735   0.008038   0.01259      a > b      holds  0.002703  0.003102
+C - random  -0.0009019  0.0009549  -0.003122  0.001339         no      holds  0.002645  0.003043
 ```
 
 A is better than random and C is not shown to be. Read V3 for this question: V4 orders tied rows by a random permutation, so a constant column gets a value other than 0.
@@ -192,11 +192,11 @@ A         0.3042     0.3042     0.6448     0.6135     0.6095      1.941
 B         0.2683     0.2683     0.5578     0.5337     0.5347      1.768
 C       -0.07821   -0.07821    -0.1264    -0.1605    -0.1353    -0.3077
 ...
-V6: simultaneous 95% intervals over 3 pairs, c* = 2.324
-pair   difference      SE     low    high  separated  seed rule     MDD  MDD_sim
-A - B     0.08702  0.1029  -0.152  0.3261         no      holds   0.288   0.3255
-A - C      0.7712   0.162  0.3948   1.148      a > b      holds  0.4536   0.5125
-B - C      0.6842   0.169  0.2914   1.077      a > b      holds  0.4733   0.5348
+V6: simultaneous 95% intervals over 3 pairs, c* = 2.363 below and 2.343 above
+pair   difference      SE     low   high  separated  seed rule     MDD  MDD_sim
+A - B     0.08702  0.1029  -0.156  0.328         no      holds   0.295   0.3294
+A - C      0.7712   0.162  0.3885  1.151      a > b      holds  0.4585   0.5188
+B - C      0.6842   0.169  0.2848   1.08      a > b      holds  0.4734   0.5414
 ```
 
 The values are in units of the outcome. Under V6, A scores 0.77 above C, with the interval [0.39, 1.15], and is not separated from B.

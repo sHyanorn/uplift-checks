@@ -1,6 +1,6 @@
 # Reference
 
-The options, the output, the definitions, the simulation checks and the run times of `uplift-compare`. The [README](https://github.com/sHyanorn/uplift-checks/blob/main/compare/README.md) says how to use it and lists its limits. "Section" means a section of the study's registration, [`ranking/PREREGISTRATION.md`](https://github.com/sHyanorn/uplift-checks/blob/main/ranking/PREREGISTRATION.md), and D001 to D028 are entries of [`DECISIONS.md`](https://github.com/sHyanorn/uplift-checks/blob/main/DECISIONS.md).
+The options, the output, the definitions, the simulation checks and the run times of `uplift-compare`. The [README](https://github.com/sHyanorn/uplift-checks/blob/main/compare/README.md) says how to use it and lists its limits. "Section" means a section of the study's registration, [`ranking/PREREGISTRATION.md`](https://github.com/sHyanorn/uplift-checks/blob/main/ranking/PREREGISTRATION.md), and D001 to D029 are entries of [`DECISIONS.md`](https://github.com/sHyanorn/uplift-checks/blob/main/DECISIONS.md).
 
 ## Options
 
@@ -9,14 +9,14 @@ The options, the output, the definitions, the simulation checks and the run time
 | `--treatment` | a column of 0 and 1, with both present |
 | `--outcome` | a column of 0 and 1 with both present, or of finite numbers ([Real-valued outcomes](#real-valued-outcomes)) |
 | `--model NAME=COL[,COL...]` | the model's predicted uplift, one column per training seed, seed 0 first; every model has the same number of columns. Values and intervals use the first column, and the others only check that each difference keeps its sign |
-| `--mu0`, `--mu1` | the outcome predicted under control and under treatment, from models fitted outside the test set, for the AIPW scores of V6, V11 and the top shares; without them these use IPW scores |
-| `--group` | rows with the same label are kept or left out together in each replicate, as the study does with rows of identical features (Section 5.5); by default every row is its own group |
-| `--propensity` | each row's probability of treatment, above 0 and below 1; weights the rows in the eight versions |
+| `--mu0`, `--mu1` | the outcome predicted under control and under treatment, from models fitted outside the test set, for the AIPW scores of V6, V11 and the top shares; without them these use IPW scores. Predictions equal to the outcome in every row were made from it and stop the command |
+| `--group` | rows with the same label are kept or left out together in each replicate, as the study does with rows of identical features (Section 5.5); by default every row is its own group. A group with one treatment and one probability of treatment gets a new treatment as a whole, and the rows of any other group one by one (D029) |
+| `--propensity` | each row's probability of treatment, above 0 and below 1; weights the rows in the eight versions and at the top shares. If no group has rows in both arms, the rows of a group need one probability, or the command stops |
 | `--primary` | the one version to compute and report, chosen before the results are seen (D016); the top shares and the test of the treated share stay |
 | `--top` | a share of the rows, above 0 and at most 1; repeatable |
 | `--cost` | the cost of treating one row in units of the outcome, taken off the values of `--top`; default 0. It moves every model's value at a share alike, so the differences between models do not depend on it |
 | `--size` | a planned test size for the detectable differences, counted in groups, which are rows without `--group`; repeatable |
-| `--replicates`, `--seed` | the number of half-samples, default 2,000, and the place in the random keys, default 0 |
+| `--replicates`, `--seed` | the number of half-samples, default 2,000, each with five new draws of the treatments, and the place in the random keys, default 0 |
 | `--processes` | worker processes, default 1; more than 1 on Linux and macOS only, since Windows has no fork server |
 | `--json`, `--version` | print the full result as JSON; print the package's version |
 
@@ -74,11 +74,13 @@ from uplift_compare import compare
 models = {"old": ["b0", "b1", "b2"], "new": ["c0", "c1", "c2"]}
 out = compare(pd.read_csv("example.csv"), "w", "y", models, primary="V3")
 pair = out["families"]["V3"]["pairs"][0]
+if pair["few"]:
+    sys.exit("old - new: the outcomes say nothing")
 print(f"old - new: {pair['difference']:.4f} [{pair['low']:.4f}, {pair['high']:.4f}], MDD {pair['MDD']:.4f}")
-sys.exit(1 if pair["separated"] == 1 or pair["few"] else 0)
+sys.exit(1 if pair["separated"] == 1 or pair["MDD"] > 0.005 else 0)
 ```
 
-With C as the new model this exits with 1, and with A it exits with 0. It also exits with 1 when the difference is [`few`](#few-outcomes). Read the MDD next to every pass: it is the loss that this check finds in 80% of test sets, and a smaller one often goes unfound. If the MDD is larger than the loss you would mind, the test set is too small for the check, and `sizes` gives the MDD at a larger one.
+With C as the new model this exits with 1, and with A it exits with 0. It also exits with 1 when no outcome decides the difference ([`few`](#few-outcomes)) and when the test set is too small. The MDD is the loss that this check finds in 80% of test sets, and a smaller one often goes unfound: put the smallest loss you would mind in place of 0.005. If the MDD is larger, `sizes` gives it at a larger test.
 
 ## The test of the treated share
 
@@ -106,11 +108,11 @@ A record holds:
 | `low`, `high` | `d - c[0] SE` and `d + c[1] SE`: 95% intervals that hold for all differences of the family at once |
 | `seed values`, `seed rule` | the difference on each score column; the rule holds when every value has the sign of the first. With one column per model it is `null` and not applied |
 | `separated` | 1 or -1 (the sign of the difference) when the interval excludes 0, the seed rule holds, the SE is above 0 and `few` is false, otherwise 0; the command prints `a > b`, `a < b` and `no` |
-| `few` | the [outcomes say nothing](#few-outcomes) on the difference. It gets no verdict, and `low`, `high`, `MDD` and `MDD_sim` are `null`; the command prints `few` and leaves them blank |
+| `few` | [no outcome decides](#few-outcomes) the difference, or its SE is 0. It gets no verdict, and `low`, `high`, `MDD` and `MDD_sim` are `null`; the command prints `few` and leaves them blank |
 | `identical` | the two sides treat the same part of every row, or in the table of a version the two models rank the rows alike with the same ties, so that the difference is 0 with SE 0 |
 | `MDD` | `(c' + 0.84) SE`, `c'` the larger critical value of this difference alone, near 1.96: the difference that a two-sided 5% test of this difference alone detects with 80% power |
 | `MDD_sim` | `(c + 0.84) SE`, `c` the larger of the family's two: the same within its simultaneous intervals |
-| `at sizes` | `MDD` and `MDD_sim` at each planned test size `n'`, scaled by `sqrt(G / n')` |
+| `at sizes` | `MDD` and `MDD_sim` at each planned test size `n'`, scaled by `sqrt(G / n')`. The critical values stay those of this test |
 
 ### Top shares
 
@@ -120,9 +122,9 @@ The pairs of models form one family over all shares (D017), and the differences 
 
 ### Few outcomes
 
-An outcome decides a difference when it is not the median of its arm, which is 0 for rare purchases, and the two sides treat its row differently, or in the table of a version give it another place. A difference is `few` when no outcome decides it, as when no purchase lies outside a share, or when its standard error is 0, in the data or in every new draw of the treatments (D029). It says nothing on the people left out. Only an `identical` pair is exempt.
+An outcome decides a difference when it is not the median of its arm, which is 0 for rare purchases, and the two sides treat its row differently, or in the table of a version give it another place. A difference is `few` when no outcome decides it, as when no purchase lies outside a share, or when its standard error is 0, in the data or in every new draw of the treatments (D029). In the first case the test says nothing on the people left out. Only an `identical` pair is exempt.
 
-A difference that a few outcomes decide has no rule of its own. The draws put the outcomes of a small control group into either arm, so the interval reaches farther where chance does. Read the MDD for how little a small test set can find.
+A difference that a few outcomes decide has an interval like any other. In the draws the outcomes of a small control group fall into either arm, so the interval is wider on the side where a few outcomes could have fallen by chance. Read the MDD for how little a small test set can find, and [Checks](#checks) for how often a verdict was wrong.
 
 ## Versions
 
@@ -139,7 +141,7 @@ The versions are those of Section 5.2. `n` is the number of rows, rows are ranke
 | V10 | treated and control rows ranked separately, `V(p) = R_T(p) / \|T\| - R_C(p) / \|C\|` at p = 1%, ..., 100%, `R_T(p)` and `R_C(p)` the outcomes summed over the first `p` of each arm; statistic `(1/100) Σ [V(p) - p V(1)]` | the first `p` of an arm hold `p` of its weight; `R_T`, `R_C`, `\|T\|`, `\|C\|` weighted |
 | V11 | RATE AUTOC, `(1/n) Σ_k TOC(k)` (Yadlowsky et al., α = 1) | as V6 |
 
-AIPW scores are `μ1 - μ0 + W (Y - μ1) / e - (1 - W) (Y - μ0) / (1 - e)` with `e` the treated share; without `--mu0` and `--mu1`, `μ0 = μ1 = 0` and the scores are IPW scores. With `--propensity`, both terms are multiplied by the row's weight and `e` is the weighted count of treated rows divided by `n`: on all rows they are the terms with `e_i` in place of `e`, times `ê / e` and `(1 - ê) / (1 - e)`, both near 1.
+AIPW scores are `μ1 - μ0 + W (Y - μ1) / e - (1 - W) (Y - μ0) / (1 - e)` with `e` the treated share; without `--mu0` and `--mu1`, `μ0 = μ1 = 0` and the scores are IPW scores. With `--propensity`, both terms are multiplied by the row's weight and `e` is the weighted count of treated rows divided by `n`: on all rows they are the terms with `e_i` in place of `e`, times `ê / e` and `(1 - ê) / (1 - e)`, both near 1. At the top shares each term is weighted by `1 / e_i` or `1 / (1 - e_i)` and divided by the mean of its weights over all rows, so a constant added to every outcome changes nothing.
 
 ### Versions of causalml and scikit-uplift
 
@@ -194,22 +196,25 @@ With `processes` above 1, the workers start from a fork server, which imports th
 
 The ranked scores are written to files in Python's temporary directory (`TMPDIR`), 114 MiB per model per million rows (137 with a propensity, and less with `primary`), which the workers map and share. They are removed when the call returns or raises; a process killed by a signal leaves them, in a directory whose name starts with `uplift-compare-` (D019).
 
-After the first 1% of the replicates, and at least one per process, the command prints to standard error the time the others are expected to take, such as `2,000 replicates: about 18 s left, from the time of the first 20`. `compare()` gives that line to the logger `uplift_compare` at level INFO (D022).
+After the first 1% of the replicates, and at least one per process, the command prints to standard error the time the others are expected to take, such as `2,000 replicates: about 18 s left, from the time of the first 20`. `compare()` gives that line to the logger `uplift_compare` at level INFO (D022). The new draws of the treatments come after that in the calling process, whatever `processes` is, and the line leaves their time out.
 
 ## Checks
 
-Each band below was committed before its run, and `DECISIONS.md` reports every run.
+Each band below was committed before its run, and `DECISIONS.md` reports every run. The entries of D005 to D025 measured the intervals up to version 0.3.0, which had one critical value for both ends from the half-samples. This version has other intervals, whose separations and coverages are in the entries of D029. The standard errors of the versions are the same.
 
 - Equality with the study: [`study_tests/test_study.py`](https://github.com/sHyanorn/uplift-checks/blob/main/compare/study_tests/test_study.py) requires `compare()` and the study's code to give equal values of the 14 versions, standard errors and seed values on three synthetic cases, and the top-share values to within rounding. The critical values, and with them the intervals, are `compare()`'s own (D029). CI runs it in the study's locked environment.
 - Definitions: [`tests/test_definitions.py`](https://github.com/sHyanorn/uplift-checks/blob/main/compare/tests/test_definitions.py) checks every statistic, on all rows and on half-samples, without and with a propensity, for both kinds of outcome, against the definitions written row by row.
-- Method: Section 5.5 cites the half-sample bootstrap for RATE (Yadlowsky et al., Lemma 4). For the other versions it rests on analogy (Section 13) and on the simulations below.
+- Method: the standard errors of the versions come from half-samples, which Section 5.5 cites for RATE (Yadlowsky et al., Lemma 4). For the other versions they rest on analogy (Section 13) and on the simulations below. The critical values come from new draws of the treatments. If the treatment changes nothing and costs nothing and there are no outcome predictions, a table at the top shares is then wrong in 5% of the cases whatever the outcome, and otherwise as the sample grows (D029).
 - Separations by chance (D005, [`record.json`](https://github.com/sHyanorn/uplift-checks/blob/main/compare/simulation/record.json)): in 400 trials of 4,000 rows with four models that score noise, some pair was separated in 5.25% of the trials under V3 and under V6, within the band of 2.2% to 7.8%, and in 3.0% (V5) to 7.5% (V11) under the others. Under at least one of the eight it was 10.5% (D016, [`versions.json`](https://github.com/sHyanorn/uplift-checks/blob/main/compare/simulation/versions.json)).
 - Standard errors (D005): in 400 trials with four models of different quality, the mean standard error divided by the standard deviation of the difference lay between 0.96 and 1.08 for every pair and version, within the band of 0.85 to 1.15.
 - Models at the top shares (D017, [`top.json`](https://github.com/sHyanorn/uplift-checks/blob/main/compare/simulation/top.json)): in 1,000 trials of 4,000 rows with three models at three shares, an outcome of 0 or 1 and the true outcome predictions, the simultaneous intervals covered all nine true differences in 94.6% of the trials, within the band of 93% to 97%, and each difference's interval covered it in 98.6% to 99.7%.
 - Real-valued outcomes (D020, [`margin-rerun.json`](https://github.com/sHyanorn/uplift-checks/blob/main/compare/simulation/margin-rerun.json)): in 1,000 trials of 10,000 rows with a skewed margin, 0 in about 64% of the rows, the intervals covered every true difference in 92.9% of the trials under V6 and 92.7% under V10, below the band of 93% to 97%, and in 93.2% to 94.9% under the other versions and at the top shares. In 2,000 more trials, half of them with a heavier tail, they covered 93.7% to 95.6% in each of 14 families (D023, [`heavy.json`](https://github.com/sHyanorn/uplift-checks/blob/main/compare/simulation/heavy.json)).
 - Few outcomes (D025, [`few.json`](https://github.com/sHyanorn/uplift-checks/blob/main/compare/simulation/few.json)): 300 trials in each of ten cells, with two models at the share 0.9 and treating everybody best. With about 1, 3, 5, 10 and 20 purchases below the cut, the intervals covered all four true differences in 61.7%, 90.3%, 88.0%, 93.3% and 93.7% of the trials, and with skewed amounts as the outcome in 58.7%, 71.3%, 74.7%, 86.0% and 91.7%. With about 20, purchases reach 93% and skewed amounts do not.
-- Wrong verdicts (D028, [`misses.json`](https://github.com/sHyanorn/uplift-checks/blob/main/compare/simulation/misses.json)): 1,500 trials in each of 80 cells, 77 of them without an effect. The outcome is a purchase, a skewed amount, a number of orders or a profit that differs in every row. Of the rows 5% to 95% are treated, or half with probability 0.5 and half with 0.95, and in four cells the rows come in groups. Some verdict of a table was wrong in up to 50.7% of the trials without `few`, in up to 34.8% with the count of 20 outcomes of version 0.3.0, and in up to 6.7% with a `misses` of at most 2, within the bound of 8.3%. The tables are those of the top shares and of V3. Of the other versions V11 was wrong in 9.3% with purchases, 8,000 rows and 95% treated, and no other in more than 7.3%.
-- Right verdicts that `few` withholds (same record): with an effect, 200 trials in each of 49 cells. Of the right verdicts of the intervals 98% stay for purchases with half of the rows treated, 77% with 80% to 95% treated and 34% with the unequal probabilities. For skewed amounts these are 75%, 3% and 0%. A cap on the amounts, fixed before the test, helps: at 100, three times the mean purchase, 23% stay in the cells where 0.3% stay without it, and without an effect some verdict was wrong in at most 4.2% of 500 trials.
+- Wrong verdicts (D029, [`draws.json`](https://github.com/sHyanorn/uplift-checks/blob/main/compare/simulation/draws.json)): 1,500 trials in each of 96 cells, and in 93 of them every true difference is 0. The outcome is a purchase, a skewed amount, a number of orders, a profit that differs in every row or a value that is large in every row. Of the rows 5% to 95% are treated, or each row has a probability of its own, and in eight cells the rows come in groups. Some verdict of a table was wrong in up to 7.2% of the trials, within the bound of 8.3%, and in half of the tables in at most 4.5%. The tables are those of the top shares and of V3. The largest share is with skewed amounts, 6,900 rows and half of them treated, where 3 purchases on average lie beyond the cut. The next, 6.7%, is V3 with purchases, 6,000 rows and 90% treated. Of the other versions V10 was wrong in 7.3% there, and no other in more than 6.8%. In 80 of the cells, with other seeds ([`misses.json`](https://github.com/sHyanorn/uplift-checks/blob/main/compare/simulation/misses.json)), version 0.3.0 was wrong in up to 34.8%.
+- Coverage (same record): 1,000 trials in each of nine cells, the four worlds of the entry on shares against nobody and everybody below with 50% and with 90% of the rows treated, and that of the real-valued outcomes above. The intervals of a table covered every true difference in 94.1% to 96.7% of the trials at the top shares, above the bound of 91.4%. For the margin it was 94.8% under V3, and 94.3% (V9) to 95.1% (V11) under the other versions.
+- Right verdicts (same records): with an effect, 200 trials in each of 49 cells. This version gave 70% as many right verdicts as version 0.3.0 did with other seeds. For purchases these are 113% with 50% of the rows treated, 83% with 80% to 95% treated and 46% where half of the rows have a probability of 0.5 and half of 0.95. For skewed amounts they are 99%, 55% and 40%. Version 0.3.0 was wrong in up to 13.0% of the trials with skewed amounts and 80% to 95% treated, in up to 21.7% with the two probabilities, and this one in up to 5.7% and 5.3%.
+- A known weakness, amounts whose shape the treatment changes (same record): half of the rows treated, amounts with one mean in both arms, 1,500 trials each. With a log-SD of 1.5 in the treated arm and 0.5 in the other, and 8,000 rows, some verdict against nobody or everybody was wrong in 23.8% of the trials and between two models at a share in 8.4%. With 1.25 against 0.5 and 20,000 rows it was 11.2% and 5.9%, and with half the purchases at twice the amount and 8,000 rows 6.7% and 5.2%. In trials before the check, whose files are not in the repository, amounts with the shapes of the two arms of an e-mail test gave a wrong table in 6% to 7% with half of the rows treated and in 16% with two thirds.
+- A known weakness, groups treated as a whole of which some have a row in the other arm (D029): with 4 such stores of 20, the two tables at the shares were wrong in 6.9% and 8.4% of 1,000 trials. These trials came before the check, and their files are not in the repository. With one such row in 20 stores it was 2.5% and 3.9% of 1,500 trials of the check.
 - Test of the treated share (D014, [`shares.json`](https://github.com/sHyanorn/uplift-checks/blob/main/compare/simulation/shares.json)): in 1,680 runs on six kinds of data in which every row had the same probability of treatment, it stopped 10.
 - Shares against treating nobody and everybody (D025, [`treat.json`](https://github.com/sHyanorn/uplift-checks/blob/main/compare/simulation/treat.json)): 1,000 trials of 20,000 rows in each of four worlds, with three models at five shares and no outcome predictions. The simultaneous intervals covered all 30 true differences in 94.8% of the trials with a visit as the outcome, 93.4% with a visit that the treatment did not change, 94.5% with revenue, 0 in 97% of the rows, and 95.1% with revenue that the treatment did not change, all within the band of 93% to 97%. The intervals of the pairs of models covered all 15 in 94.2% to 96.1%. Where the treatment changed nothing and each treated row had a cost, the largest value of a share was above 0 in 20.8% of the trials for a visit and 70.0% for revenue, and some difference was separated on the wrong side of 0 in 0.0% and 0.6%.
 
@@ -232,4 +237,4 @@ The default 2,000 replicates take ten times as long as these 200: at 4,200,000 r
 
 ## Where the code comes from
 
-The code is a copy of the study's in [`ranking/`](https://github.com/sHyanorn/uplift-checks/blob/main/ranking), so a later change there is not carried over. numpy's random generator does not promise the same stream across its versions, so c*, the standard errors, and V4 and the causalml versions on tied scores can differ between numpy versions by Monte Carlo error.
+The code is a copy of the study's in [`ranking/`](https://github.com/sHyanorn/uplift-checks/blob/main/ranking), so a later change there is not carried over. numpy's random generator does not promise the same stream across its versions, so the critical values, the standard errors, and V4 and the causalml versions on tied scores can differ between numpy versions by Monte Carlo error.

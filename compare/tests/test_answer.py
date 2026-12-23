@@ -38,11 +38,11 @@ TWO = {("A", "B"): 1}
 @pytest.mark.parametrize("models, line", [
     ({("A", "B"): 1}, "Model: A ranks people better than B (V3)."),
     ({("A", "B"): -1, ("A", "C"): 0, ("B", "C"): 1}, "Model: B ranks people better than A and C (V3)."),
-    ({("A", "B"): 0}, "Model: the test does not tell A and B apart (V3). A difference of 0.002 takes a test of about 37,000 people."),
+    ({("A", "B"): 0}, "Model: the test does not tell A and B apart (V3). This test finds a difference of 0.00384 in 80% of cases; the 0.002 measured here takes about 37,000 people, or more, as a measured difference tends to be too high."),
     ({("A", "B"): 0, ("A", "C"): 1, ("B", "C"): 1},
-     "Model: the test does not tell A and B apart (V3), and C ranks people worse. A difference of 0.002 takes a test of about 37,000 people."),
+     "Model: the test does not tell A and B apart (V3), and C ranks people worse. This test finds a difference of 0.00384 in 80% of cases; the 0.002 measured here takes about 37,000 people, or more, as a measured difference tends to be too high."),
     ({("A", "B"): 1, ("A", "C"): 0, ("B", "C"): -1},
-     "Model: the test does not tell A and C apart (V3), and B ranks people worse. A difference of 0.002 takes a test of about 37,000 people."),
+     "Model: the test does not tell A and C apart (V3), and B ranks people worse. This test finds a difference of 0.00384 in 80% of cases; the 0.002 measured here takes about 37,000 people, or more, as a measured difference tends to be too high."),
     ({("A", "B"): 1, ("A", "C"): 0, ("B", "C"): 1}, "Model: no model beats A, and the test does not tell it from C (V3)."),
 ])
 def test_the_model(models, line):
@@ -66,7 +66,10 @@ BEATS_BOTH, BEATS_NOBODY = (0.04, 1, 0.03, 1), (0.04, 1, 0.01, 0)
       "The top 10% by A pays too, and no row says which share is best."]),
     # a share beats nobody, and the test does not tell it from everybody
     ({("A", 0.5): BEATS_NOBODY}, (0.03, 0), "share", ("A", 0.5),
-     ["Share: treat the top 50% by A. It earns 40 [20, 60] more than treating nobody, and the test does not tell it from treating everybody: 10 [-20, 40]."]),
+     [("Share: treat the top 50% by A. It earns 40 [20, 60] more than treating nobody, and the test does not tell it from treating everybody: "
+       "10 [-20, 40]. The test shows that this share pays, and not that everybody does.")]),
+    ({("A", 0.5): (0.04, 1, 0.01, 0)}, (0.03, 1), "share", ("A", 0.5), " The test shows that both pay."),
+    ({("A", 0.5): (0.04, 1, 0.05, 0)}, (-0.01, -1), "share", ("A", 0.5), " The test shows that this share pays and that everybody loses."),
     # everybody pays and has the largest estimate of the plans that do, although a share that is not shown to pay has a larger one
     ({("A", 0.5): BEATS_NOBODY, ("A", 0.9): (0.06, 0, 0.01, 0)}, (0.05, 1), "everybody", ("everybody", 1.0),
      ["Share: treat everybody. No share that is shown to pay has a larger estimate."]),
@@ -87,14 +90,15 @@ def test_the_share_to_treat(shares, everybody, kind, plan, text):
     result = out(TWO, shares, everybody)
     said, picked = decide(result)
     assert (said, (picked["a"], picked["share"])) == (kind, plan)
-    assert text is None or lines(result)[3:] == text
+    assert text is None or (lines(result)[3].endswith(text) if isinstance(text, str) else lines(result)[3:] == text)
 
 
 def test_both_ways_on_when_no_share_is_shown_to_pay():
-    """The next test's size is that at which 80% find the largest estimate: 10,000 x (0.0384 / 0.02)^2."""
+    """This test finds 0.0384 in 80% of cases, and one that finds the largest estimate takes 10,000 x (0.0384 / 0.02)^2 people."""
     share, keep, treat = lines(out(TWO, {("A", 0.5): (0.02, 0, 0.01, 0)}, (0.01, 0)))[3:]
     assert share == "Share: no share is shown to pay. The largest estimate is that of the top 50% by A: 20 [-20, 60]. Two ways on:"
-    assert keep == "- keep what you do now and test about 37,000 people: 80% of such tests find a gain of 20, if there is one;"
+    assert keep == ("- keep what you do now and run a larger test. This one finds a gain of 38.4 in 80% of cases. For the smallest gain per person worth acting on, "
+                    "--detect gives the people it takes: about 37,000 for the 0.02 measured here, and more in truth, as the largest estimate tends to be too high;")
     assert treat.startswith("- or treat the top 50% by A. In simulated tests ")
     assert " of the cost of everybody, here " in treat and ", here" not in lines(out(TWO, {("A", 0.5): (0.02, 0, 0.01, 0)}, cost=0))[-1]
     # with a difference to detect the size is the one for it, for the model too
@@ -103,13 +107,14 @@ def test_both_ways_on_when_no_share_is_shown_to_pay():
     for p, n in ((planned["families"]["V3"]["pairs"][0], 500), (planned["top"]["against"]["pairs"][0], 90_100)):
         p["to detect"] = [{"difference": 0.01, "size": n}]
     said = lines(planned)
-    assert said[1].endswith("A difference of 0.01 takes a test of about 500 people.") and "about 91,000 people: 80% of such tests find a gain of 10, " in said[4]
+    assert said[1].endswith(" apart (V3). A test of about 500 people finds a difference of 0.01 in 80% of cases.")
+    assert said[4] == "- keep what you do now and test about 91,000 people, which finds a gain of 10 in 80% of cases;"
 
 
 def test_no_estimate_above_nobody():
     share, keep, treat = lines(out(TWO, {("A", 0.5): (-0.02, 0, 0.01, 0)}, (-0.03, 0)))[3:]
     assert share == "Share: no share is shown to pay. No estimate is above 0. Two ways on:"
-    assert keep.startswith("- keep what you do now and run a larger test, whose size --detect gives") and treat.startswith("- or treat nobody. ")
+    assert keep.endswith("worth acting on, --detect gives the people it takes;") and treat.startswith("- or treat nobody. ")
 
 
 def test_the_seeds_that_take_back_a_verdict_are_named():

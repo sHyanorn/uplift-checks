@@ -192,11 +192,11 @@ A         0.3042     0.3042     0.6448     0.6135     0.6095      1.941
 B         0.2683     0.2683     0.5578     0.5337     0.5347      1.768
 C       -0.07821   -0.07821    -0.1264    -0.1605    -0.1353    -0.3077
 ...
-V6: simultaneous 95% intervals over 3 pairs, c* = 2.363 below and 2.343 above
-pair   difference      SE     low   high  separated  seed rule     MDD  MDD_sim
-A - B     0.08702  0.1029  -0.156  0.328         no      holds   0.295   0.3294
-A - C      0.7712   0.162  0.3885  1.151      a > b      holds  0.4585   0.5188
-B - C      0.6842   0.169  0.2848   1.08      a > b      holds  0.4734   0.5414
+V6: simultaneous 95% intervals over 3 pairs, c* = 2.366 below and 2.347 above
+pair   difference      SE      low    high  separated  seed rule     MDD  MDD_sim
+A - B     0.08702  0.1029  -0.1563  0.3284         no      holds  0.2953   0.3298
+A - C      0.7712   0.162    0.388   1.151      a > b      holds  0.4591   0.5193
+B - C      0.6842   0.169   0.2843   1.081      a > b      holds  0.4739   0.5419
 ```
 
 The values are in units of the outcome. Under V6, A scores 0.77 above C, with the interval [0.39, 1.15], and is not separated from B.

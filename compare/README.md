@@ -72,24 +72,24 @@ Name shares with `--top` and the cost of treating one person with `--cost`, in u
 
 ```
 ...
-Treating each model's top share against treating nobody, worth 0 per row, and everybody, worth 0.007642: simultaneous 95% intervals over 30 differences, c* = 2.979 below and 2.959 above
+Treating each model's top share against treating nobody, worth 0 per row, and everybody, worth 0.007642: simultaneous 95% intervals over 30 differences, c* = 3.007 below and 2.987 above
 pair           share  difference        SE        low      high  separated  seed rule       MDD   MDD_sim  MDD at 1,000,000
-A - nobody       0.1     0.01155  0.002066   0.005398   0.01767      a > b      holds  0.005677  0.007891         0.0008029
-A - nobody       0.3     0.02707  0.003516     0.0166   0.03748      a > b      holds  0.009683   0.01343          0.001369
-A - nobody       0.5      0.0399  0.004511    0.02646   0.05325      a > b      holds   0.01246   0.01723          0.001762
-A - nobody       0.7     0.03159  0.005273    0.01588   0.04719      a > b      holds   0.01466   0.02014          0.002073
-A - nobody       0.9     0.01872  0.005937    0.00103   0.03629      a > b      holds    0.0166   0.02268          0.002347
-A - everybody    0.1    0.003911  0.005901   -0.01367   0.02137         no      holds   0.01642   0.02254          0.002323
-A - everybody    0.3     0.01943   0.00518   0.003997   0.03476      a > b      holds   0.01463   0.01978           0.00207
-A - everybody    0.5     0.03226  0.004326    0.01937   0.04506      a > b      holds   0.01222   0.01652          0.001728
-A - everybody    0.7     0.02395  0.003341      0.014   0.03384      a > b      holds  0.009404   0.01276           0.00133
-A - everybody    0.9     0.01108  0.001908   0.005395   0.01672      a > b      holds  0.005351  0.007286         0.0007567
+A - nobody       0.1     0.01155  0.002066   0.005341   0.01773      a > b      holds  0.005792  0.007948         0.0008191
+A - nobody       0.3     0.02707  0.003516     0.0165   0.03758      a > b      holds  0.009819   0.01353          0.001389
+A - nobody       0.5      0.0399  0.004511    0.02634   0.05338      a > b      holds   0.01257   0.01735          0.001778
+A - nobody       0.7     0.03159  0.005273    0.01574   0.04735      a > b      holds   0.01473   0.02029          0.002084
+A - nobody       0.9     0.01872  0.005937  0.0008665   0.03646      a > b      holds   0.01665   0.02284          0.002355
+A - everybody    0.1    0.003911  0.005901   -0.01383   0.02154         no      holds   0.01647    0.0227           0.00233
+A - everybody    0.3     0.01943   0.00518   0.003855   0.03491      a > b      holds   0.01467   0.01993          0.002075
+A - everybody    0.5     0.03226  0.004326    0.01925   0.04518      a > b      holds   0.01224   0.01664          0.001731
+A - everybody    0.7     0.02395  0.003341     0.0139   0.03393      a > b      holds  0.009411   0.01285          0.001331
+A - everybody    0.9     0.01108  0.001908   0.005342   0.01678      a > b      holds  0.005352  0.007338         0.0007569
 ...
 ```
 
-- Treat about half: per person of the test set and after the cost, the top half by A's scores earns 0.040 [0.026, 0.053] more than treating nobody and 0.032 [0.019, 0.045] more than treating everybody. Against nobody that is 39.9 purchases per 1,000 people, with the interval [26.5, 53.2].
+- Treat about half: per person of the test set and after the cost, the top half by A's scores earns 0.040 [0.026, 0.053] more than treating nobody and 0.032 [0.019, 0.045] more than treating everybody. Against nobody that is 39.9 purchases per 1,000 people, with the interval [26.3, 53.4].
 - The shares 0.3, 0.7 and 0.9 also beat both. No interval compares two shares, so the table does not say that 0.5 is better than its neighbours.
-- At 0.1 the interval against everybody is [-0.014, 0.021]: the data do not tell a tenth from everybody.
+- At 0.1 the interval against everybody is [-0.014, 0.022]: the data do not tell a tenth from everybody.
 - Act on a share only if its row against nobody says `a > b`. In 1,000 simulated trials in which the treatment did nothing and cost money, the largest of 15 values was above 0 in 70.0% for revenue and 20.8% for visits, and some interval lay on the wrong side of 0 in 0.6% and 0.0%.
 
 The intervals hold for every model, share and comparison at once, since you choose after seeing all of them ([D025](https://github.com/sHyanorn/uplift-checks/blob/main/DECISIONS.md)), except in a row that is `few`.

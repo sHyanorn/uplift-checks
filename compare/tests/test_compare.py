@@ -68,54 +68,62 @@ def slow_quantile(values):
 
 
 def slow_draws(sides, rest, gain, w, e, groups, draws, seed):
-    """draws.draw() row by row: the standard error of each difference, and each difference over its own in each draw. `sides`: for
-    each difference, the part of each row that the first side treats less that of the second."""
-    rows = range(len(w))
-    whole = all(len({w[i] for i in rows if groups[i] == g}) == 1 for g in set(groups))
-    of_unit = [[i for i in rows if groups[i] == g] for g in sorted(set(groups))]
-    if not whole:
-        of_unit = [[i] for unit in of_unit for i in unit]
-    blocks = [of_unit[at:at + draws_module.BLOCK] for at in range(0, len(of_unit), draws_module.BLOCK)]
-    level = [sum(a[i] * gain[i] for i in rows) / len(w) for a in sides]
+    """draws.draw() row by row, from the text of D029: the standard error of each difference, and each difference over its own in each
+    draw. `sides`: for each difference, the part of each row that the first side treats less that of the second."""
+    rows, block, held = range(len(w)), draws_module.BLOCK, draws_module.HELD
+    of_group = [[i for i in rows if groups[i] == g] for g in sorted(set(groups))]
+    whole = [group for group in of_group if len({w[i] for i in group}) == len({e[i] for i in group}) == 1]
+    single = [group for group in of_group if group not in whole]
+
+    # The units drawn in turn: as many groups as a whole as a block holds, then the rows of as many of the others, all of one size
+    turns = [[whole[at:at + block]] for at in range(0, len(whole), block)]
+    for size in sorted({len(group) for group in single}):
+        of_size, step = [group for group in single if len(group) == size], max(1, block // max(size, 2 * len(sides) + 2))
+        for some in (of_size[at:at + step] for at in range(0, len(of_size), step)):
+            turns.append([[[i] for group in some for i in group[low:low + block]] for low in range(0, size, block)])
+    rng, treated = np.random.default_rng([20261115, 5, seed]), np.empty((draws, len(w)), int)
+    for turn in turns:
+        for at in range(0, draws, held):
+            for units in turn:
+                uniform = rng.random((min(held, draws - at), len(units)), dtype=np.float32)
+                for unit, u in zip(units, uniform.T):
+                    treated[at:at + held, unit] = (u < e[unit[0]])[:, None]
 
     def one(a, treated):
-        """The two weighted means and each row's part of the error of their difference."""
+        """The difference of the two weighted means and each row's part of its error."""
         size = {arm: sum(1 / (e[i] if arm else 1 - e[i]) for i in rows if treated[i] == arm) for arm in (0, 1)}
         mean = {arm: sum(a[i] * rest[i] / (e[i] if arm else 1 - e[i]) for i in rows if treated[i] == arm) / size[arm] for arm in (0, 1)}
-        part = [(a[i] * rest[i] - mean[1]) / e[i] / size[1] if treated[i] else (mean[0] - a[i] * rest[i]) / (1 - e[i]) / size[0] for i in rows]
+        part = [(a[i] * rest[i] - mean[1]) / e[i] / size[1] if treated[i] else (mean[0] - a[i] * rest[i]) / (1 - e[i]) / size[0]
+                for i in rows]
         return mean[1] - mean[0], part
 
-    gains = [[(a[i] * gain[i] - m) / len(w) for i in rows] for a, m in zip(sides, level)]
-    se = [math.sqrt(sum(sum(own + g for i, (own, g) in enumerate(zip(one(a, w)[1], more)) if groups[i] == k)**2 for k in set(groups)))
-          for a, more in zip(sides, gains)]
-    rng = np.random.default_rng([20261115, 5, seed])
-    uniform = np.hstack([rng.random((draws, len(block)), dtype=np.float32) for block in blocks])
+    square = lambda part: sum(sum(part[i] for i in group)**2 for group in of_group)
+    se = []
+    for a in sides:
+        level = sum(a[i] * gain[i] for i in rows) / len(w)
+        se.append(math.sqrt(square([own + (a[i] * gain[i] - level) / len(w) for i, own in enumerate(one(a, w)[1])])))
     t = []
-    for u in uniform:
-        treated = [0] * len(w)
-        for unit, x in zip(of_unit, u):
-            for i in unit:
-                treated[i] = int(x < e[unit[0]])
-        t.append([])
-        if len(set(treated)) == 1:  # a draw without one of the arms
-            t[-1] = [0.0] * len(sides)
+    for draw in treated.tolist():
+        if len(set(draw)) == 1:  # one of the arms is empty
+            t.append([0.0] * len(sides))
             continue
-        for a, more in zip(sides, gains):
-            d, part = one(a, treated)
-            square = sum(sum(part[i] for i in unit)**2 + sum(more[i] for i in unit)**2 for unit in of_unit)
-            t[-1].append(d / math.sqrt(square) if square > 1e-20 else 0.0)  # no verdict without a standard error, as in the data
+        parts = [one(a, draw) for a in sides]
+        t.append([d / math.sqrt(square(part)) if square(part) > 1e-20 else 0.0 for d, part in parts])  # no verdict without a standard error
     return se, t
 
 
-@pytest.mark.parametrize("design", ["one share", "propensity", "groups", "groups in two arms"])
+@pytest.mark.parametrize("design", ["one share", "propensity", "groups", "groups, propensity", "rows of groups",
+                                    "rows of groups, propensity"])
 def test_the_critical_values_are_those_of_new_draws_written_out(design, monkeypatch):
     """Skewed amounts, a small control group, three models and two shares, one with a tie at the cut. Each family's two critical
     values, the standard errors at the shares, the intervals and the detectable differences against the draws row by row."""
     monkeypatch.setattr(draws_module, "BLOCK", 16)
     r = np.random.default_rng(8)
     n, person = 80, r.permutation(np.repeat(np.arange(40), r.permutation([1, 2, 2, 3] * 10)))
-    e = np.where(r.random(n) < 0.5, 0.6, 0.9) if design == "propensity" else np.full(n, 0.8)
-    w = ((r.random(40) < 0.6)[person] if design == "groups" else r.random(n) < e).astype(int)
+    e = np.where(r.random(n) < 0.5, 0.6, 0.9) if "propensity" in design else np.full(n, 0.8)
+    if design == "groups, propensity":
+        e = e[person]
+    w = ((r.random(40) < 0.6)[person] if design.startswith("groups") else r.random(n) < e).astype(int)
     data = pd.DataFrame({"w": w, "y": r.lognormal(0, 1, n), "mu0": r.random(n), "mu1": r.random(n) + 0.2, "a": r.normal(size=n),
                          "b": r.integers(0, 6, n).astype(float), "c": r.normal(size=n), "e": e, "person": person})
     options = ({"group": "person"} if "groups" in design else {}) | ({} if "one share" in design else {"propensity": "e"})
@@ -374,7 +382,7 @@ def test_a_tie_between_the_data_and_the_draws_is_no_verdict():
 @pytest.mark.parametrize("by_row", [True, False])
 def test_a_few_large_groups_are_drawn_a_block_at_a_time(by_row, monkeypatch):
     """Four groups that each hold several blocks of rows, treated by row or as a whole, against the draws row by row; and on 200 times
-    the rows the draws hold what a block needs, 9 MB by row and 2 as a whole, where all rows at once need 81 and 9."""
+    the rows the draws hold what a block needs, 4 MB by row and 2 as a whole, where all rows and draws at once need 35 and 7."""
     def inputs(n):
         r = np.random.default_rng(2)
         groups = r.integers(0, 4, n)
@@ -394,7 +402,67 @@ def test_a_few_large_groups_are_drawn_a_block_at_a_time(by_row, monkeypatch):
     draws_module.draw(lambda rows: parts[:, rows], 2, y, y, gain, w, e, groups, 200, 1)
     peak = tracemalloc.get_traced_memory()[1]
     tracemalloc.stop()
-    assert peak < (12e6 if by_row else 4e6), peak
+    assert peak < (6e6 if by_row else 4e6), peak
+
+
+def test_the_predicted_effects_are_in_the_standard_error_of_the_data_and_in_no_draw():
+    """A new draw of the treatments leaves the rows and their predictions as they are."""
+    r = np.random.default_rng(3)
+    parts, y, gain, w = r.choice([-1.0, 0, 1], (3, 400)), r.normal(size=400), 3 * r.normal(size=400), r.integers(0, 2, 400)
+    call = lambda gain: draws_module.draw(lambda rows: parts[:, rows], 3, y, y, gain, w, np.full(400, 0.5), np.arange(400), 100, 1)
+    (se, *_, t), (se_without, *_, t_without) = call(gain), call(0 * gain)
+    assert np.all(se > 1.3 * se_without)
+    np.testing.assert_array_equal(t, t_without)
+
+
+def stores(by_row=False, seed=2):
+    """No effect. 12 stores of 25 rows, each with a level of its own, treated by row or as a whole but for one row."""
+    r = np.random.default_rng(seed)
+    store = np.repeat(np.arange(12), 25)
+    w = r.integers(0, 2, 300) if by_row else (store % 2 + (np.arange(300) == 7)) % 2
+    return pd.DataFrame({"w": w, "y": 3 * r.normal(size=12)[store] + r.normal(size=300), "a": r.normal(size=300), "constant": 0,
+                         "store": store, "e": 0.5})
+
+
+def values_of(data, **options):
+    """The critical values of the top half against nobody and everybody, from 4,000 draws."""
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(draws_module, "DRAWS", 200)
+        return compare(data, "w", "y", {"a": "a", "constant": "constant"}, replicates=20, propensity="e", primary="V3", top=[0.5],
+                       **{"group": "store"} | options)["top"]["against"]["c"]
+
+
+@pytest.mark.parametrize("by_row", [True, False])
+def test_a_draw_has_the_standard_error_of_its_groups(by_row):
+    """Over the standard error of 300 rows a draw is close to normal, and over that of 12 stores it has the tails of a t with 11 degrees
+    of freedom, also when one of the stores has a row in the other arm."""
+    data = stores(by_row)
+    assert min(values_of(data)) > 1.1 * max(values_of(data, group=None))
+
+
+@pytest.mark.parametrize("design", ["a whole", "rows", "rows with probabilities of their own"])
+def test_the_order_of_the_rows_changes_nothing(design):
+    """Stores as a whole with a probability each, and rows of stores, some of which lie in one arm by chance."""
+    data = stores(by_row=design != "a whole")
+    if design == "a whole":
+        data["w"], data["e"] = data["store"] % 2, data["store"].map(lambda k: [0.2, 0.5, 0.8][k % 3])
+    else:
+        data.loc[data["store"] < 6, "w"] = data["store"] % 2
+        data["e"] = np.where(np.arange(300) % 25 < 3, 0.1, 0.5) if "own" in design else 0.5
+    assert values_of(data) == pytest.approx(values_of(data[::-1]), rel=0.1)
+
+
+def test_a_group_treated_as_a_whole_needs_one_probability():
+    """The first row of the store has 0.05 and its other rows 0.5: drawn with one of the two, the store would rarely be treated."""
+    data = stores().assign(w=lambda d: d["store"] % 2, store=lambda d: "store " + d["store"].astype(str))
+    assert values_of(data)[0] > 0
+    data.loc[100, "e"] = 0.05
+    for rows, name in ((data, "'store 4'"), (data[::-1], "'store 4'"), (data.assign(store=np.repeat(np.arange(12), 25)), "4")):
+        with pytest.raises(ValueError, match=f"group {name} of column 'store' needs one probability of treatment, and its rows have from "
+                                             "0.05 to 0.5 in propensity column 'e': no group has treated and control rows"):
+            values_of(rows)
+    data.loc[0, "w"] = 1 - data.loc[0, "w"]  # rows treated on their own may each have a probability
+    assert values_of(data)[0] > 0
 
 
 @pytest.mark.filterwarnings("error")

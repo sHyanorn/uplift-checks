@@ -13,7 +13,7 @@ from importlib import metadata
 import numpy as np
 import pandas as pd
 
-from . import draws, resample
+from . import checks, draws, resample
 from .metrics import LIBRARY, OWN
 
 try:
@@ -107,6 +107,21 @@ def _first_other(first, index):
     return f"the first is {value} in row {index[first['row']]}"
 
 
+def _strata(data, name, w):
+    """The treated share of the part of the test that each row lies in, and that of each part by its value of the column."""
+    values = _column(data, name, "strata")
+    code, parts = pd.factorize(values)
+    if (code < 0).any():
+        _refuse(values, code < 0, "strata", name, "a value")
+    share = np.bincount(code, w) / np.bincount(code)
+    if (one := np.isin(share, (0, 1))).any():
+        k = int(np.argmax(one))
+        raise ValueError(f"{one.sum():,} of the {len(parts):,} values of strata column {name!r} have rows of one group only, such as {_shown(parts[k])} with "
+                         f"{'treated' if share[k] else 'control'} rows only, so nothing there can be compared: leave out these rows, or name "
+                         "a column with larger parts")
+    return share[code], {str(v): float(x) for v, x in zip(parts, share)}
+
+
 def _groups(data, name):
     """Resampling groups numbered by their first row, as the study numbers groups of identical rows."""
     if name is None:
@@ -131,7 +146,7 @@ def _share(value):
 
 
 def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, sizes=(), replicates=REPLICATES,
-            seed=0, processes=1, propensity=None, primary=None, top=(), cost=0):
+            seed=0, processes=1, propensity=None, primary=None, top=(), cost=0, strata=None):
     """Compare uplift models on one randomised test set.
 
     `data`: a pandas DataFrame, one row per test row. `treatment`: name of a 0/1 column. `outcome`: name of a 0/1
@@ -160,7 +175,10 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
     differences from treating nobody and from treating everybody at every share, whose last is everybody less nobody. The two critical values of a family, `c`, one for
     the lower ends of its intervals and one for the upper ends, come from new draws of the treatments (DECISIONS.md D029). A
     difference that no outcome decides, or whose standard error is 0, is `few`: it gets no verdict and no interval, and its family a
-    `note`.
+    `note`. `strata`: optional column of the parts of the test, such as
+    the week or the country, that each had a treated share of its own, which then is the probability of treatment of its rows (D034).
+    The output's `notes` say what in the data can make the verdicts wrong. compare() stops when
+    rows with the same scores were treated alike, as those of one customer are, and `group` is not given (D033).
     """
     names = list(models)
     if len(names) < 2:
@@ -177,6 +195,8 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
     if primary is not None and primary not in OWN:
         raise ValueError(f"primary must be one of {', '.join(OWN)}; got {primary!r}")
     replicates, seed, processes = _whole(replicates, "replicates", 2), _whole(seed, "seed", 0), _whole(processes, "processes", 1)
+    if propensity is not None and strata is not None:
+        raise ValueError("give the propensity or the strata, not both: with strata the probability of a row is the treated share of its part")
     sizes = [_whole(s, "a planned test size", 1) for s in sizes]
     if np.ndim(top) != 1:
         raise TypeError(f"top takes a list of shares, such as [0.1]; got {top!r}")
@@ -218,31 +238,52 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
             raise ValueError(f"the outcome predictions, mu0 column {mu0!r} and mu1 column {mu1!r}, equal outcome column {outcome!r} in every "
                              "row, so they were made from it and leave no error to judge a difference by; give the predictions of models "
                              "fitted on other data")
-    e = None if propensity is None else _number(
-        data, propensity, "propensity", "a number above 0 and below 1", lambda x: (x > 0) & (x < 1))
+    e, by_part = None, None
+    if propensity is not None:
+        e = _number(data, propensity, "propensity", "a number above 0 and below 1", lambda x: (x > 0) & (x < 1))
+    if strata is not None:
+        e, by_part = _strata(data, strata, w)
     groups = _groups(data, group)
     n_groups = int(groups.max()) + 1
     if n_groups < 2:
         raise ValueError(f"at least two resampling groups are needed; got {n_groups}")
     if e is not None and draws.alike(w, groups).all() and not (one := draws.alike(e, groups)).all():
         of = groups == np.argmin(one)
-        raise ValueError(f"group {_shown(data[group].iloc[int(np.argmax(of))])} of column {group!r} needs one probability of treatment, "
+        label = _shown(data[group].iloc[int(np.argmax(of))])
+        if strata is not None:
+            raise ValueError(f"group {label} of column {group!r} has rows in several parts of strata column {strata!r}, and no group has treated and "
+                             "control rows, so the groups are taken to have been treated as a whole: name as strata a column with one value "
+                             "for each group, such as the week in which it was assigned; if each row was treated on its own, leave out the group")
+        raise ValueError(f"group {label} of column {group!r} needs one probability of treatment, "
                          f"and its rows have from {e[of].min()} to {e[of].max()} in propensity column {propensity!r}: no group has treated "
                          "and control rows, so the groups are taken to have been treated as a whole; if each row was treated on its own, "
                          "leave out the group")
+    chance = np.full(len(w), w.mean()) if e is None else e
+    named = {treatment, outcome, mu0, mu1, group, propensity, strata, *(c for cs in columns.values() for c in cs)}
+    uneven = checks.drifts(data, named, w, chance, groups)
+    notes = [f"{text}. If the share was set by that column, name it as the strata (--strata), as the verdicts can be wrong without it. If the "
+             "treatment changed the column, leave it as it is" for text in uneven]
+    if group is None:
+        same, stop = checks.repeated(data, [x for of in scores.values() for x in of] + ([] if mu0 is None else [m0, m1]), w, chance)
+        if stop:
+            raise ValueError(f"{same}. If each row was treated on its own, give as the group a column with another label in every row")
+        notes += [same] if same else []
     level = SHARE_LEVEL / len(names)
-    for m in names if e is None else []:
-        shares, p = resample.share_test(scores[m][0], w, groups)
-        if np.isnan(p):
+    for m in names if propensity is None else []:
+        shares, p = resample.share_test(scores[m][0], w, groups, *([] if e is None else [e]))
+        if np.isnan(p) and e is None:
             raise ValueError(f"model {m}'s score falls in {len(shares)} deciles and the rows in {n_groups} resampling groups, "
                              "too few to test whether the treated share is the same in every decile, which needs at least "
                              "as many groups as deciles; every version assumes that each row had the same probability of "
                              "treatment, so give each row's probability as the propensity column")
         if p < level:
             raise ValueError(f"the treated share differs between deciles of model {m}'s score (p = {p:.2g} < {level:.2g}): "
-                             f"{', '.join(f'{x:.3f}' for x in shares)} from the highest scores to the lowest; every version "
-                             "assumes that each row had the same probability of treatment, so give each row's probability "
-                             "as the propensity column")
+                             f"{', '.join(f'{x:.3f}' for x in shares)} from the highest scores to the lowest. "
+                             + ("" if group else "Does one customer have several rows? Then name the column that holds the customer as the group "
+                                "(--group). ")
+                             + f"Did the share differ between weeks, campaigns or countries? Then name {'that' if e is None else 'another'} column as "
+                             f"the strata (--strata){''.join(f'; {text}' for text in uneven)}. Did each row have a probability of its own? Then give it "
+                             "as the propensity (--propensity)")
 
     k = counts[names[0]]
     reported = [v for v in own if primary in (None, v)]
@@ -273,6 +314,8 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
     if library_versions:
         lib = {m: libraries.library_versions(scores[m][0], w, y, perm, library) for m in names}
         out["values"] |= {v: {m: lib[m][v] for m in names} for v in library}
+    if by_part:
+        out["strata"] = by_part
     if left_out:
         out["left out"] = {v: reason for v, reason in left_out.items() if v in OWN or library_versions}
         out["first value other than 0 and 1"] = first
@@ -300,7 +343,6 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
 
     i, j = np.array(pairs).T
     labels = [{"a": names[a], "b": names[b]} for a, b in pairs]
-    chance = np.full(len(w), w.mean()) if e is None else e
     placed = [[draws.Placed(scores[m][s]) for m in names] for s in range(k if top else 1)]
     drawn = lambda weights, count, rest, gain: draws.draw(weights, count, y, rest, gain, w, chance, groups,
                                                           draws.DRAWS * replicates, seed)
@@ -341,4 +383,5 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
         out["top"] |= family(*of(slice(cut)), [label | {"share": share} for share in top for label in labels])
         out["top"]["against"] = family(*of(slice(cut, None)), [{"a": m, "b": b, "share": share} for m in names for b in REFERENCES
                                                               for share in top] + [{"a": "everybody", "b": "nobody", "share": 1.0}])
+    out["notes"] = notes
     return out

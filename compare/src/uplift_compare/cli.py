@@ -31,7 +31,10 @@ def parser():
                    help="a model's score columns, seed 0 first; repeat for each model")
     p.add_argument("--mu0", metavar="COLUMN", help="predicted outcome under control (with --mu1)")
     p.add_argument("--mu1", metavar="COLUMN", help="predicted outcome under treatment (with --mu0)")
-    p.add_argument("--group", metavar="COLUMN", help="resampling-group labels; default: each row its own group")
+    p.add_argument("--group", metavar="COLUMN",
+                   help="the customer, or another label that rows share which depend on each other; default: each row its own group")
+    p.add_argument("--strata", metavar="COLUMN",
+                   help="the week, campaign or country, if each had a treated share of its own, which is taken from the rows")
     p.add_argument("--propensity", metavar="COLUMN",
                    help="each row's probability of treatment; default: the same for every row, which is checked")
     p.add_argument("--primary", choices=OWN,
@@ -85,6 +88,7 @@ def table(out, index=None):
         lines += pairs("Treating each model's top share against treating nobody, worth 0 per row, and everybody, worth "
                        f"{number(t['everybody'])}: simultaneous 95% intervals over {len(t['against']['pairs'])} differences",
                        t["against"], share=True)
+    lines += ["", *(f"Note: {text}." for text in out["notes"])] if out["notes"] else []
     return "\n".join(lines)
 
 
@@ -131,7 +135,7 @@ def main(argv=None):
     if len(models) < len(args.model):
         p.error("a model name is given twice")
     needed = [args.treatment, args.outcome, *(c for _, cs in args.model for c in cs)]
-    needed += [c for c in (args.mu0, args.mu1, args.group, args.propensity) if c is not None]
+    needed += [c for c in (args.mu0, args.mu1, args.group, args.strata, args.propensity) if c is not None]
     if not os.path.isfile(args.data):
         p.error(f"{args.data} is not a file")
     header = read(p, args.data, nrows=0).columns
@@ -150,7 +154,7 @@ def main(argv=None):
     log.setLevel(logging.INFO)
     try:
         out = compare(data, args.treatment, args.outcome, models, args.mu0, args.mu1, args.group, args.size,
-                      args.replicates, args.seed, args.processes, args.propensity, args.primary, args.top, args.cost)
+                      args.replicates, args.seed, args.processes, args.propensity, args.primary, args.top, args.cost, args.strata)
     except ValueError as error:
         p.error(str(error))
     finally:

@@ -327,8 +327,9 @@ def f_tail(f, d1, d2):
     return 1.0 if f <= 0 else 0.0 if f == math.inf else incomplete_beta(d2 / (d2 + d1 * f), d2 / 2, d1 / 2)
 
 
-def share_test(score, w, group):
-    """The treated share in each decile of the score, largest scores first, and the p-value of a test that they are equal.
+def share_test(score, w, group, e=None):
+    """The treated share in each decile of the score, largest scores first, and the p-value of a test that they are equal, or
+    with `e` that in each decile the rows with their probabilities of treatment `e` were treated as often as these say.
 
     A tie block falls in the decile of its middle row; deciles left empty by ties are dropped. Wald test of
     equal shares whose covariance takes the resampling groups as independent units (cluster-robust), so that
@@ -348,7 +349,7 @@ def share_test(score, w, group):
         return shares, 1.0
     if groups < d:
         return shares, math.nan
-    r = w - w.mean()
+    r = w - (w.mean() if e is None else e)
     outer = np.empty((d, d))  # sum over groups of t t', t the group's sums of r in each decile
     for j in range(d):
         t = np.bincount(group, weights=np.where(decile == j, r, 0.0))

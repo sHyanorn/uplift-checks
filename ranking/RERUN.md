@@ -1,5 +1,21 @@
 # How to rerun
 
+You need:
+
+- Linux on x86-64, Python 3.13 and uv 0.11.32;
+- a full clone, as the read refuses a history without the registration commit, whose remote `origin` is a repository you can push to, with a `main` branch;
+- 15 GiB of memory, as in the container of Section 11. Criteo ran on 11.68 GiB with 3 GiB of swap (amendment 11) and with the thread settings of amendment 12;
+- disk for the downloads and the environment, and up to 25 GB per dataset for the frozen models, above which `block` stops.
+
+Install the environment and run the tests, from `ranking/`:
+
+```
+uv sync --locked --group test
+uv run --no-sync pytest -q
+```
+
+Each stage first checks Python and the package versions of Section 12, and stops on any other version before it downloads data, fits a model or reads a test row. "Section" means a section of [`PREREGISTRATION.md`](PREREGISTRATION.md).
+
 Each dataset (`criteo`, `lazada` or `hillstrom`) then runs in four steps, each a command `uv run --no-sync python -m uplift_ranking.run ...` in `ranking/`. Commit and push each step's files to the main branch before the next step: the next step refuses uncommitted files, and `block` and `go` also refuse a HEAD that is not on the remote's main branch (Section 11).
 
 1. `search DATASET` downloads the file, checks it against Section 2 (checksums, counts, means) and runs every search trial without a record in `records/trials.jsonl`; `--model NAME` (repeatable, quoted for `"causal forest"`) limits it to the named models. On Hillstrom it also writes `records/hillstrom-roles.json`, as Section 2.1 leaves those counts to the first run; `block` and the read stop unless that file is committed.
@@ -25,3 +41,8 @@ The registration file never changes once committed; an amendment is a commit sta
 | `records/reads.jsonl` | Read entries: dataset, time, commit, manifest hash, token hash, whether the entry reruns a read, whether it is a second read, and the rehearsal's peak memory |
 | `results/` | Aggregate outputs of each dry run and test read |
 | `AMENDMENTS.md` | Amendments and interrupted test reads |
+
+## Limits of the code
+
+- The test rows are sealed by convention: in the code only `go` opens them, but nothing stops another program from reading the downloaded files. The stop checks of Section 2 use counts and means of the whole file, test rows included, and the mean printed when a check fails is that of the whole file.
+- No tolerance is set for floating-point differences between machines (Section 11). HiGHS, the solver of the three-arm choice, uses its default thread count, so its solve times vary.

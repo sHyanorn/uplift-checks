@@ -276,4 +276,4 @@ Seconds per half-sample at 1,000,000 rows and two models, in one process on an I
 
 ## Where the code comes from
 
-The code is a copy of the study's in [`ranking/`](https://github.com/sHyanorn/uplift-checks/blob/main/ranking), so a later change there is not carried over. numpy's random generator does not promise the same stream across its versions, so the critical values, the standard errors, and V4 and the causalml versions on tied scores can differ between numpy versions by Monte Carlo error.
+The code is a copy of the study's in [`ranking/`](https://github.com/sHyanorn/uplift-checks/blob/main/ranking), so a later change there is not carried over. The package was added after the study's test sets were read and enters none of its results. The second study, on EFIN, computes its statistics with version 0.2.0 ([Section 6](https://github.com/sHyanorn/uplift-checks/blob/main/efin/PREREGISTRATION.md) of its registration). numpy's random generator does not promise the same stream across its versions, so the critical values, the standard errors, and V4 and the causalml versions on tied scores can differ between numpy versions by Monte Carlo error.

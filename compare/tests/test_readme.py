@@ -164,7 +164,7 @@ def test_the_checks_give_the_numbers_of_their_records():
     assert alone["V3"] == alone["V6"] and (alone["V5"], alone["V11"]) == (min(others), max(others))
     gives(paragraph(CHECKS, "- Separations by chance"),
           [alone["V3"], *(100 * x for x in null["band"]), min(others), max(others), any_version], PERCENT)
-    gives(paragraph(FILE, "`--primary` names"), [any_version, min(alone.values()), max(alone.values())], PERCENT)
+    assert "you find more differences that are only chance" in paragraph(FILE, "`--primary` names") and any_version > max(alone.values())
     ratios = [x for v in OWN for x in ratio["mean SE / SD of the difference"][v]]
     gives(paragraph(CHECKS, "- Standard errors"), [min(ratios), max(ratios), *ratio["band"]])
 
@@ -234,7 +234,7 @@ def test_the_check_of_the_intervals_gives_the_numbers_of_its_record():
     assert sum(c["kind"] == "right" for c in cells) == 49
     gives(paragraph(CHECKS, "- Right verdicts").replace("80% to 95%", "").replace("50% of", ""),
           [kept(("purchase", "amount", "profit"), sum(designs, ())), *beside, old_wrong(small), old_wrong(two), ours(small), ours(two)], PERCENT)
-    gives(paragraph(LIMITS, "- In 96 kinds").replace("80% to 95%", ""), [wrong[-1][0], half], PERCENT)
+    gives(paragraph(LIMITS, "- In 96 kinds"), [wrong[-1][0]], PERCENT)
 
     shares = [c["counts"][f"{t} covered"] / 10 for c in covered for t in ("against", "models")]
     margin = {v: covered[-1]["counts"][f"{v} covered"] / 10 for v in OWN if f"{v} covered" in covered[-1]["counts"]}
@@ -294,7 +294,8 @@ def test_the_sizes_the_customers_and_the_strata_have_the_numbers_of_their_record
     files = {kind: sum(c["trials"] for c in of["cells"] if c["kind"] == kind) for kind in ("one by one", "as a whole", "a part of the rows")}
     assert [f"{n:,}" for n in files.values()] == re.findall(r"[\d,]+(?= files (?:whose rows|with customers|with 2%))", paragraph(CHECKS, "- Customers and copies"))
     gives(paragraph(CHECKS, "- Customers and copies"), [5, 95, 2, 90, *harm, 5, 15], PERCENT)
-    gives(next(line for line in FILE.splitlines() if line.startswith("| `--group`")), harm, PERCENT)
+    line = next(line for line in FILE.splitlines() if line.startswith("| `--group`"))
+    assert "more than doubled the wrong verdicts" in line and harm[0] > 2 * harm[1]
 
     checks = {name: record(f"simulation/{name}.json")["cells"] for name in ("columns", "drift")}
     count = lambda cells, key, kind: (sum(c[key] for c in cells if c["kind"] == kind), sum(c["trials"] for c in cells if c["kind"] == kind))
@@ -313,7 +314,7 @@ def test_the_sizes_the_customers_and_the_strata_have_the_numbers_of_their_record
     right = [sum(c["right"] for c in way(name, True)) for name in ("strata", "true probability")]
     gives(paragraph(CHECKS, "- Parts with").replace("20%, 40%, 60% and 80%", ""),
           [table, 100 * of["bound"], max(with_it), min(without), max(without), 100 * right[0] / right[1]], PERCENT)
-    gives(next(line for line in FILE.splitlines() if line.startswith("| `--strata`")), [max(without), max(with_it)], PERCENT)
+    gives(next(line for line in FILE.splitlines() if line.startswith("| `--strata`")), [max(without)], PERCENT)
     gives(paragraph(CHANGES, "- **Test in weeks"), [max(without), max(with_it)], PERCENT)
 
 

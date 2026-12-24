@@ -22,7 +22,7 @@ The top 10%, 30%, 70% and 90% by A pay too, and no row says which share is best.
 
 - `Model` compares the models by V3, the area between a model's Qini curve and that of ranking at random: 0 is no better than random, and larger is better.
 - `Everybody` and `Share` say whom it pays to treat and what that earns: the 95% interval, then the estimate. The intervals of a table hold for all its rows at once, so you can pick a row after seeing all of them.
-- Plan with the interval. The estimate of a share that is named because it is the largest runs high. In simulated tests of 20,000 people it was on average 7% to 38% above the true gain when the outcome was a visit, and 2.3 to 3.0 times the true gain when it was revenue ([check](https://github.com/sHyanorn/uplift-checks/blob/main/compare/docs/reference.md#checks)).
+- Plan with the interval. The named share has the largest estimate, so that estimate is too high on average. In simulated tests of 20,000 people it was 7% to 38% above the true gain when the outcome was a visit, and 2.3 to 3.0 times the true gain when it was revenue ([check](https://github.com/sHyanorn/uplift-checks/blob/main/compare/docs/reference.md#checks)).
 - When the test does not tell two things apart, it does not show that they are equal.
 
 Every number in the answer stands in the tables above it, which begin with
@@ -72,13 +72,13 @@ A header row and one row per person:
 | `--outcome` | 0 or 1, or [any number](https://github.com/sHyanorn/uplift-checks/blob/main/compare/docs/reference.md#real-valued-outcomes), such as spend, in every row |
 | `--model NAME=COL[,COL...]` | the model's scores, larger for those to treat first, in one column per training seed. A verdict needs the same sign in all of them |
 | `--group` | the customer, when one has several rows. Leaving it out more than doubled the wrong verdicts in simulated tests |
-| `--strata` | the week, campaign or country, set before anybody was treated, when each had a treated share of its own. Without it, a verdict on a share was wrong in up to 56.3% of such simulated tests |
+| `--strata` | the week, campaign or country, set before anybody was treated, when each had a treated share of its own. If both the week and the country had one, join them into one column. Without it, a verdict on a share was wrong in up to 56.3% of such simulated tests |
 | `--propensity` | each person's probability of treatment, when neither of these gives it |
 | `--mu0`, `--mu1` | optional: the outcome predicted without and with treatment by models fitted on other data, which can narrow the intervals of `--top` |
 
 The command stops when rows with the same scores were treated alike, as those of one customer are, and when the treated share follows a score. Chance alone does the second in about 1 of 200 sound files: if you know the probability with which each person was treated, give it in a column as `--propensity`.
 
-The answer begins with `Check first` when some rows repeat others, and when the treated share differs by 10 points or more between the values of a column, such as the week. In the second case it calls each verdict in doubt, as without `--strata` it can be wrong.
+The answer begins with `Check first` when some rows repeat others, and when the treated share differs by 10 points or more between the values of a column, such as the week. In the second case it calls each verdict in doubt. If that column was set before anybody was treated, name it as `--strata`. If it was filled in later, such as the number of orders, ignore the line: as `--strata` it can make the verdicts wrong.
 
 `--primary` names the statistic, one of [eight versions](https://github.com/sHyanorn/uplift-checks/blob/main/compare/docs/reference.md#versions). Choose it before you see the results: if you look at all eight and pick one, you find more differences that are only chance. If no version was named before the run, read V3.
 

@@ -524,3 +524,33 @@ Decisions about the code outside the registration. Changes to the registered stu
     | D035 | the variance of one treated share | 0 of 6,000 and 0 of 4,000 with small parts | 7,999 of 8,000 | none, and all: not met |
     | D036 | that of D035 | 0 of 6,000 and 0 of 4,000 with small parts | 8,000 of 8,000 | none, and 99% of each kind: met |
   - The README and the reference say what the note does not see: differences of less than 10 points, and those that no column of the file with 3 to 100 values shows.
+
+## D037 The answer gives the interval first, and the pages say how far the estimate of a named share runs high
+- Date: 2026-12-24
+- Decision: in the answer the interval of a gain stands before its estimate: "It earns 26.3 to 53.4 more than treating nobody, estimate 39.9", where it was "It earns 39.9 [26.3, 53.4] more than treating nobody". The README says once that the estimate of a share named because it is the largest runs high, by how much in simulated tests, and to plan with the interval. The choice of the share, the tables, the intervals and the JSON stay.
+- Rationale: the answer names the share with the largest estimate of those shown to pay, so the estimate is too high on average. It was the first number of the sentence, the one that a hurried reader takes into a budget. The word is "estimate" and not "best estimate", as a number that is known to run high is not the best one.
+- Count (2026-12-24; `compare/simulation/named.py`, `compare/simulation/named.json`): the trials of D031 that said to treat a share, in the five cells with at least 100 of them. No trial is new, and nothing was judged by a rule: a first count was seen before this entry was written.
+
+    | Outcome, treated | Tests that name a share | Mean estimate over mean true gain | Intervals that hold the true gain |
+    |---|---|---|---|
+    | visit, 10% | 557 | 1.38 | 99.8% |
+    | visit, 50% | 997 | 1.07 | 99.6% |
+    | visit, 90% | 937 | 1.20 | 99.3% |
+    | revenue, 50% | 222 | 2.33 | 98.2% |
+    | revenue, 90% | 153 | 2.99 | 91.5% |
+- Alternatives: a corrected estimate. Two simple ones were counted on the same trials. The estimate times 1 - (SE / estimate)² is 1.04 to 2.86 times the true gain, and the middle between the estimate and the lower end 0.79 to 1.69 times. Neither holds in both worlds, so none is printed.
+
+## D038 The answer begins with what to check, and calls its verdicts in doubt when the treated share differs
+- Date: 2026-12-24
+- Decision: the notes of D033 and D036 stand in the answer before its first verdict, each after "Check first:", where they stood above the answer. When a note names a column in which the treated share differs, the lines on the model, on everybody and on the share are labelled "in doubt", as in "Share, in doubt: treat everybody." When a note is raised, the field `notes` of the JSON and the verdicts themselves do not change.
+- Rationale: a reader who looks at the last lines met "treat everybody" without a word against it. The note is strong evidence: in D036 no column was named in 10,000 files with one treated share, and the right one alone in all 8,000 files in which a column set the share. Verdicts are then often wrong: without `--strata` in 13.0% to 56.3% of tests without an effect (D034). The label stands on each line because a reader may start with the last one.
+- The verdicts are not withheld. A column that the treatment changed, such as the number of orders, raises the same note, the verdicts then hold, and only the reader can tell the two apart. How often this occurs in real files was not measured.
+- A note on rows that repeat others puts no verdict in doubt. It is raised by a single copy, and rows of customers that make up a tenth of the file or more stop the command.
+- The message that the treated share follows a score (D014) now says that chance stops about 1 in 200 sound files, the level of 0.005 over all models of a call. In `compare/simulation/shares.json` it stopped 10 of 1,680 runs. It asks for the probability with which each row was treated, after the questions on customers and on strata, which have to come first, as `--propensity` ends the test (D033). The level stays.
+
+## D039 The time left names the step that it counts, and the answer says how the gain that a test finds shrinks with its size
+- Date: 2026-12-24
+- Decision: the line on standard error reads "2,000 half-samples: about 22 s left, from the time of the first 20; then new draws of the treatments, which can take as long or longer". It changes D022, whose line named all replicates and since D029 left the draws out without saying so. No seconds are given for the draws.
+- Rationale: in `compare/timing/versions.json` the draws took 66 seconds after 358 of half-samples, 228 after 343 with five top shares, and 452 after 366 with four processes. Their time depends on the number of differences and is not known before they run.
+- Two commands at once (`compare/timing/together.py`, `compare/timing/together.json`): with 60,000 rows on four processors one took 5.0 to 5.7 seconds alone and two took 52.4 to 61.2 seconds, while each said that 3 were left. With `OPENBLAS_NUM_THREADS=1` two took 5.8 to 5.9 seconds. The matrix products of the draws run on all processors in each process, and the threads wait for each other. The README says to set the variable. The package does not set it: numpy reads it when it is first imported, which the caller may have done before.
+- Where no share is shown to pay, the answer adds that half the gain that this test finds needs four times the people, and the README says why: the intervals shrink with the square root of the size, by which `MDD_sim` is scaled. The table with three `--size` stays wide: it has two columns for each size, and shorter heads would not bring it within a terminal.

@@ -10,7 +10,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from uplift_compare import compare
+from uplift_compare import answer, compare
 
 
 def script(name, monkeypatch=None):
@@ -48,6 +48,10 @@ def test_the_true_differences_are_in_the_order_of_the_differences(monkeypatch):
     values = np.array([[*top["values"][m], top["everybody"]] for m in module.MODELS])
     np.testing.assert_allclose(module.against(values), record["against"]["difference"], rtol=1e-6)
     np.testing.assert_allclose(module.between(values), record["pairs"]["difference"], rtol=1e-6)
+
+
+def test_the_prices_in_the_words_come_from_tests_of_the_size_they_name():
+    assert answer.SIMULATED == script("treat").ROWS
 
 
 @pytest.mark.parametrize("name", ["visit, effect", "revenue, effect", "revenue, no effect"])

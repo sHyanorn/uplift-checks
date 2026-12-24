@@ -12,7 +12,7 @@ The options, the output, the definitions, the simulation checks and the run time
 | `--mu0`, `--mu1` | the outcome predicted under control and under treatment, from models fitted outside the test set, for the AIPW scores of V6, V11 and the top shares; without them these use IPW scores. Predictions equal to the outcome in every row were made from it and stop the command |
 | `--group` | the customer, or another label that rows share which depend on each other. Rows with the same label are kept or left out together in each replicate, as the study does with rows of identical features (Section 5.5); by default every row is its own group. A group with one treatment and one probability of treatment gets a new treatment as a whole, and the rows of any other group one by one (D029) |
 | `--propensity` | each row's probability of treatment, above 0 and below 1; weights the rows in the eight versions and at the top shares. If no group has rows in both arms, the rows of a group need one probability, or the command stops |
-| `--strata` | a column of the parts of the test that had treated shares of their own, such as the week, the campaign or the country. The probability of treatment of a row is then the treated share of its part, and all else is as with `--propensity`, which it excludes. A part with rows of one arm only stops the command, and so does a group that was treated as a whole and has rows in several parts (D034) |
+| `--strata` | a column of the parts of the test that had treated shares of their own, such as the week, the campaign or the country, set before anybody was treated: the outcome, the treatment and the scores are refused, and a column that the treatment changed under another name gives wrong verdicts. The probability of treatment of a row is then the treated share of its part, and all else is as with `--propensity`, which it excludes. A part with rows of one arm only stops the command, and so does a group that was treated as a whole and has rows in several parts (D034) |
 | `--primary` | the one version to compute and report, chosen before the results are seen (D016); the top shares and the test of the treated share stay |
 | `--top` | a share of the rows, above 0 and at most 1; repeatable |
 | `--cost` | the cost of treating one row in units of the outcome, taken off the values of `--top`; default 0. It moves every model's value at a share alike, so the differences between models do not depend on it |
@@ -22,7 +22,7 @@ The options, the output, the definitions, the simulation checks and the run time
 | `--details` | print every row with its standard error, seed rule and detectable differences, per person and not per 1,000, and the models' values, as version 0.4.0 did |
 | `--json`, `--version` | print the full result as JSON; print the package's version |
 
-The file is a CSV in UTF-8 with a header row, columns separated by commas. Empty cells and other bad values stop the command with the column, their number, and the row and the value of the first, the header being row 1 of the file. In `compare()` a row is named by its label in the DataFrame's index. The command also stops when a half-sample lacks treated rows, control rows or, for an outcome of 0 or 1, outcomes of 1, whichever version is named.
+The file is a CSV in UTF-8 with a header row, columns separated by commas. Cells that are empty or marked as missing, such as `#N/A`, and other bad values stop the command with the column, their number, and the row and the value of the first, the header being row 1 of the file. In `compare()` a row is named by its label in the DataFrame's index. The command also stops when a half-sample lacks treated rows, control rows or, for an outcome of 0 or 1, outcomes of 1, whichever version is named.
 
 In `compare()` the options are `mu0`, `mu1`, `group`, `propensity`, `strata`, `primary`, `top`, `cost`, `sizes`, `replicates`, `seed` and `processes`.
 
@@ -124,6 +124,20 @@ The command prints V3, or the version named with `--primary`, and the shares aga
 
 V3 and its detectable difference grow with the treated share, as `N_T(k)` counts treated rows. Divide both by the share before you compare two tests with different ones: the quotient is the gain per person over a random order, averaged over the shares.
 
+### The answer
+
+The words follow the rows of `against`, which hold together, and leave out the shares of a model that another beats, unless only they are shown to pay (D031):
+
+| The rows say | The answer |
+|---|---|
+| a share is `a > b` against nobody | treat it; of several, the one with the largest estimate |
+| the same, and `no` against everybody | treat it; the test does not say whether the people left out pay too |
+| the same, and `a < b` against everybody | treat everybody, which then pays too |
+| every row against nobody is `a < b` | treat nobody |
+| anything else | the test does not say: run a larger test, and until then keep what you do or, if everybody is `a < b`, stop treating everybody; or treat the share with the largest estimate, or nobody if none is above 0 |
+
+What the largest estimate earned and lost in tests as undecided comes from simulated ones of 20,000 people ([Checks](#checks)). For a smaller test the command prints no such numbers, as they were not measured there.
+
 ### Top shares
 
 The value at share `s` is `(1/n) Σ_i a_i Γ_i - cost × s`, the budget value of Section 8 (H5) less the cost: the outcome gained per row of the test set by treating those rows and no others. `Γ_i` are the scores of V6 and V11, and `a_i` is 1 for the first `s n` rows by the model's first score column and 0 for the others, the row or tie block at the cut entering in proportion. The value of treating nobody is 0 and that of everybody `(1/n) Σ_i Γ_i - cost`. Models that treat the same rows at a share, as all do at share 1, have the same value and their pair is identical; so is the difference between share 1 and everybody.
@@ -198,7 +212,7 @@ A - B     no     no     no     no     no
 A - C  a > b  a > b  a > b  a > b  a > b
 B - C  a > b  a > b  a > b  a > b  a > b
 
-Model: the test does not tell A and B apart (V3), and C ranks people worse. This test finds a difference of 0.169 in about 80% of cases, and in fewer when a few customers make most of the amount.
+Model: the test does not tell A and B apart (V3), and C ranks people worse. Between A and B this test finds a difference of 0.169 in about 80% of cases, and in fewer when a few customers make most of the amount.
 How many to treat: name shares with --top and the cost of treating a person with --cost.
 ```
 

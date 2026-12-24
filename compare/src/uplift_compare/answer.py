@@ -5,10 +5,10 @@ import math
 
 READ = "V3"  # the version to read when none was named before the run (DECISIONS.md D024)
 PER = 1000  # people, in the words and in the command's table of the shares
-# What the largest estimate came to in the simulated tests of D031 that did not say which share to treat: the part of the best plan's gain
-# where the treatment had an effect, in the cell with the least and in that with the most, and the most lost where it had none, as a part of
-# the cost of treating everybody.
-EARNED, LOST = (0.77, 0.91), 0.23
+# What the largest estimate came to in the simulated tests of D031, of so many people each, that did not say which share to treat: the part
+# of the best plan's gain where the treatment had an effect, in the cell with the least and in that with the most, and the most lost where it
+# had none, as a part of the cost of treating everybody.
+SIMULATED, EARNED, LOST = 20_000, (0.77, 0.91), 0.23
 
 
 def number(x, digits=3):
@@ -97,12 +97,25 @@ def model_line(out):
     if beaten:
         text += f", and {listed(beaten)} rank{'s' * (len(beaten) == 1)} people worse"
     row = next(p for p in pairs if {p["a"], p["b"]} == set(best))
-    return f"{text}." if row["few"] else f"{text}. This test {finds(out, row, 'difference')}."
+    if row["few"] or row["identical"]:
+        return f"{text}." + f" {listed(best)} rank everybody alike." * row["identical"]
+    two = listed(best) + ", the two with the largest estimates," * (len(first) > 2)
+    return f"{text}. Between {two} this test {finds(out, row, 'difference')}."
+
+
+def everybody_line(out):
+    """The verdict of the row of everybody, or that of two others together, by which everybody earns more than a share that pays."""
+    row, (kind, _) = out["top"]["against"]["pairs"][-1], decide(out)
+    says = {1: "treating everybody pays", -1: "treating everybody loses", 0: "the test does not say whether treating everybody pays"}[row["separated"]]
+    if kind == "everybody" and not row["separated"]:
+        says = "treating everybody pays, though its own row does not show it"
+    return f"Everybody: {says}: {gain(row)}."
 
 
 def next_test(out, row):
     """How to go on with a larger test, from the row of the largest estimate. Without a size to plan for, that of four times this test."""
-    text = "- keep what you do now and run a larger test"
+    loses = out["top"]["against"]["pairs"][-1]["separated"] == -1
+    text = f"- {'stop treating everybody if you do now, as that loses,' if loses else 'keep what you do now'} and run a larger test"
     if row["few"]:
         return f"{text};"
     text += f". This one {finds(out, row, 'gain', PER)}"
@@ -110,6 +123,16 @@ def next_test(out, row):
         return f"{text};"
     size = people(4 * out["groups"])
     return f"{text}. --size {size.replace(',', '')} prints the gain for {size} {'people' if out['groups'] == out['rows'] else 'groups'};"
+
+
+def price(out):
+    """What the largest estimate earned in simulated tests, for a test as large as those."""
+    if out["groups"] < SIMULATED:
+        return f"What that earns or loses was not measured for tests of fewer than {SIMULATED:,} people."
+    cost = out["top"]["cost"]
+    lost = f"{100 * LOST:.0f}% of the cost of everybody" + (f", here {number(PER * LOST * cost, 2)}," if cost else "")
+    return (f"In simulated tests of {SIMULATED:,} people as undecided as this one the largest estimate earned {100 * EARNED[0]:.0f}% to {100 * EARNED[1]:.0f}% "
+            f"of the best plan's gain where the treatment had an effect, and lost up to {lost} where it had none.")
 
 
 def shares(out):
@@ -121,26 +144,23 @@ def shares(out):
                                               f"It earns more than {named(row)}, which earns more than nobody.")]
     if kind == "share":
         other, everybody = beside(out, row), out["top"]["against"]["pairs"][-1]["separated"]
-        shown = {1: "that both pay", 0: "that this share pays, and not that everybody does", -1: "that this share pays and that everybody loses"}
-        against = (f"and {gain(other)} more than treating everybody." if other["separated"] else
-                   f"and the test does not tell it from treating everybody: {gain(other)}. The test shows {shown[everybody]}.")
+        shown = "that both pay" if everybody else "that this share pays, and not that everybody does"
+        against = (f"and {gain(other)} more than treating everybody." if other["separated"] else "and treating everybody loses." if everybody == -1 else
+                   f"and the test does not tell it from treating everybody: {gain(other)}. The test shows {shown}.")
         also = [f"{100 * p['share']:g}%" for p in out["top"]["against"]["pairs"]
                 if (p["a"], p["b"], p["separated"]) == (row["a"], "nobody", 1) and p is not row and p["share"] < 1]
         return [f"Share: treat {named(row)}. It earns {gain(row)} more than treating nobody, {against}",
                 *([f"The top {listed(also)} by {row['a']} pay{'s' * (len(also) == 1)} too, and no row says which share is best."] if also else [])]
-    cost, above = out["top"]["cost"], row["difference"] > 0
-    largest = f"The largest estimate is that of {named(row)}: {gain(row)}" if above else "No estimate is above 0"
-    lost = f"{100 * LOST:.0f}% of the cost of everybody" + (f", here {number(PER * LOST * cost, 2)}," if cost else "")
-    earned = (f"In simulated tests as undecided as this one the largest estimate earned {100 * EARNED[0]:.0f}% to {100 * EARNED[1]:.0f}% of the best "
-              f"plan's gain where the treatment had an effect, and lost up to {lost} where it had none")
-    return [f"Share: no share is shown to pay. {largest}. Two ways on:", next_test(out, row), f"- or treat {named(row) if above else 'nobody'}. {earned}."]
+    if row["difference"] > 0:
+        largest, treat = f"The largest estimate is that of {named(row)}: {gain(row)}", f"{named(row)}. {price(out)}"
+    else:
+        largest, treat = "No estimate is above 0", "nobody."
+    return [f"Share: no share is shown to pay. {largest}. Two ways on:", next_test(out, row), f"- or treat {treat}"]
 
 
 def answer(out, outcome):
     if "top" not in out:
         return "\n".join([model_line(out), "How many to treat: name shares with --top and the cost of treating a person with --cost."])
-    everybody = out["top"]["against"]["pairs"][-1]
-    says = {1: "treating everybody pays", -1: "treating everybody loses", 0: "the test does not say whether treating everybody pays"}
     head = (f"Answer (gains per {PER:,} {'people' if out['groups'] == out['rows'] else 'rows'}, treated or not, in units of {outcome}, less the cost "
             "of treating; 95% intervals)")
-    return "\n".join([head, model_line(out), f"Everybody: {says[everybody['separated']]}: {gain(everybody)}.", *shares(out)])
+    return "\n".join([head, model_line(out), everybody_line(out), *shares(out)])

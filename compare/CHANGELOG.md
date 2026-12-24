@@ -10,9 +10,9 @@ Version 0.5.0 ends its output with the answer in words: which model, whether tre
 
 ### What you can do now
 
-- **Read the answer.** The last lines name the model, say whether treating everybody pays, and give the share to treat with its gain per 1,000 people and the interval. If no share is shown to pay, they give both ways on: a larger test, with the gain that this one can find, or the share with the largest estimate and what that came to in simulated tests. They are made from the rows of the tables ([D031](https://github.com/sHyanorn/uplift-checks/blob/main/DECISIONS.md)). In Python they are `out["answer"]`.
+- **Read the answer.** The last lines name the model, say whether treating everybody pays, and give the share to treat with its gain per 1,000 people and the interval. If no share is shown to pay, they give both ways on: a larger test, with the gain that this one can find, or the share with the largest estimate and what that came to in simulated tests of 20,000 people. For a smaller test they say that this was not measured. If everybody loses and no share is shown to pay, they say to stop treating everybody. They are made from the rows of the tables ([D031](https://github.com/sHyanorn/uplift-checks/blob/main/DECISIONS.md)). In Python they are `out["answer"]`.
 - **Decide between everybody and nobody.** The table of the shares has a row for it, with an interval that holds together with the others (D030).
-- **Test in weeks, campaigns or countries with different treated shares.** `--strata week` takes the share of each week from the rows, so nobody has to work out a probability (D034). In simulated tests without an effect whose weeks or countries had different shares, verdicts on treating a share were wrong in up to 56.3% without it and in up to 4.9% with it.
+- **Test in weeks, campaigns or countries with different treated shares.** `--strata week` takes the share of each week from the rows, so nobody has to work out a probability (D034). Name a column that was set before anybody was treated: the outcome, the treatment and the scores are refused. In simulated tests without an effect whose weeks or countries had different shares, verdicts on treating a share were wrong in up to 56.3% without it and in up to 4.9% with it.
 - **Hear of rows that make verdicts wrong.** The command stops when rows with the same scores were treated alike, as those of one customer are, and asks for `--group` (D033). A note counts rows that repeat others.
 
 ### Upgrade from 0.4.0
@@ -21,7 +21,7 @@ Version 0.5.0 ends its output with the answer in words: which model, whether tre
 2. If code picks the largest row of `top.against` with `b` equal to `nobody`, leave out the row whose `a` is `everybody`. Rows picked by position or by the name of a model are as before.
 3. If the command now stops because rows with the same scores were treated alike, name the column that holds the customer with `--group`, or delete the copies. If each row was treated on its own, name a column with another label in every row.
 4. With `--top`, rename a model called `nobody` or `everybody`; the call stops otherwise.
-5. Where code matches the text of an error, match the new one: it counts the bad cells, and in the command it gives the row of the file, the header being row 1. `row` in the JSON still counts from 0.
+5. Where code matches the text of an error, match the new one: it counts the bad cells, says "empty or marked as missing, such as #N/A" of those that pandas reads as missing, and in the command it gives the row of the file, the header being row 1. `row` in the JSON still counts from 0.
 
 ### Changed
 
@@ -30,7 +30,7 @@ Version 0.5.0 ends its output with the answer in words: which model, whether tre
 - The README says how far to trust `MDD_sim`, whose numbers are those of 0.4.0. In simulated tests that it planned for 80%, 11 of 12 rows were found in 75% to 88% of the cases, and one, on revenue, in 68%: plan for more people when the outcome is a skewed amount (D032).
 - The command reads every column of the file, to find rows that repeat others.
 - The message on a treated share that follows a score asks first whether customers have several rows, then for `--strata`, and only then for `--propensity`.
-- The message on a missing column lists those of the file, that on a treatment with more than two groups says to compare them two by two, and that on an outcome such as `$0.00` asks for a number.
+- The message on a missing column lists those of the file, that on a treatment with more than two groups says to compare them two by two, that on an outcome such as `$0.00` asks for a number, and that on `--top 30` gives 0.3 for 30%.
 
 ## [0.4.0] - 2026-12-23
 

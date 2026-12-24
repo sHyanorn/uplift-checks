@@ -514,3 +514,12 @@ Decisions about the code outside the registration. Changes to the registered stu
   - Reported and not judged: 4,000 files with a column of 90 parts of about 100 rows.
   - Rule: it runs once. If all three judged groups meet this, the note is part of version 0.5.0. If one does not, the note stays out, the README keeps its limit, and there is no fourth check.
   - Before this entry the function was run on 10,100 files of D035 and gave the record of each of them again, the missed one among them. No file with the new seeds was drawn.
+- Result (2026-12-24, run from 00:32:04Z to 00:32:25Z after the commit at a132624 was pushed, with the package and the script there, Linux, Python 3.14.6, numpy 2.5.5 and pandas 3.1.2; `compare/simulation/drift.json`, its records `drift.jsonl` and log `drift.log`): the rule is met, and the note is part of version 0.5.0. No column was named in any of the 6,000 files with one treated share, nor in the 4,000 with 200 small parts. In all 2,000 files of each of the four kinds in which a column sets the share that column alone was named. Reported and not judged: no column was named in the 4,000 files with 90 parts of about 100 rows.
+  - The three checks side by side:
+
+    | Entry | Form of the note | Files with one share in which a column was named | Files in which the right column alone was named | Rule |
+    |---|---|---|---|---|
+    | D034 | the variance of each part's own rows | 1 of 6,000 | 8,000 of 8,000 | none, and 99% of each kind: not met |
+    | D035 | the variance of one treated share | 0 of 6,000 and 0 of 4,000 with small parts | 7,999 of 8,000 | none, and all: not met |
+    | D036 | that of D035 | 0 of 6,000 and 0 of 4,000 with small parts | 8,000 of 8,000 | none, and 99% of each kind: met |
+  - The README and the reference say what the note does not see: differences of less than 10 points, and those that no column of the file with 3 to 100 values shows.

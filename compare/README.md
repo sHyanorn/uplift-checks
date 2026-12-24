@@ -69,7 +69,7 @@ A header row and one row per person:
 | `--propensity` | each person's probability of treatment, when neither of these gives it |
 | `--mu0`, `--mu1` | optional: the outcome predicted without and with treatment by models fitted on other data, which can narrow the intervals of `--top` |
 
-The command stops when rows with the same scores were treated alike, as those of one customer are, and when the treated share follows a score.
+The command stops when rows with the same scores were treated alike, as those of one customer are, and when the treated share follows a score. A note names a column, such as the week, between whose values the treated share differs by 10 points or more.
 
 `--primary` names the statistic, one of [eight versions](https://github.com/sHyanorn/uplift-checks/blob/main/compare/docs/reference.md#versions). Choose it before you see the results: with models that score noise, some pair was separated under at least one version in 10.5% of simulated trials, against 3.0% to 7.5% under each alone. If no version was named before the run, read V3 ([D024](https://github.com/sHyanorn/uplift-checks/blob/main/DECISIONS.md)).
 
@@ -77,9 +77,9 @@ The command stops when rows with the same scores were treated alike, as those of
 
 - The intervals cover the sampling of the test rows and not retraining.
 - In 96 kinds of simulated tests some verdict of a table was wrong in up to 7.2% of the trials, and half of the tables in at most 4.5%. With 80% to 95% treated few verdicts are possible: more people in the smaller group bring more.
-- When the treatment changes the shape of the amounts and leaves their mean, as when fewer buy more, verdicts on shares are wrong more often: in 6.7% to 23.8% of the trials.
+- When the treatment changes the shape of the amounts and leaves their mean, verdicts on shares are wrong more often: in 6.7% to 23.8% of the trials.
 - When a few rows hold most of the outcome's total, the values describe those rows. Look at the largest outcomes first.
-- The command does not see a treated share that drifts, as over weeks, or probabilities of treatment that differ, when no score follows them. The verdicts on shares are then often wrong: name `--strata` or `--propensity`.
+- Other differences in the probability of treatment stay unseen, such as smaller ones or ones over weeks that the file lacks. Verdicts on shares can then be wrong: name `--strata` or `--propensity`.
 - At 1,000,000 rows and two models under V3 it takes about 7 minutes in one process.
 
 ## More
@@ -87,5 +87,5 @@ The command stops when rows with the same scores were treated alike, as those of
 - `--details` prints every row with all its numbers, and `--json` the full result.
 - [Is a model better than random?](https://github.com/sHyanorn/uplift-checks/blob/main/compare/docs/reference.md#better-than-random) Compare it with a column of one constant value.
 - [Fail a build when the new model is worse](https://github.com/sHyanorn/uplift-checks/blob/main/compare/docs/reference.md#in-a-pipeline): the command exits with 0 also then.
-- [Reference](https://github.com/sHyanorn/uplift-checks/blob/main/compare/docs/reference.md): every option and output field, the Python call, the definitions, the simulation checks and run times. The statistics are those of a pre-registered [study](https://github.com/sHyanorn/uplift-checks/blob/main/README.md).
-- [Changelog](https://github.com/sHyanorn/uplift-checks/blob/main/compare/CHANGELOG.md) and [decisions](https://github.com/sHyanorn/uplift-checks/blob/main/DECISIONS.md). This page describes version 0.5.0, which needs Python 3.11 or later.
+- [Reference](https://github.com/sHyanorn/uplift-checks/blob/main/compare/docs/reference.md): every option and output field, the Python call, the definitions and the checks. The statistics are those of a pre-registered [study](https://github.com/sHyanorn/uplift-checks/blob/main/README.md).
+- [Changelog](https://github.com/sHyanorn/uplift-checks/blob/main/compare/CHANGELOG.md) and [decisions](https://github.com/sHyanorn/uplift-checks/blob/main/DECISIONS.md). This page describes version 0.5.0 (Python 3.11 or later).

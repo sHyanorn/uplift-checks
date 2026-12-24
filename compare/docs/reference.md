@@ -138,6 +138,8 @@ The words follow the rows of `against`, which hold together, and leave out the s
 | every row against nobody is `a < b` | treat nobody |
 | anything else | the test does not say: run a larger test, and until then keep what you do or, if everybody is `a < b`, stop treating everybody; or treat the share with the largest estimate, or nobody if none is above 0 |
 
+If only a model that another beats has a share that is shown to pay, that share is named, and the line adds that this model ranks people worse over the whole test and that none of the shares of the better one is shown to pay.
+
 What the largest estimate earned and lost in tests as undecided comes from simulated ones of 20,000 people ([Checks](#checks)). For a smaller test the command prints no such numbers, as they were not measured there.
 
 ### Top shares

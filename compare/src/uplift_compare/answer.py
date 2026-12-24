@@ -149,7 +149,11 @@ def shares(out):
                    f"and the test does not tell it from treating everybody: {gain(other)}. The test shows {shown}.")
         also = [f"{100 * p['share']:g}%" for p in out["top"]["against"]["pairs"]
                 if (p["a"], p["b"], p["separated"]) == (row["a"], "nobody", 1) and p is not row and p["share"] < 1]
-        return [f"Share: treat {named(row)}. It earns {gain(row)} more than treating nobody, {against}",
+        # a model that none beats, and that is told apart from this one, beats it, and none of its shares pays, or decide() had taken that
+        better = [m for m in leaders(out)[0] if any(p["separated"] and {p["a"], p["b"]} == {m, row["a"]} for p in out["families"][version(out)]["pairs"])]
+        why = (f" {row['a']} ranks people worse than {listed(better)} over the whole test, but none of the shares of {listed(better)} is shown to pay."
+               if better else "")
+        return [f"Share: treat {named(row)}. It earns {gain(row)} more than treating nobody, {against}{why}",
                 *([f"The top {listed(also)} by {row['a']} pay{'s' * (len(also) == 1)} too, and no row says which share is best."] if also else [])]
     if row["difference"] > 0:
         largest, treat = f"The largest estimate is that of {named(row)}: {gain(row)}", f"{named(row)}. {price(out)}"

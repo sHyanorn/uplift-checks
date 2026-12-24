@@ -95,6 +95,22 @@ def test_the_share_to_treat(shares, everybody, kind, plan, text):
     assert text is None or (lines(result)[3].endswith(text) if isinstance(text, str) else lines(result)[3:] == text)
 
 
+def test_a_share_of_a_model_that_ranks_worse_says_why_it_is_named():
+    """Only a beaten model has a share that is shown to pay: the block names those that beat it, and in every other case has no such sentence."""
+    why = "B ranks people worse than {0} over the whole test, but none of the shares of {0} is shown to pay."
+    pays, open_ = (0.04, 1, 0.03, 1), (0.02, 0, 0.01, 0)
+    last = lambda models, shares: lines(out(models, shares, (0.01, 0)))[3]
+    assert last(TWO, {("A", 0.5): open_, ("B", 0.5): pays}) == (
+        "Share: treat the top 50% by B. It earns 40 [20, 60] more than treating nobody, and 30 [15, 45] more than treating everybody. " + why.format("A"))
+    three = {("A", "B"): 1, ("A", "C"): 0, ("B", "C"): -1}
+    assert last(three, {("A", 0.5): open_, ("B", 0.5): pays, ("C", 0.5): open_}).endswith(" everybody. " + why.format("A and C"))
+    # C is not told from B, so the model line does not set it above B
+    assert last(three | {("B", "C"): 0}, {("A", 0.5): open_, ("B", 0.5): pays, ("C", 0.5): open_}).endswith(" everybody. " + why.format("A"))
+    for models, shares in ((TWO, {("A", 0.5): pays, ("B", 0.5): open_}), (TWO, {("A", 0.5): pays, ("B", 0.5): pays}),
+                           ({("A", "B"): 0}, {("A", 0.5): open_, ("B", 0.5): pays}), (TWO, {("A", 0.5): open_, ("B", 0.5): open_})):
+        assert "worse than" not in "\n".join(lines(out(models, shares, (0.01, 0))))
+
+
 def test_both_ways_on_when_no_share_is_shown_to_pay():
     share, keep, treat = lines(out(TWO, {("A", 0.5): (0.02, 0, 0.01, 0)}, (0.01, 0)))[3:]
     assert share == "Share: no share is shown to pay. The largest estimate is that of the top 50% by A: 20 [-20, 60]. Two ways on:"

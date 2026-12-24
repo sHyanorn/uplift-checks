@@ -25,6 +25,15 @@ def model(text):
     return name, columns.split(",")
 
 
+class Once(argparse.Action):
+    """An option that takes one column and stops when it is given twice, where argparse would keep the last without a word."""
+
+    def __call__(self, parser, namespace, values, option_string=None):
+        if (first := getattr(namespace, self.dest)) is not None:
+            parser.error(f"{option_string} is given twice, with {first!r} and {values!r}, and takes one column: {self.const}")
+        setattr(namespace, self.dest, values)
+
+
 def parser():
     p = argparse.ArgumentParser(prog="uplift-compare", description="Compare uplift models on one randomised test set.")
     p.add_argument("data", help="CSV file with a header row, one row per test row")
@@ -35,9 +44,9 @@ def parser():
                    help="a model's score columns, seed 0 first; repeat for each model")
     p.add_argument("--mu0", metavar="COLUMN", help="predicted outcome under control (with --mu1)")
     p.add_argument("--mu1", metavar="COLUMN", help="predicted outcome under treatment (with --mu0)")
-    p.add_argument("--group", metavar="COLUMN",
+    p.add_argument("--group", metavar="COLUMN", action=Once, const="name the one with the larger groups, such as the household and not the customer",
                    help="the customer, or another label that rows share which depend on each other; default: each row its own group")
-    p.add_argument("--strata", metavar="COLUMN",
+    p.add_argument("--strata", metavar="COLUMN", action=Once, const="join them into one column of the file, such as week and country, and name that",
                    help="the week, campaign or country, if each had a treated share of its own, which is taken from the rows")
     p.add_argument("--propensity", metavar="COLUMN",
                    help="each row's probability of treatment; default: the same for every row, which is checked")

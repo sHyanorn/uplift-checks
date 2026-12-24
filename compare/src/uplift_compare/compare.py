@@ -52,9 +52,10 @@ def _shown(value):
 
 
 def _refuse(values, bad, role, name, expected):
-    """The empty cells and the other values that are not `expected`, each counted, with the row of the first by its label in the data."""
+    """The cells without a value and the other values that are not `expected`, each counted, with the row of the first by its label in the
+    data. pandas reads marks such as #N/A as it does an empty cell."""
     empty, said = values.isna().to_numpy(), []
-    for of, one, many in ((bad & empty, "empty cell", "empty cells"),
+    for of, one, many in ((bad & empty, "cell that is empty or marked as missing, such as #N/A", "cells that are empty or marked as missing, such as #N/A"),
                           (bad & ~empty, f"value that is not {expected}", f"values that are not {expected}")):
         if of.any():
             i = int(np.argmax(of))
@@ -142,7 +143,8 @@ def _whole(value, name, least):
 
 def _share(value):
     if isinstance(value, bool) or not 0 < value <= 1:
-        raise ValueError(f"a top share must be above 0 and at most 1; got {value!r}")
+        percent = f"; for {value:g}% give {value / 100:g}" if 1 < value <= 100 else ""
+        raise ValueError(f"a top share must be above 0 and at most 1; got {value!r}{percent}")
     return float(value)
 
 
@@ -198,6 +200,9 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
     replicates, seed, processes = _whole(replicates, "replicates", 2), _whole(seed, "seed", 0), _whole(processes, "processes", 1)
     if propensity is not None and strata is not None:
         raise ValueError("give the propensity or the strata, not both: with strata the probability of a row is the treated share of its part")
+    for role, of in {"the outcome": [outcome], "the treatment": [treatment], **{f"a score of model {m}": c for m, c in columns.items()}}.items():
+        if strata in of:
+            raise ValueError(f"strata column {strata!r} is {role}; name a column that was set before anybody was treated, such as the week or the country")
     sizes = [_whole(s, "a planned test size", 1) for s in sizes]
     if np.ndim(top) != 1:
         raise TypeError(f"top takes a list of shares, such as [0.1]; got {top!r}")

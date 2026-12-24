@@ -360,6 +360,21 @@ def test_the_summary_of_the_answers_counts_what_the_plans_earn(monkeypatch):
     assert loses["by the largest estimate"] == pytest.approx(0.5 / 2) and loses["wrong advice"] == 0.5  # half of the tests lose the cost of a half
 
 
+def test_the_estimate_of_a_named_share_is_that_of_the_answer(monkeypatch):
+    """named() draws the test of a trial again, and gives the row's estimate and whether its interval holds the true gain."""
+    module = script("named", monkeypatch)
+    for cell, t in ((1, 0), (1, 1), (8, 0)):
+        name, treated = module.answers.CELLS[cell]
+        seed = module.answers.SEED + 10_000 * cell + t
+        out = compare(module.answers.test(name, treated, seed), "w", "y", {m: m for m in module.treat.MODELS}, replicates=20, seed=seed,
+                      primary="V3", top=[0.5], cost=module.treat.WORLDS[name][2])["top"]["against"]
+        row = next(p for p in out["pairs"] if (p["a"], p["b"], p["share"]) == ("m1", "nobody", 0.5))
+        i, estimate, true, held = module.named({"job": [cell, t], "plan": ["m1", 0.5], "c": out["c"]})
+        assert i == cell and estimate == pytest.approx(row["difference"]) and held == (row["low"] <= true <= row["high"])
+        for end in ("low", "high"):  # an interval that ends at the estimate holds the true gain only if it is on the other side
+            assert module.named({"job": [cell, t], "plan": ["m1", 0.5], "c": [0, 9] if end == "low" else [9, 0]})[3] == ((true >= estimate) == (end == "low"))
+
+
 def test_the_strata_have_no_effect_and_the_signs_are_those_of_the_true_differences(monkeypatch):
     module = script("strata", monkeypatch)
     for parts in ("weeks", "countries", "weeks, customers"):

@@ -296,6 +296,15 @@ def test_the_sizes_the_customers_and_the_strata_have_the_numbers_of_their_record
     gives(paragraph(CHECKS, "- Customers and copies"), [5, 95, 2, 90, *harm, 5, 15], PERCENT)
     gives(next(line for line in FILE.splitlines() if line.startswith("| `--group`")), harm, PERCENT)
 
+    checks = {name: record(f"simulation/{name}.json")["cells"] for name in ("columns", "drift")}
+    count = lambda cells, key, kind: (sum(c[key] for c in cells if c["kind"] == kind), sum(c["trials"] for c in cells if c["kind"] == kind))
+    assert record("simulation/drift.json")["failed"] == []
+    for name, right in (("columns", 7999), ("drift", 8000)):
+        assert [count(checks[name], "named", kind) for kind in ("even", "small parts", "parts of 100")] == [(0, 6000), (0, 4000), (0, 4000)]
+        assert count(checks[name], "the right column alone", "drift") == (right, 8000)
+        assert f"{right:,} of 8,000" in paragraph(CHECKS, "- The note on a column")
+    assert "8,000 of 8,000" in paragraph(CHANGES, "- **Hear of rows") and "14,000 with one treated share" in paragraph(CHANGES, "- **Hear of rows")
+
     of = record("simulation/strata.json")
     way = lambda name, effect: [c for c in of["cells"] if (c["way"], c["effect"]) == (name, effect)]
     assert of["beyond it"] == of["stopped too often"] == [] and len(way("strata", False)) == 7

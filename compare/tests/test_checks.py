@@ -94,6 +94,23 @@ def test_everybody_with_strata_is_the_mean_of_the_parts():
     assert run(data, top=[0.5], strata="week")["top"]["everybody"] == pytest.approx((means[1] - means[0]).mean(), abs=1e-12)
 
 
+def test_a_part_with_few_treated_people_is_no_drift():
+    """As in the file that the note of D034 named: 30 days of 100 rows and 10% treated, some with a single treated row, in whose variance of
+    their own these days would be far apart. And a part in which too few treated people are expected is left out."""
+    r = np.random.default_rng(0)
+    day = np.repeat(np.arange(30), 100)
+    treated = np.r_[1, 1, 15, 13, np.full(26, 10)]
+    w = np.concatenate([r.permutation(np.arange(100) < k) for k in treated]).astype(int)
+    data, e, rows = pd.DataFrame({"day": day}), np.full(3000, w.mean()), np.arange(3000)
+    assert checks.drifts(data, set(), w, e, rows) == []
+    assert len(checks.drifts(data, set(), np.where(day < 10, r.random(3000) < 0.4, w).astype(int), e, rows)) == 1
+    rare = pd.DataFrame({"part": np.repeat([1, 2, 3], [100, 3000, 3000])})
+    w = np.r_[np.ones(20), np.arange(6000) % 50 == 0, np.zeros(80)].astype(int)
+    w = np.r_[w[:20], w[-80:], w[20:-80]]
+    assert checks.drifts(rare, set(), w, np.full(6100, 0.02), np.arange(6100)) == []  # 2 treated are expected in the first part, 20 are
+    assert len(checks.drifts(rare, set(), w, np.full(6100, 0.06), np.arange(6100))) == 1  # 6 are
+
+
 def test_a_score_that_follows_the_week_stops_the_call_and_the_strata_let_it_run():
     data = weeks(DRIFT)
     data["a"] += 3 * data["week"]

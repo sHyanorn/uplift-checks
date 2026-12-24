@@ -66,6 +66,15 @@ def test_copies_are_a_note_and_rows_that_happen_to_be_equal_are_not():
     assert run(coarse.assign(mail=np.where(coarse["w"] == 1, "sent", "not sent")))["notes"] == []  # a column that repeats the treatment
 
 
+def test_a_note_on_copies_puts_no_verdict_in_doubt():
+    """D038: the answer begins with the note, and only one on the treated share labels the verdicts."""
+    data = visits(3, 3000, 1)
+    out = run(pd.concat([data, data.iloc[:7]], ignore_index=True), top=[0.5])
+    _, check, *verdicts = out["answer"].splitlines()
+    assert check == f"Check first: {out['notes'][0]}." and check.startswith("Check first: 7 rows repeat an earlier row in every column.")
+    assert [line.split(":")[0] for line in verdicts[:3]] == ["Model", "Everybody", "Share"] and "in doubt" not in out["answer"]
+
+
 def weeks(shares, seed=0, rows=2000, level=(0.05, 0.1, 0.15, 0.2)):
     """Weeks with a treated share and a rate of buying of their own, and no effect."""
     r = np.random.default_rng(seed)

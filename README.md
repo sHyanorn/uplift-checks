@@ -10,7 +10,7 @@ python -m uplift_compare.example example.csv
 uplift-compare example.csv --treatment w --outcome y --model new=a0 --model old=b0 --top 0.3 --top 0.5 --cost 0.1
 ```
 
-The second line writes a synthetic test of 20,000 people. The third compares two models on it and values treating the top 30% and 50% by each, when treating a person costs what 0.1 purchases earn. It ends with the answer:
+The second line writes a synthetic test of 20,000 people. The third compares two models on it and values treating the top 30% and 50% by each, when treating one person costs as much as 0.1 purchases earn. It ends with the answer:
 
 ```
 ...

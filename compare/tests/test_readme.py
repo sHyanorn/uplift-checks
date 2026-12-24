@@ -103,7 +103,7 @@ def test_the_sentences_on_the_output_give_its_numbers(runs):
     ac = pair(margin, "A", "C")
     gives(paragraph(REAL, "The values are in units"), [ac["difference"], ac["low"], ac["high"]])
     assert ac["separated"] == 1 and pair(margin, "A", "B")["separated"] == 0
-    assert "Treating a person costs what 0.1 purchases earn." in FRONT and runs[1]["front"][0]["top"]["cost"] == 0.1
+    assert "Treating one person costs as much as 0.1 purchases earn." in FRONT and runs[1]["front"][0]["top"]["cost"] == 0.1
     # the tables of 0.4.0, which --details prints with a row, the note's lines and the answer more
     now, before = (len(cli.table(runs[1]["front"][0], details=details).split("\n\nAnswer")[0].splitlines()) for details in (False, True))
     lines = runs[1]["front"][1]

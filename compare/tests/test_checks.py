@@ -145,7 +145,7 @@ def test_a_score_that_follows_the_week_stops_the_call_and_the_strata_let_it_run(
                                          r"the treated share differs between the values of column 'week', from .*about 1 in 200 sound files: .*\(--propensity\)$"):
         run(data)
     run(data, strata="week")
-    with pytest.raises(ValueError, match="Then name another column as the strata"):  # within the weeks the share follows the score too
+    with pytest.raises(ValueError, match=r"Then name another column as the strata .* \(--propensity\) and leave out the strata$"):  # within the weeks the share follows the score too
         run(data.assign(w=(data["a"] > 3 * data["week"]).astype(int)), strata="week")
 
 

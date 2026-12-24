@@ -289,8 +289,8 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
                                 "(--group). ")
                              + f"Did the share differ between weeks, campaigns or countries? Then name {'that' if e is None else 'another'} column as "
                              f"the strata (--strata){''.join(f'; {text}' for text in uneven)}. If none of this holds, it can be chance, which stops "
-                             f"about 1 in {1 / SHARE_LEVEL:.0f} sound files: give the probability with which each row was treated, such as 0.5 in every row, "
-                             "as the propensity (--propensity)")
+                             f"about 1 in {1 / SHARE_LEVEL:.0f} sound files: give the probability with which each row was treated"
+                             + (", such as 0.5 in every row, as the propensity (--propensity)" if e is None else " as the propensity (--propensity) and leave out the strata"))
 
     k = counts[names[0]]
     reported = [v for v in own if primary in (None, v)]

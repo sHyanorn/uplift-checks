@@ -103,6 +103,34 @@ def test_a_treated_share_that_drifts_is_named_and_the_strata_take_each_part_s_ow
     assert {k: v for k, v in own.items() if k != "strata"} == given
 
 
+def test_a_column_that_the_treatment_changed_is_not_sent_to_the_strata():
+    """The number of orders, which the treatment raises. The note asks when the column was set before it names the option, and speaks for no other
+    column. As the strata this column hides the gain, as people with equal orders spend alike, and everybody seems to lose the cost."""
+    r = np.random.default_rng(0)
+    w = (r.random(20_000) < 0.5).astype(int)
+    orders = r.binomial(2, 0.1 + 0.1 * w)  # 0.2 more for a treated person
+    data = pd.DataFrame({"w": w, "y": 10 * orders, "a": r.normal(size=len(w)), "b": r.normal(size=len(w)), "orders": orders})
+    out = run(data, top=[0.5], cost=1)
+    note, = out["notes"]
+    assert note.index("Was this column set before anybody was treated? ") < note.index("--strata") and "ignore this line" in note and "hold" not in note
+    everybody = lambda out: out["top"]["against"]["pairs"][-1]
+    assert everybody(out)["low"] < 1 < everybody(out)["high"]  # the true gain, 10 x 0.2 - 1
+    assert everybody(run(data, top=[0.5], cost=1, strata="orders"))["separated"] == -1
+
+
+def test_two_columns_that_set_the_share_are_to_be_joined():
+    data = weeks(DRIFT)
+    r = np.random.default_rng(5)
+    data["country"] = r.choice(list("abc"), len(data))
+    share = np.array(DRIFT)[data["week"] - 1] + data["country"].map({"a": -0.15, "b": 0, "c": 0.15})
+    data["w"] = (r.random(len(data)) < share).astype(int)
+    week, country, join = run(data)["notes"]
+    assert "column 'week'" in week and "column 'country'" in country and join.endswith("join them into one, such as week and country")
+    left, = run(data, strata="week")["notes"]
+    assert "column 'country'" in left and "run again with it and column 'week', joined into one column, as the strata (--strata). " in left
+    assert run(data.assign(both=data["week"].astype(str) + data["country"]).drop(columns=["week", "country"]), strata="both")["notes"] == []
+
+
 def test_everybody_with_strata_is_the_mean_of_the_parts():
     data = weeks(DRIFT)
     means = data.groupby(["week", "w"])["y"].mean().unstack()
@@ -154,7 +182,7 @@ def test_a_score_that_follows_the_week_stops_the_call_and_the_strata_let_it_run(
                                          r"the treated share differs between the values of column 'week', from .*about 1 in 200 sound files: .*\(--propensity\)$"):
         run(data)
     run(data, strata="week")
-    with pytest.raises(ValueError, match=r"Then name another column as the strata .* \(--propensity\) and leave out the strata$"):  # within the weeks the share follows the score too
+    with pytest.raises(ValueError, match=r"Then name a column that joins it with 'week' as the strata .* \(--propensity\) and leave out the strata$"):  # within the weeks the share follows the score too
         run(data.assign(w=(data["a"] > 3 * data["week"]).astype(int)), strata="week")
 
 

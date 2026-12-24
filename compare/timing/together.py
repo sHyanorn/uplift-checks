@@ -16,8 +16,8 @@ import time
 
 import timing
 
-COMMAND = [sys.executable, "-m", "uplift_compare.cli", "example.csv", *("--treatment w --outcome y --model A=a0 --model B=b0 --primary V3 --top 0.1 "
-                                                                       "--top 0.3 --top 0.5 --cost 0.1 --replicates 500").split()]
+OPTIONS = "--treatment w --outcome y --model A=a0 --model B=b0 --primary V3 --top 0.1 --top 0.3 --top 0.5 --cost 0.1 --replicates 500"
+COMMAND = [sys.executable, "-m", "uplift_compare.cli", "example.csv", *OPTIONS.split()]
 
 
 def seconds(directory, runs, threads):

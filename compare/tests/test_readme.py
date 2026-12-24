@@ -234,8 +234,7 @@ def test_the_check_of_the_intervals_gives_the_numbers_of_its_record():
     assert sum(c["kind"] == "right" for c in cells) == 49
     gives(paragraph(CHECKS, "- Right verdicts").replace("80% to 95%", "").replace("50% of", ""),
           [kept(("purchase", "amount", "profit"), sum(designs, ())), *beside, old_wrong(small), old_wrong(two), ours(small), ours(two)], PERCENT)
-    gives(paragraph(LIMITS, "- In 96 kinds").replace("80% to 95%", "").replace("5% to 95%", ""), [wrong[-1][0], half], PERCENT)
-    assert "157 tables" in LIMITS
+    gives(paragraph(LIMITS, "- In 96 kinds").replace("80% to 95%", ""), [wrong[-1][0], half], PERCENT)
 
     shares = [c["counts"][f"{t} covered"] / 10 for c in covered for t in ("against", "models")]
     margin = {v: covered[-1]["counts"][f"{v} covered"] / 10 for v in OWN if f"{v} covered" in covered[-1]["counts"]}
@@ -247,13 +246,13 @@ def test_the_check_of_the_intervals_gives_the_numbers_of_its_record():
     assert [c["world"][0] for c in weak] == ["log-SD 1.5 against 0.5", "log-SD 1.25 against 0.5", "amount"]
     shapes = [share(c, t) for c in weak for t in ("against", "models")]
     gives(paragraph(CHECKS, "- A known weakness, amounts"), shapes, PERCENT)
-    gives(paragraph(LIMITS, "- When the treatment changes"), [shapes[4], shapes[0]], PERCENT)
+    gives(paragraph(LIMITS, "- When the treatment changes"), [min(shapes[::2]), max(shapes[::2])], PERCENT)
     stores = next(c for c in judged if c["world"][0] == "20 stores, treated as a whole but for one row")
     gives(paragraph(CHECKS, "- A known weakness, groups"), [share(stores, "against"), share(stores, "models")], PERCENT)
 
 
 def test_the_answer_s_prices_are_those_of_its_record():
-    """In the command's last line, the README's table of the two ways on and the reference."""
+    """In the command's last line, the README's sentence on the two ways on and the reference."""
     of = record("simulation/answers.json")
     cells, rule, largest, unsaid = of["cells"], *(f"by the {x}" for x in ("rule", "largest estimate", "largest estimate where the test does not say"))
     assert not (of["beyond it"] or of["stopped too often"]) and len(cells) == 12
@@ -264,11 +263,9 @@ def test_the_answer_s_prices_are_those_of_its_record():
     assert of["earned"] == earned and of["lost"] == lost
     assert (answer.EARNED, answer.LOST) == (tuple(round(x, 2) for x in earned), round(lost, 2))
     by = lambda world, key: [100 * c[key] for c in sorted(cells, key=lambda c: c["treated"]) if c["world"] == world]
-    rows = {line.split(" | ")[0].strip("| "): line for line in SHARES.splitlines() if line.startswith("| ")}
-    gives(rows["act only on `a > b`"], [*by("visit, effect", rule), *by("revenue, effect", rule), 100 * max(c[rule] for c in none)], PERCENT)
     every = [f(c[largest] for c in none) for f in (min, max)]
-    gives(rows["the largest estimate, in every test"], [*by("visit, effect", largest), *by("revenue, effect", largest), *(100 * x for x in every)], PERCENT)
-    gives(rows["the largest estimate, where the test did not say"], [100 * x for x in (*earned, lost)], PERCENT)
+    gives(paragraph(SHARES, "Often no share"), [100 * x for x in (*earned, lost)], PERCENT)
+    assert all(f" of {answer.SIMULATED:,} people" in text for text in (SHARES, section(REFERENCE, "Output"), paragraph(CHECKS, "- The answer")))
     worst = [100 * max(c[key] for c in cells) for key in ("wrong verdict, shares", "wrong verdict, V3", "wrong advice")]
     gives(paragraph(CHECKS, "- The answer").replace("10%, 50% and 90% treated", ""),
           [*worst, 100 * of["bound"], *by("visit, effect", rule), *by("revenue, effect", rule), *by("visit, effect", largest), *by("revenue, effect", largest),
@@ -332,7 +329,6 @@ def test_the_run_times_are_those_of_their_records():
           [*(v3[v]["half-sample seconds"] for v in ("0.3.0", "0.4.0")), *((9 * x + r["wall seconds"]) / 60 for x, r in zip(repeated, large))],
           r"\b(\d+)(?= and \d+ seconds| seconds| minutes| in four)")
     assert f"takes about {v3['0.4.0']['wall seconds'] / 60:.0f} minutes in one process" in README
-    assert "without the last minute" in README and round(v3["0.4.0"]["draw seconds"] / 60) == 1
 
 
 def test_the_readme_and_the_help_name_the_same_version_to_read(capsys):

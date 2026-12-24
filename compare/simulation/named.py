@@ -4,6 +4,7 @@
 
 ANSWERS.jsonl is the record of answers.py, which holds the plan that each trial named and the critical values of its table, and not the
 estimate. That needs no half-samples, so each trial's data are drawn again from its seed and the estimate and its standard error computed.
+Two simple corrections stand beside it: the estimate times 1 - (standard error / estimate)^2, and the middle between it and the lower end.
 """
 
 import json
@@ -20,7 +21,7 @@ from uplift_compare import draws
 
 def named(record):
     """The cell of a trial that says to treat a share, the share's estimate against nobody per person, its true gain, and whether the
-    interval holds this."""
+    interval holds this, and the two corrected estimates."""
     (i, t), (m, share), (low, high) = record["job"], record["plan"], record["c"]
     name, treated = answers.CELLS[i]
     data = answers.test(name, treated, answers.SEED + 10_000 * i + t)
@@ -28,7 +29,7 @@ def named(record):
     arms = [gained[data["w"].to_numpy() == arm] for arm in (1, 0)]
     estimate = arms[0].mean() - arms[1].mean() - treat.WORLDS[name][2] * share
     se, true = np.sqrt(sum(x.var() / len(x) for x in arms)), answers.value(name, m, share)
-    return i, float(estimate), true, bool(estimate - low * se <= true <= estimate + high * se)
+    return i, estimate, true, estimate - low * se <= true <= estimate + high * se, estimate * (1 - (se / estimate)**2), estimate - low * se / 2
 
 
 def main(path, out):
@@ -39,9 +40,10 @@ def main(path, out):
     for i, (name, treated) in enumerate(answers.CELLS):
         of = np.array([x[1:] for x in found if x[0] == i], dtype=float)
         if len(of) >= answers.OPEN:
-            estimate, true, held = of.mean(axis=0).tolist()
+            estimate, true, held, shrunk, middle = of.mean(axis=0).tolist()
             cells.append({"cell": i, "world": name, "treated": treated, "tests that name a share": len(of), "mean estimate": estimate,
-                          "mean true gain": true, "estimate over true gain": estimate / true, "intervals that hold the true gain": held})
+                          "mean true gain": true, "estimate over true gain": estimate / true, "intervals that hold the true gain": held,
+                          "shrunk over true gain": shrunk / true, "middle over true gain": middle / true})
     runs.write(out, {"made": made, "cells": cells})
     print(json.dumps(cells, indent=1))
 

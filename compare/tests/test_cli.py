@@ -140,6 +140,10 @@ def test_few_outcomes_print_few_and_a_note_under_the_table(path, tmp_path, capsy
     (["--model", "A=a0", "--model", "B=b0", "--top", "0"], "a top share must be above 0 and at most 1; got 0.0"),
     (["--model", "A=a0", "--model", "B=b0", "--top", "30"], "a top share must be above 0 and at most 1; got 30.0; for 30% give 0.3\n"),
     (["--model", "A=a0", "--model", "B=b0", "--strata", "y"], "strata column 'y' is the outcome; name a column that was set before anybody was treated"),
+    (["--model", "A=a0", "--model", "B=b0", "--strata", "a1", "--strata", "b1"],
+     "--strata is given twice, with 'a1' and 'b1', and takes one column: join them into one column of the file, such as week and country, and name that\n"),
+    (["--model", "A=a0", "--model", "B=b0", "--group", "a1", "--group", "b1"],
+     "--group is given twice, with 'a1' and 'b1', and takes one column: name the one with the larger groups, such as the household and not the customer\n"),
     (["--model", "A=a0", "--model", "B=b0", "--cost", "0.5"], "cost 0.5 needs at least one top share to apply to"),
 ])
 def test_errors(path, capsys, args, message):

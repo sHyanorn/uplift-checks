@@ -389,3 +389,13 @@ def test_customers_treated_as_a_whole_stop_the_check_and_rows_treated_one_by_one
 @pytest.mark.parametrize("found, trials, within", [(0.704, 300, True), (0.703, 300, False), (0.896, 300, True), (0.897, 300, False), (0.92, 100, True)])
 def test_the_band_of_the_tests_that_find_the_difference(found, trials, within, monkeypatch):
     assert script("detect", monkeypatch).within(found, trials) == within
+
+
+def test_the_third_check_of_the_note_draws_new_files_and_has_the_threshold_of_the_first(monkeypatch):
+    """D036: the seeds are new to columns.trial() too, 99% is asked of each kind, and a name where there is no column to name fails."""
+    module = script("drift", monkeypatch)
+    assert module.columns.SEED == module.SEED == 180_000_000
+    cell = lambda kind, named, right: {"kind": kind, "named": named, "the right column alone": right, "trials": 2000}
+    assert [module.failed(cell("drift", 2000, right)) for right in (1979, 1980)] == [True, False]
+    assert [module.failed(cell(kind, 1, 0)) for kind in ("even", "small parts", "parts of 100")] == [True, True, False]
+    assert not module.failed(cell("even", 0, 0))

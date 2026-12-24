@@ -21,7 +21,8 @@ The top 10%, 30%, 70% and 90% by A pay too, and no row says which share is best.
 ```
 
 - `Model` compares the models by V3, the area between a model's Qini curve and that of ranking at random: 0 is no better than random, and larger is better.
-- `Everybody` and `Share` say whom it pays to treat and what that earns, with a 95% interval. The intervals of a table hold for all its rows at once, so you can pick a row after seeing all of them.
+- `Everybody` and `Share` say whom it pays to treat and what that earns: the 95% interval, then the estimate. The intervals of a table hold for all its rows at once, so you can pick a row after seeing all of them.
+- Plan with the interval. The estimate of a share that is named because it is the largest runs high. In simulated tests of 20,000 people it was on average 7% to 38% above the true gain when the outcome was a visit, and 2.3 to 3.0 times the true gain when it was revenue ([check](https://github.com/sHyanorn/uplift-checks/blob/main/compare/docs/reference.md#checks)).
 - When the test does not tell two things apart, it does not show that they are equal.
 
 Every number in the answer stands in the tables above it, which begin with
@@ -49,11 +50,13 @@ A            0.5       39.9   26.3  53.4      a > b          32.3   19.2  45.2  
 
 Treat the share that the answer names: of those that are `a > b` against nobody, the one with the largest estimate. If the rows show that everybody earns more, it says to treat everybody ([every case](https://github.com/sHyanorn/uplift-checks/blob/main/compare/docs/reference.md#the-answer)).
 
+If the answer begins with `Check first`, do that before you act on the lines below it.
+
 Often no share is shown to pay. Then run a larger test, or take the share with the largest estimate. In simulated tests of 20,000 people as undecided, it earned 77% to 91% of the best plan's gain where the treatment worked. Where it did nothing, the share lost up to 23% of the cost of treating everybody.
 
 ## How large the next test must be
 
-Add `--size 100000`. Each row then gets `MDD_sim at 100,000`, the difference that 80% of tests of 100,000 people with the same treated share find. Raise the size until this is no larger than the smallest difference worth acting on. Do not plan for the one you measured: the largest of many estimates is too high on average.
+Add `--size 100000`. Each row then gets `MDD_sim at 100,000`, the difference that 80% of tests of 100,000 people with the same treated share find. Raise the size until this is no larger than the smallest difference worth acting on. The intervals shrink with the square root of the number of people, so to find half the difference you need four times the people. Do not plan for the one you measured: the largest of many estimates is too high on average.
 
 Take more people if the outcome is a skewed amount, such as revenue. Of 12 rows in simulated tests planned for 80%, 11 were found in 75% to 88% of the cases, and one, on revenue, in 68% ([check](https://github.com/sHyanorn/uplift-checks/blob/main/compare/docs/reference.md#checks)).
 
@@ -73,7 +76,9 @@ A header row and one row per person:
 | `--propensity` | each person's probability of treatment, when neither of these gives it |
 | `--mu0`, `--mu1` | optional: the outcome predicted without and with treatment by models fitted on other data, which can narrow the intervals of `--top` |
 
-The command stops when rows with the same scores were treated alike, as those of one customer are, and when the treated share follows a score. A note names a column, such as the week, between whose values the treated share differs by 10 points or more.
+The command stops when rows with the same scores were treated alike, as those of one customer are, and when the treated share follows a score. Chance alone does the second in about 1 of 200 sound files: if you know the probability with which each person was treated, give it in a column as `--propensity`.
+
+The answer begins with `Check first` when some rows repeat others, and when the treated share differs by 10 points or more between the values of a column, such as the week. In the second case it calls each verdict in doubt, as without `--strata` it can be wrong.
 
 `--primary` names the statistic, one of [eight versions](https://github.com/sHyanorn/uplift-checks/blob/main/compare/docs/reference.md#versions). Choose it before you see the results: if you look at all eight and pick one, you find more differences that are only chance. If no version was named before the run, read V3.
 
@@ -84,7 +89,7 @@ The command stops when rows with the same scores were treated alike, as those of
 - When the treatment changes how much the amounts spread but not their mean, verdicts on shares are wrong more often: in 6.7% to 23.8% of the trials.
 - When a few rows hold most of the outcome's total, the values describe those rows. Look at the largest outcomes first.
 - The command does not see a treated share that differs by less than 10 points, or over weeks that the file lacks. If you know of such a difference, name `--strata` or `--propensity`: without it, verdicts on shares can be wrong.
-- At 1,000,000 rows and two models under V3 it takes about 7 minutes in one process.
+- At 1,000,000 rows and two models under V3 it takes about 7 minutes in one process. When you run several at once, set the environment variable `OPENBLAS_NUM_THREADS` to 1, or they slow each other down.
 
 ## More
 

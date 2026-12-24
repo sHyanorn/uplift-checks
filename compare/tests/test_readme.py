@@ -13,6 +13,7 @@ import numpy as np
 import pytest
 
 from uplift_compare import answer, cli, resample
+from uplift_compare.compare import SHARE_LEVEL
 from uplift_compare.metrics import OWN
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -274,6 +275,19 @@ def test_the_answer_s_prices_are_those_of_its_record():
           [100 * (t["critical values with the row over those without"] - 1) for t in record("simulation/cost.json")["tables"]], PERCENT)
 
 
+def test_the_estimate_of_a_named_share_runs_as_high_as_in_its_record():
+    cells = record("simulation/named.json")["cells"]
+    high, held = ([c[key] for c in cells] for key in ("estimate over true gain", "intervals that hold the true gain"))
+    assert [(c["world"], c["treated"]) for c in cells] == [("visit, effect", 0.1), ("visit, effect", 0.5), ("visit, effect", 0.9), ("revenue, effect", 0.5), ("revenue, effect", 0.9)]
+    visit, revenue = [100 * (x - 1) for x in high[:3]], high[3:]
+    plan = paragraph(FRONT, "- Plan with the interval")
+    gives(plan, [min(visit), max(visit)], PERCENT)
+    gives(plan, revenue, r"\d\.\d")
+    entry = paragraph(CHECKS, "- The estimate of a named share").replace("10%, 50% and 90% treated", "").replace("50% and 90% treated", "")
+    gives(entry, [*visit, *(100 * x for x in held)], PERCENT)
+    gives(entry.split("times it")[0], revenue, r"\d\.\d(?!%)")
+
+
 def test_the_sizes_the_customers_and_the_strata_have_the_numbers_of_their_records():
     of = record("simulation/detect.json")
     (at, missed), = [(i, c) for i, c in enumerate(of["cells"]) if not c["within"]]  # why --detect was taken out (D032)
@@ -339,6 +353,16 @@ def test_the_run_times_are_those_of_their_records():
           [*(v3[v]["half-sample seconds"] for v in ("0.3.0", "0.4.0")), *((9 * x + r["wall seconds"]) / 60 for x, r in zip(repeated, large))],
           r"\b(\d+)(?= and \d+ seconds| seconds| minutes| in four)")
     assert f"takes about {v3['0.4.0']['wall seconds'] / 60:.0f} minutes in one process" in README
+
+
+def test_the_times_of_two_runs_at_once_are_those_of_their_record():
+    runs = record("timing/together.json")["runs"]
+    seconds = lambda at_once, threads: [r["seconds"] for r in runs if (r["runs at once"], r["OPENBLAS_NUM_THREADS"]) == (at_once, threads)]
+    gives(paragraph(TIME, "When you run several"), [f(seconds(at_once, threads)) for threads in (None, "1") for at_once in (1, 2) for f in (min, max)])
+
+
+def test_the_chance_of_a_refusal_is_the_level_of_the_test():
+    assert f"about 1 of {1 / SHARE_LEVEL:.0f} sound files" in FILE and f"about 1 in {1 / SHARE_LEVEL:.0f} sound files" in section(REFERENCE, "The checks of the rows")
 
 
 def test_the_readme_and_the_help_name_the_same_version_to_read(capsys):

@@ -138,6 +138,8 @@ def test_few_outcomes_print_few_and_a_note_under_the_table(path, tmp_path, capsy
     (["--model", "A=a0", "--model", "B=b0", "--mu0", "mu0"], "give both mu0 and mu1, or neither"),
     (["--model", "A=a0", "--model", "B=b0", "--group", "w"], "the rows in 2 resampling groups, too few to test"),
     (["--model", "A=a0", "--model", "B=b0", "--top", "0"], "a top share must be above 0 and at most 1; got 0.0"),
+    (["--model", "A=a0", "--model", "B=b0", "--top", "30"], "a top share must be above 0 and at most 1; got 30.0; for 30% give 0.3\n"),
+    (["--model", "A=a0", "--model", "B=b0", "--strata", "y"], "strata column 'y' is the outcome; name a column that was set before anybody was treated"),
     (["--model", "A=a0", "--model", "B=b0", "--cost", "0.5"], "cost 0.5 needs at least one top share to apply to"),
 ])
 def test_errors(path, capsys, args, message):
@@ -167,6 +169,13 @@ def stops(path, capsys, *args):
 def test_a_missing_column_of_a_file_separated_by_commas_gives_no_hint_on_semicolons(path, capsys):
     error = stops(path, capsys, "--group", "zz")
     assert "has no column 'zz'; it has w, y, " in error and "semicolons" not in error
+
+
+def test_a_mark_for_a_missing_value_is_not_called_empty(path, tmp_path, capsys):
+    data = pd.read_csv(path).astype({"y": object})
+    data.loc[3, "y"] = "#N/A"
+    data.to_csv(file := tmp_path / "marks.csv", index=False)
+    assert stops(file, capsys).endswith("outcome column 'y' has 1 cell that is empty or marked as missing, such as #N/A, the first in row 5; every row needs a number")
 
 
 @pytest.mark.parametrize("blank", [False, True])

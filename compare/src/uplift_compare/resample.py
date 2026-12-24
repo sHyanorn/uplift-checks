@@ -189,7 +189,7 @@ def _gather(results, replicates, first, processes):
         if not out and first < replicates:
             left = seconds / len(values) * (replicates - first) / processes
             log.info(f"{replicates:,} half-samples: about {f'{left:.0f} s' if left < 120 else f'{left / 60:.0f} min'} left, from the time of the "
-                     f"first {first:,}; then new draws of the treatments, which can take as long")
+                     f"first {first:,}; then new draws of the treatments, which can take as long or longer")
         out.append(values)
     return np.concatenate(out)
 

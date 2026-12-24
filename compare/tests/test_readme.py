@@ -34,7 +34,7 @@ FRONT = README.split("\n## ")[0]
 SHARES, SIZE, FILE, LIMITS = (section(README, t) for t in ("Which share to treat", "How large the next test must be", "Your file", "Limits"))
 PYTHON, RANDOM, PIPELINE, REAL, CHECKS, TIME = (section(REFERENCE, t) for t in (
     "From Python", "Better than random", "In a pipeline", "Real-valued outcomes", "Checks", "Run time"))
-CHANGES = section((ROOT / "CHANGELOG.md").read_text("utf-8").replace("] - DATE", "]"), "[0.5.0]")
+CHANGES = section(re.sub(r"\] - [0-9-]+\n", "]\n", (ROOT / "CHANGELOG.md").read_text("utf-8")), "[0.5.0]")
 
 
 def python(*args, cwd):

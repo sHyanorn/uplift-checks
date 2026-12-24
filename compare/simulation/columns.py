@@ -6,7 +6,7 @@
 "even" and "drift" are the files of rows.py, with other seeds: one treated share, where no column may be named, and a column that sets the
 share, which alone must be. "small parts": one treated share and a column of 200 parts of about 20 rows, where none may be named either.
 "parts of 100": the same with 90 parts of about 100 rows, reported and not judged. The note did not meet its rule and was taken out after
-08d9901; D036 checked it once more (drift.py) and took it back in, unchanged.
+060af53; D036 checked it once more (drift.py) and took it back in, unchanged.
 """
 
 import json

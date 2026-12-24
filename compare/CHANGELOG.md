@@ -4,7 +4,7 @@ Notable changes to `uplift-compare`, in the form of [Keep a Changelog](https://k
 
 ## [Unreleased]
 
-## [0.5.0] - DATE
+## [0.5.0] - 2026-12-30
 
 Version 0.5.0 ends its output with the answer in words: which model, whether treating everybody pays, which share to treat, and, if the test does not say, what each way on costs. The printed tables are half as long, and the command stops on files that gave wrong verdicts without a word. Some scripts need a change; follow the steps below.
 

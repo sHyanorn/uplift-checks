@@ -16,8 +16,8 @@ The second line writes a synthetic test of 20,000 people. The third compares two
 ...
 Answer (gains per 1,000 people, treated or not, in units of y, less the cost of treating; 95% intervals)
 Model: new ranks people better than old (V3).
-Everybody: the test does not say whether treating everybody pays: 8.54 [-9.24, 26.7].
-Share: treat the top 50% by new. It earns 37.1 [22.3, 52.3] more than treating nobody, and 28.6 [14.9, 42.6] more than treating everybody.
+Everybody: the test does not say whether treating everybody pays: -9.24 to 26.7, estimate 8.54.
+Share: treat the top 50% by new. It earns 22.3 to 52.3 more than treating nobody, estimate 37.1, and 14.9 to 42.6 more than treating everybody, estimate 28.6.
 The top 30% by new pays too, and no row says which share is best.
 ```
 

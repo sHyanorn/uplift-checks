@@ -85,8 +85,10 @@ def test_a_treated_share_that_drifts_is_named_and_the_strata_take_each_part_s_ow
     share = data.groupby("week")["w"].mean()
     assert note.startswith(f"the treated share differs between the values of column 'week', from {100 * share[1]:.0f}% (1) to {100 * share[4]:.0f}% (4). ")
     assert "--strata" in note and out["top"]["against"]["pairs"][-1]["separated"] == 1  # wrong, as nothing has an effect
+    _, check, *verdicts = out["answer"].splitlines()
+    assert check == f"Check first: {note}." and [line.split(":")[0] for line in verdicts] == [f"{x}, in doubt" for x in ("Model", "Everybody", "Share")]
     own = run(data, top=[0.2, 0.8], strata="week")
-    assert own["notes"] == [] and own["strata"] == {str(k): x for k, x in share.items()}
+    assert "in doubt" not in own["answer"] and own["notes"] == [] and own["strata"] == {str(k): x for k, x in share.items()}
     assert not any(p["separated"] for p in own["top"]["against"]["pairs"])
     given = run(data.assign(e=share[data["week"]].to_numpy()), top=[0.2, 0.8], propensity="e")
     assert {k: v for k, v in own.items() if k != "strata"} == given
@@ -140,7 +142,7 @@ def test_a_score_that_follows_the_week_stops_the_call_and_the_strata_let_it_run(
     data = weeks(DRIFT)
     data["a"] += 3 * data["week"]
     with pytest.raises(ValueError, match=r"model A's score .*Does one customer have several rows\?.*Did the share differ between weeks, .*\(--strata\); "
-                                         r"the treated share differs between the values of column 'week', from .*\(--propensity\)$"):
+                                         r"the treated share differs between the values of column 'week', from .*about 1 in 200 sound files: .*\(--propensity\)$"):
         run(data)
     run(data, strata="week")
     with pytest.raises(ValueError, match="Then name another column as the strata"):  # within the weeks the share follows the score too

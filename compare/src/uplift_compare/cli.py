@@ -113,7 +113,7 @@ def table(out, index=None, details=False):
     """The result as text, the answer in words last. `index`: the label of each row of the data, by default its number from 0."""
     lines = head(out, range(out["rows"]) if index is None else index, details)
     lines += every_row(out) if details else verdict_rows(out)
-    return "\n".join([*lines, *(["", *(f"Note: {text}." for text in out["notes"])] if out["notes"] else []), "", out["answer"]])
+    return "\n".join([*lines, "", out["answer"]])
 
 
 def verdict_rows(out):

@@ -23,7 +23,7 @@ def out(models, shares=None, everybody=(0.0, 0), cost=0.1, groups=20_000, values
     from everybody, verdict)."""
     names = sorted({m for pair in models for m in pair})
     pairs = [row(a, b, 0.002 * (s or 1), s, se=0.001) for (a, b), s in models.items()]
-    result = {"rows": 20_000, "groups": groups, "models": names, "values": {"V3": values or dict.fromkeys(names, 0.0)}, "families": {"V3": {"pairs": pairs}}}
+    result = {"rows": 20_000, "groups": groups, "models": names, "values": {"V3": values or dict.fromkeys(names, 0.0)}, "families": {"V3": {"pairs": pairs}}, "notes": []}
     if shares is not None:
         rows = [row(m, b, x[2 * k], x[2 * k + 1], share) for (m, share), x in shares.items() for k, b in enumerate(("nobody", "everybody"))]
         result["top"] = {"cost": cost, "against": {"pairs": [*rows, row("everybody", "nobody", *everybody, 1.0)]}}
@@ -52,8 +52,8 @@ def test_the_model(models, line):
 
 
 @pytest.mark.parametrize("separated, difference, line", [
-    (1, 0.05, "Everybody: treating everybody pays: 50 [25, 75]."), (-1, -0.05, "Everybody: treating everybody loses: -50 [-75, -25]."),
-    (0, 0.05, "Everybody: the test does not say whether treating everybody pays: 50 [-50, 150].")])
+    (1, 0.05, "Everybody: treating everybody pays: 25 to 75, estimate 50."), (-1, -0.05, "Everybody: treating everybody loses: -75 to -25, estimate -50."),
+    (0, 0.05, "Everybody: the test does not say whether treating everybody pays: -50 to 150, estimate 50.")])
 def test_everybody(separated, difference, line):
     assert lines(out(TWO, {("A", 0.1): (0.01, 0, -0.04, 0)}, (difference, separated)))[2] == line
 
@@ -64,14 +64,14 @@ BEATS_BOTH, BEATS_NOBODY = (0.04, 1, 0.03, 1), (0.04, 1, 0.01, 0)
 @pytest.mark.parametrize("shares, everybody, kind, plan, text", [
     # a share beats nobody and everybody, and others pay too
     ({("A", 0.1): (0.02, 1, 0.01, 0), ("A", 0.5): BEATS_BOTH, ("A", 0.9): (0.03, 0, 0.02, 0)}, (0.01, 0), "share", ("A", 0.5),
-     ["Share: treat the top 50% by A. It earns 40 [20, 60] more than treating nobody, and 30 [15, 45] more than treating everybody.",
+     ["Share: treat the top 50% by A. It earns 20 to 60 more than treating nobody, estimate 40, and 15 to 45 more than treating everybody, estimate 30.",
       "The top 10% by A pays too, and no row says which share is best."]),
     # a share beats nobody, and the test does not tell it from everybody
     ({("A", 0.5): BEATS_NOBODY}, (0.03, 0), "share", ("A", 0.5),
-     [("Share: treat the top 50% by A. It earns 40 [20, 60] more than treating nobody, and the test does not tell it from treating everybody: "
-       "10 [-20, 40]. The test shows that this share pays, and not that everybody does.")]),
+     [("Share: treat the top 50% by A. It earns 20 to 60 more than treating nobody, estimate 40, and the test does not tell it from treating everybody: "
+       "-20 to 40, estimate 10. The test shows that this share pays, and not that everybody does.")]),
     ({("A", 0.5): (0.04, 1, 0.01, 0)}, (0.03, 1), "share", ("A", 0.5), " The test shows that both pay."),
-    ({("A", 0.5): (0.04, 1, 0.05, 0)}, (-0.01, -1), "share", ("A", 0.5), "more than treating nobody, and treating everybody loses."),
+    ({("A", 0.5): (0.04, 1, 0.05, 0)}, (-0.01, -1), "share", ("A", 0.5), "more than treating nobody, estimate 40, and treating everybody loses."),
     # everybody pays and has the largest estimate of the plans that do, although a share that is not shown to pay has a larger one
     ({("A", 0.5): BEATS_NOBODY, ("A", 0.9): (0.06, 0, 0.01, 0)}, (0.05, 1), "everybody", ("everybody", 1.0),
      ["Share: treat everybody. No share that is shown to pay has a larger estimate."]),
@@ -101,11 +101,11 @@ def test_a_share_of_a_model_that_ranks_worse_says_why_it_is_named():
     pays, open_ = (0.04, 1, 0.03, 1), (0.02, 0, 0.01, 0)
     last = lambda models, shares: lines(out(models, shares, (0.01, 0)))[3]
     assert last(TWO, {("A", 0.5): open_, ("B", 0.5): pays}) == (
-        "Share: treat the top 50% by B. It earns 40 [20, 60] more than treating nobody, and 30 [15, 45] more than treating everybody. " + why.format("A"))
+        "Share: treat the top 50% by B. It earns 20 to 60 more than treating nobody, estimate 40, and 15 to 45 more than treating everybody, estimate 30. " + why.format("A"))
     three = {("A", "B"): 1, ("A", "C"): 0, ("B", "C"): -1}
-    assert last(three, {("A", 0.5): open_, ("B", 0.5): pays, ("C", 0.5): open_}).endswith(" everybody. " + why.format("A and C"))
+    assert last(three, {("A", 0.5): open_, ("B", 0.5): pays, ("C", 0.5): open_}).endswith(" estimate 30. " + why.format("A and C"))
     # C is not told from B, so the model line does not set it above B
-    assert last(three | {("B", "C"): 0}, {("A", 0.5): open_, ("B", 0.5): pays, ("C", 0.5): open_}).endswith(" everybody. " + why.format("A"))
+    assert last(three | {("B", "C"): 0}, {("A", 0.5): open_, ("B", 0.5): pays, ("C", 0.5): open_}).endswith(" estimate 30. " + why.format("A"))
     for models, shares in ((TWO, {("A", 0.5): pays, ("B", 0.5): open_}), (TWO, {("A", 0.5): pays, ("B", 0.5): pays}),
                            ({("A", "B"): 0}, {("A", 0.5): open_, ("B", 0.5): pays}), (TWO, {("A", 0.5): open_, ("B", 0.5): open_})):
         assert "worse than" not in "\n".join(lines(out(models, shares, (0.01, 0))))
@@ -113,12 +113,12 @@ def test_a_share_of_a_model_that_ranks_worse_says_why_it_is_named():
 
 def test_both_ways_on_when_no_share_is_shown_to_pay():
     share, keep, treat = lines(out(TWO, {("A", 0.5): (0.02, 0, 0.01, 0)}, (0.01, 0)))[3:]
-    assert share == "Share: no share is shown to pay. The largest estimate is that of the top 50% by A: 20 [-20, 60]. Two ways on:"
-    assert keep == ("- keep what you do now and run a larger test. This one finds a gain of 38.4 in 80% of cases. --size 80000 prints the gain "
-                    "for 80,000 people;")
+    assert share == "Share: no share is shown to pay. The largest estimate is that of the top 50% by A: -20 to 60, estimate 20. Two ways on:"
+    assert keep == ("- keep what you do now and run a larger test. This one finds a gain of 38.4 in 80% of cases. Half that gain needs four times the people: "
+                    "--size 80000 prints the gain for 80,000;")
     assert treat.startswith("- or treat the top 50% by A. In simulated tests of 20,000 people as undecided as this one ")
     assert " of the cost of everybody, here " in treat and ", here" not in lines(out(TWO, {("A", 0.5): (0.02, 0, 0.01, 0)}, cost=0))[-1]
-    assert lines(out(TWO, {("A", 0.5): (0.02, 0, 0.01, 0)}, groups=4987))[4].endswith(". --size 20000 prints the gain for 20,000 groups;")
+    assert lines(out(TWO, {("A", 0.5): (0.02, 0, 0.01, 0)}, groups=4987))[4].endswith(". Half that gain needs four times the groups: --size 20000 prints the gain for 20,000;")
 
 
 def test_a_test_smaller_than_the_simulated_ones_gets_no_price():
@@ -128,33 +128,33 @@ def test_a_test_smaller_than_the_simulated_ones_gets_no_price():
     assert last(groups=19_999) == "- or treat the top 50% by A. What that earns or loses was not measured for tests of fewer than 20,000 people."
 
 
-S, E = "Share: treat the top 50% by A. It earns 40 [20, 60] more than treating nobody, ", "Everybody: "
+S, E = "Share: treat the top 50% by A. It earns 20 to 60 more than treating nobody, estimate 40, ", "Everybody: "
 OPEN, SMALL = "Share: no share is shown to pay. ", "What that earns or loses was not measured for tests of fewer than 20,000 people."
 KEEP, STOP = "- keep what you do now and run a larger test", "- stop treating everybody if you do now, as that loses, and run a larger test"
-FINDS = ". This one finds a gain of 38.4 in 80% of cases. --size 40000 prints the gain for 40,000 people;"
-LARGEST = "The largest estimate is that of the top 50% by A: 20 [-20, 60]. Two ways on:"
+FINDS = ". This one finds a gain of 38.4 in 80% of cases. Half that gain needs four times the people: --size 40000 prints the gain for 40,000;"
+LARGEST = "The largest estimate is that of the top 50% by A: -20 to 60, estimate 20. Two ways on:"
 # every outcome of decide() with every verdict on everybody that it can meet, and the block from the line on everybody on
 READS = [
-    ("nobody", -1, (-0.05, -1, 0.05, 1), -0.1, [E + "treating everybody loses: -100 [-130, -70].", "Share: treat nobody. Every share loses, and so does everybody."]),
-    ("everybody", 1, (0.03, 0, -0.02, 0), 0.05, [E + "treating everybody pays: 50 [25, 75].", "Share: treat everybody. No share that is shown to pay has a larger estimate."]),
-    ("everybody", 0, (0.02, 1, -0.03, -1), 0.05, [E + "treating everybody pays, though its own row does not show it: 50 [-50, 150].",
+    ("nobody", -1, (-0.05, -1, 0.05, 1), -0.1, [E + "treating everybody loses: -130 to -70, estimate -100.", "Share: treat nobody. Every share loses, and so does everybody."]),
+    ("everybody", 1, (0.03, 0, -0.02, 0), 0.05, [E + "treating everybody pays: 25 to 75, estimate 50.", "Share: treat everybody. No share that is shown to pay has a larger estimate."]),
+    ("everybody", 0, (0.02, 1, -0.03, -1), 0.05, [E + "treating everybody pays, though its own row does not show it: -50 to 150, estimate 50.",
                                                  "Share: treat everybody. It earns more than the top 50% by A, which earns more than nobody."]),
-    ("share", 1, (0.04, 1, 0.02, 1), 0.02, [E + "treating everybody pays: 20 [10, 30].", S + "and 20 [10, 30] more than treating everybody."]),
-    ("share", 1, (0.04, 1, 0.02, 0), 0.02, [E + "treating everybody pays: 20 [10, 30].",
-                                            S + "and the test does not tell it from treating everybody: 20 [-20, 60]. The test shows that both pay."]),
-    ("share", 0, (0.04, 1, 0.02, 1), 0.02, [E + "the test does not say whether treating everybody pays: 20 [-20, 60].", S + "and 20 [10, 30] more than treating everybody."]),
-    ("share", 0, (0.04, 1, 0.02, 0), 0.02, [E + "the test does not say whether treating everybody pays: 20 [-20, 60].",
-                                            S + "and the test does not tell it from treating everybody: 20 [-20, 60]. The test shows that this share pays, and not that everybody does."]),
-    ("share", -1, (0.04, 1, 0.06, 1), -0.02, [E + "treating everybody loses: -20 [-30, -10].", S + "and 60 [30, 90] more than treating everybody."]),
-    ("share", -1, (0.04, 1, 0.06, 0), -0.02, [E + "treating everybody loses: -20 [-30, -10].", S + "and treating everybody loses."]),
-    ("open", 0, (0.02, 0, 0.01, 0), 0.01, [E + "the test does not say whether treating everybody pays: 10 [-20, 40].", OPEN + LARGEST, KEEP + FINDS,
+    ("share", 1, (0.04, 1, 0.02, 1), 0.02, [E + "treating everybody pays: 10 to 30, estimate 20.", S + "and 10 to 30 more than treating everybody, estimate 20."]),
+    ("share", 1, (0.04, 1, 0.02, 0), 0.02, [E + "treating everybody pays: 10 to 30, estimate 20.",
+                                            S + "and the test does not tell it from treating everybody: -20 to 60, estimate 20. The test shows that both pay."]),
+    ("share", 0, (0.04, 1, 0.02, 1), 0.02, [E + "the test does not say whether treating everybody pays: -20 to 60, estimate 20.", S + "and 10 to 30 more than treating everybody, estimate 20."]),
+    ("share", 0, (0.04, 1, 0.02, 0), 0.02, [E + "the test does not say whether treating everybody pays: -20 to 60, estimate 20.",
+                                            S + "and the test does not tell it from treating everybody: -20 to 60, estimate 20. The test shows that this share pays, and not that everybody does."]),
+    ("share", -1, (0.04, 1, 0.06, 1), -0.02, [E + "treating everybody loses: -30 to -10, estimate -20.", S + "and 30 to 90 more than treating everybody, estimate 60."]),
+    ("share", -1, (0.04, 1, 0.06, 0), -0.02, [E + "treating everybody loses: -30 to -10, estimate -20.", S + "and treating everybody loses."]),
+    ("open", 0, (0.02, 0, 0.01, 0), 0.01, [E + "the test does not say whether treating everybody pays: -20 to 40, estimate 10.", OPEN + LARGEST, KEEP + FINDS,
                                            f"- or treat the top 50% by A. {SMALL}"]),
-    ("open", 0, (0.01, 0, -0.01, 0), 0.02, [E + "the test does not say whether treating everybody pays: 20 [-20, 60].",
-                                            OPEN + "The largest estimate is that of everybody: 20 [-20, 60]. Two ways on:", KEEP + FINDS, f"- or treat everybody. {SMALL}"]),
-    ("open", 0, (-0.01, 0, 0.01, 0), -0.02, [E + "the test does not say whether treating everybody pays: -20 [-60, 20].", OPEN + "No estimate is above 0. Two ways on:",
+    ("open", 0, (0.01, 0, -0.01, 0), 0.02, [E + "the test does not say whether treating everybody pays: -20 to 60, estimate 20.",
+                                            OPEN + "The largest estimate is that of everybody: -20 to 60, estimate 20. Two ways on:", KEEP + FINDS, f"- or treat everybody. {SMALL}"]),
+    ("open", 0, (-0.01, 0, 0.01, 0), -0.02, [E + "the test does not say whether treating everybody pays: -60 to 20, estimate -20.", OPEN + "No estimate is above 0. Two ways on:",
                                              KEEP + FINDS, "- or treat nobody."]),
-    ("open", -1, (0.02, 0, 0.04, 1), -0.02, [E + "treating everybody loses: -20 [-30, -10].", OPEN + LARGEST, STOP + FINDS, f"- or treat the top 50% by A. {SMALL}"]),
-    ("open", -1, (-0.01, 0, 0.01, 0), -0.02, [E + "treating everybody loses: -20 [-30, -10].", OPEN + "No estimate is above 0. Two ways on:", STOP + FINDS, "- or treat nobody."]),
+    ("open", -1, (0.02, 0, 0.04, 1), -0.02, [E + "treating everybody loses: -30 to -10, estimate -20.", OPEN + LARGEST, STOP + FINDS, f"- or treat the top 50% by A. {SMALL}"]),
+    ("open", -1, (-0.01, 0, 0.01, 0), -0.02, [E + "treating everybody loses: -30 to -10, estimate -20.", OPEN + "No estimate is above 0. Two ways on:", STOP + FINDS, "- or treat nobody."]),
 ]
 
 
@@ -191,7 +191,7 @@ def test_the_command_in_the_words_prints_the_gain_of_a_larger_test(trial):
     """The option of the block, taken as it is written, adds a gain half as large to the row, as the test is four times as large."""
     options = {"replicates": 50, "primary": "V3", "top": [0.1, 0.3], "cost": 0.12}
     said = compare(trial, "w", "y", {"B": "b0", "C": "constant"}, **options)["answer"]
-    gain, size = re.search(r"This one finds a gain of ([\d.]+) in 80% of cases\. --size (\d+) prints", said).groups()
+    gain, size = re.search(r"This one finds a gain of ([\d.]+) in 80% of cases\. Half that gain needs four times the people: --size (\d+) prints", said).groups()
     again = compare(trial, "w", "y", {"B": "b0", "C": "constant"}, sizes=[int(size)], **options)
     assert int(size) == 4 * len(trial) and "--size" not in again["answer"]
     column = f"MDD_sim at {int(size):,}"
@@ -204,7 +204,7 @@ def test_the_detectable_gain_of_an_amount_is_less_certain():
     result = out({("A", "B"): 0}, {("A", 0.5): (0.02, 0, 0.01, 0)}, (0.01, 0)) | {"first value other than 0 and 1": {"row": 3, "value": 20.0}}
     said, about = lines(result), "in about 80% of cases, and in fewer when a few customers make most of the amount. "
     assert said[1].endswith(f". Between A and B this test finds a difference of 0.00384 {about.strip()}")
-    assert said[4].endswith(f". This one finds a gain of 38.4 {about}--size 80000 prints the gain for 80,000 people;")
+    assert said[4].endswith(f". This one finds a gain of 38.4 {about}Half that gain needs four times the people: --size 80000 prints the gain for 80,000;")
 
 
 def test_an_estimate_without_an_interval_has_no_detectable_gain():
@@ -221,13 +221,13 @@ def test_an_estimate_without_an_interval_has_no_detectable_gain():
 def test_no_estimate_above_nobody():
     share, keep, treat = lines(out(TWO, {("A", 0.5): (-0.02, 0, 0.01, 0)}, (-0.03, 0)))[3:]
     assert share == "Share: no share is shown to pay. No estimate is above 0. Two ways on:"
-    assert keep.endswith("prints the gain for 80,000 people;") and treat == "- or treat nobody."
+    assert keep.endswith("prints the gain for 80,000;") and treat == "- or treat nobody."
 
 
 def test_the_seeds_that_take_back_a_verdict_are_named():
     result = out(TWO, {("A", 0.5): (0.02, 0, 0.01, 0)}, (0.01, 0))
     result["top"]["against"]["pairs"][0] |= {"low": 0.01, "high": 0.03}
-    assert ": 20 [10, 30], but the training seeds differ in its sign. Two ways on:" in lines(result)[3]
+    assert ": 10 to 30, estimate 20, but the training seeds differ in its sign. Two ways on:" in lines(result)[3]
 
 
 def test_the_detectable_difference_names_its_two_models():
@@ -242,6 +242,18 @@ def test_models_with_one_order_have_no_detectable_difference():
     result = out({("A", "B"): 0})
     result["families"]["V3"]["pairs"][0] |= {"difference": 0.0, "MDD_sim": 0.0, "identical": True}
     assert lines(result)[0] == "Model: the test does not tell A and B apart (V3). A and B rank everybody alike."
+
+
+def test_the_answer_begins_with_what_to_check():
+    """A note stands before the first verdict, and one on the treated share puts each verdict in doubt (D038)."""
+    result = out(TWO, {("A", 0.5): BEATS_NOBODY, ("A", 0.9): (0.06, 0, 0.01, 0)}, (0.05, 1)) | {"notes": ["7 rows repeat an earlier row"]}
+    head, check, *verdicts = lines(result)
+    assert check == "Check first: 7 rows repeat an earlier row." and [head, *verdicts] == lines(result | {"notes": []})
+    assert answer(result, "spend", doubt=True).splitlines() == [
+        head, check, "Model, in doubt: A ranks people better than B (V3).", "Everybody, in doubt: treating everybody pays: 25 to 75, estimate 50.",
+        "Share, in doubt: treat everybody. No share that is shown to pay has a larger estimate."]
+    del result["top"]
+    assert answer(result, "spend", doubt=True).splitlines()[:2] == [check, "Model, in doubt: A ranks people better than B (V3)."]
 
 
 def test_groups_are_not_people():

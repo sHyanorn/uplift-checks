@@ -2,6 +2,7 @@
 treat or, if the test does not say, the two ways on with their price (DECISIONS.md D031)."""
 
 import math
+import re
 
 READ = "V3"  # the version to read when none was named before the run (DECISIONS.md D024)
 PER = 1000  # people, in the words and in the command's table of the shares
@@ -63,12 +64,12 @@ def decide(out):
     return "everybody" if pick["a"] == "everybody" or beside(out, pick)["separated"] == -1 else "share", pick
 
 
-def gain(row):
-    """A difference with its interval, per 1,000 people."""
+def gain(row, than=""):
+    """A difference per 1,000 people, the interval before the estimate, which runs high where it was picked as the largest (DECISIONS.md D037)."""
     text = number(PER * row["difference"])
     if row["few"]:
         return text
-    text += f" [{number(PER * row['low'])}, {number(PER * row['high'])}]"
+    text = f"{number(PER * row['low'])} to {number(PER * row['high'])}{than}, estimate {text}"
     outside = not row["low"] <= 0 <= row["high"]
     return text + (", but the training seeds differ in its sign" if outside and not row["separated"] else "")
 
@@ -121,8 +122,8 @@ def next_test(out, row):
     text += f". This one {finds(out, row, 'gain', PER)}"
     if row["at sizes"]:
         return f"{text};"
-    size = people(4 * out["groups"])
-    return f"{text}. --size {size.replace(',', '')} prints the gain for {size} {'people' if out['groups'] == out['rows'] else 'groups'};"
+    size, unit = people(4 * out["groups"]), "people" if out["groups"] == out["rows"] else "groups"
+    return f"{text}. Half that gain needs four times the {unit}: --size {size.replace(',', '')} prints the gain for {size};"
 
 
 def price(out):
@@ -145,7 +146,7 @@ def shares(out):
     if kind == "share":
         other, everybody = beside(out, row), out["top"]["against"]["pairs"][-1]["separated"]
         shown = "that both pay" if everybody else "that this share pays, and not that everybody does"
-        against = (f"and {gain(other)} more than treating everybody." if other["separated"] else "and treating everybody loses." if everybody == -1 else
+        against = (f"and {gain(other, ' more than treating everybody')}." if other["separated"] else "and treating everybody loses." if everybody == -1 else
                    f"and the test does not tell it from treating everybody: {gain(other)}. The test shows {shown}.")
         also = [f"{100 * p['share']:g}%" for p in out["top"]["against"]["pairs"]
                 if (p["a"], p["b"], p["separated"]) == (row["a"], "nobody", 1) and p is not row and p["share"] < 1]
@@ -153,7 +154,7 @@ def shares(out):
         better = [m for m in leaders(out)[0] if any(p["separated"] and {p["a"], p["b"]} == {m, row["a"]} for p in out["families"][version(out)]["pairs"])]
         why = (f" {row['a']} ranks people worse than {listed(better)} over the whole test, but none of the shares of {listed(better)} is shown to pay."
                if better else "")
-        return [f"Share: treat {named(row)}. It earns {gain(row)} more than treating nobody, {against}{why}",
+        return [f"Share: treat {named(row)}. It earns {gain(row, ' more than treating nobody')}, {against}{why}",
                 *([f"The top {listed(also)} by {row['a']} pay{'s' * (len(also) == 1)} too, and no row says which share is best."] if also else [])]
     if row["difference"] > 0:
         largest, treat = f"The largest estimate is that of {named(row)}: {gain(row)}", f"{named(row)}. {price(out)}"
@@ -162,9 +163,11 @@ def shares(out):
     return [f"Share: no share is shown to pay. {largest}. Two ways on:", next_test(out, row), f"- or treat {treat}"]
 
 
-def answer(out, outcome):
+def answer(out, outcome, doubt=False):
+    """`doubt`: whether a note says that the treated share differs, so that each verdict is said to be in doubt (DECISIONS.md D038)."""
+    check, sure = [f"Check first: {text}." for text in out["notes"]], lambda line: re.sub("^(Model|Everybody|Share):", r"\1, in doubt:", line) if doubt else line
     if "top" not in out:
-        return "\n".join([model_line(out), "How many to treat: name shares with --top and the cost of treating a person with --cost."])
+        return "\n".join([*check, sure(model_line(out)), "How many to treat: name shares with --top and the cost of treating a person with --cost."])
     head = (f"Answer (gains per {PER:,} {'people' if out['groups'] == out['rows'] else 'rows'}, treated or not, in units of {outcome}, less the cost "
             "of treating; 95% intervals)")
-    return "\n".join([head, model_line(out), everybody_line(out), *shares(out)])
+    return "\n".join([head, *check, *map(sure, [model_line(out), everybody_line(out), *shares(out)])])

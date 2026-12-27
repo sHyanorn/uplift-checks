@@ -526,3 +526,25 @@ def test_the_wrong_verdicts_are_counted_by_table_and_by_side(monkeypatch):
     assert c["wrong"] == {"against": 0.5, "models": 0, "V3": 0.25, "any": 0.5} and c["says"] == {"share": 0.25, "everybody": 0, "nobody": 0, "open": 0.5}
     assert c["verdicts against nobody and everybody"] == [["share - everybody", 0.9, 1, 3], ["everybody - nobody", 1.0, -1, 1]]
     assert (c["stopped"], c["bought in the smaller arm"][1]) == (1, 7)
+
+
+def test_the_treated_buyers_behind_a_verdict_are_those_whom_its_sides_treat_differently(monkeypatch):
+    """Ten people in the order of the score, of whom the treated ones with an outcome above 0 are the 1st, the 2nd, the 6th and the 10th."""
+    module = script("buyers", monkeypatch)
+    data = pd.DataFrame({"m0": np.arange(10, 0, -1), "w": [1, 1, 1, 0, 0, 1, 0, 1, 0, 1], "y": [3.0, 1, 0, 2, 2, 5, 0, 0, 9, 1]})
+    rows = [("m0", "nobody", 0.1), ("m0", "nobody", 0.5), ("m0", "everybody", 0.5), ("m0", "everybody", 0.9), ("m0", "everybody", 0.95), ("everybody", "nobody", 1.0)]
+    assert [module.bought(data, *row) for row in rows] == [1, 2, 2, 1, 1, 4]
+    found = [(0, 9, None), (0, 9, 0), (0, 9, 2), (0, 9, 3)]
+    assert [module.wrong(found, 5, least) for least in (0, 1, 3, 4)] == [3 / 5, 2 / 5, 1 / 5, 0]
+
+
+def test_the_verdicts_are_counted_on_the_tests_that_gave_them(monkeypatch):
+    """The new seeds are not those of the first count, and a trial's test is drawn again as it was."""
+    module = script("buyers", monkeypatch)
+    assert len(set(module.SEEDS.values())) == 2 and module.SEEDS["equal"] == module.equal.SEED
+    for name, seed in module.SEEDS.items():
+        monkeypatch.setattr(module.equal, "SEED", seed)
+        with (module.runs.HERE / "equal.jsonl").open() as f:
+            record = next(r for r in map(json.loads, f) if r.get("job", [9])[0] == 0 and "stopped" not in r)
+        data, _ = module.equal.test(*module.equal.CELLS[0], module.equal.SEED + record["job"][1])
+        assert (int((data["y"][data["w"] == 1] > 0).sum()) == record["bought"]) == (name == "equal")

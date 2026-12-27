@@ -647,3 +647,38 @@ Decisions about the code outside the registration. Changes to the registered stu
 - Counted, in each cell: the trials with a wrong verdict in the table of the shares against nobody and everybody, in that of two models at a share and in that of V3; the rows and the side of the wrong verdicts in the first; what the words say; and the visits or purchases in the smaller arm. The same shares over the trials of each outcome by these visits or purchases, in the classes from 0, 10, 20, 30, 50, 100, 200 and 500 on.
 - No line is set, nothing is judged, and version 0.5.0 stays as it is. The count goes into a sentence of the README's limits. If a number of purchases in the smaller arm separates the classes above 8.6% from those below, it is reported, and the rule on `few` stays.
 - Before this entry the script was run on one trial of four cells, t = 9,000, to test it. The run uses this script beside the package of d24a011, and its records name the trees of both.
+- Result (2026-12-27, run from 06:14:56Z to 06:59:45Z with the package of d24a011 and the script at 95f8064, Linux, Python 3.14.6, numpy 2.5.5 and pandas 3.1.2; `compare/simulation/equal.json`, its records `equal.jsonl` and log `equal.log`): in the table of the shares some verdict was wrong in up to 39.4% of the trials of a cell, in that of two models in 3.2% to 6.3%, and in that of V3 in 3.8% to 7.5%. The treated people who bought were counted after the run, on the same tests (`compare/simulation/buyers.py`, `equal-buyers.json`).
+
+    | People | Outcome | Treated | Bought in the smaller arm, median | Treated people who bought, median | Wrong, table of the shares |
+    |---|---|---|---|---|---|
+    | 3,000 | visit | 10% | 45 | 45 | 21.9% |
+    | 3,000 | visit | 50% | 198 | 225 | 4.6% |
+    | 3,000 | visit | 90% | 36 | 405 | 3.5% |
+    | 3,000 | revenue | 10% | 9 | 9 | 39.4% |
+    | 3,000 | revenue | 50% | 41 | 46 | 21.5% |
+    | 3,000 | revenue | 90% | 7 | 85 | 6.4% |
+    | 6,000 | visit | 10% | 90 | 90 | 6.5% |
+    | 6,000 | visit | 50% | 397 | 452 | 3.7% |
+    | 6,000 | visit | 90% | 72 | 810 | 4.0% |
+    | 6,000 | revenue | 10% | 19 | 19 | 30.7% |
+    | 6,000 | revenue | 50% | 84 | 93 | 12.1% |
+    | 6,000 | revenue | 90% | 14 | 169 | 3.5% |
+    | 20,000 | visit | 10% | 300 | 300 | 3.5% |
+    | 20,000 | visit | 50% | 1,248 | 1,500 | 4.7% |
+    | 20,000 | visit | 90% | 240 | 2,701 | 5.0% |
+    | 20,000 | revenue | 10% | 62 | 62 | 14.1% |
+    | 20,000 | revenue | 50% | 271 | 312 | 6.7% |
+    | 20,000 | revenue | 90% | 49 | 564 | 3.4% |
+
+  - The side: where the table is wrong often, most wrong verdicts say that a large share, the top 90% first and then the top 70%, earns more than everybody. Few treated people are left out there, often none of them buys, and the test takes the treatment to earn nothing with them.
+  - The smaller arm does not separate the cells: with 90% treated 7, 14 and 49 purchases in it go with 6.4%, 3.5% and 3.4%. The treated people who bought do. With fewer than 10 the table was wrong in 49.5% of the tests, with 10 to 74 in 15.0% to 33.7%, with 75 to 99 in 7.8%, and with 100 or more in at most 5.6%.
+  - The words are wrong far less often than the table. They named a share or everybody in up to 2.8% of the trials of a cell, and said in the others that no share is shown to pay.
+  - The 7.2% of D029 is right for what it measured: in 93 of its 96 cells the treatment changes nothing, and the outcomes of the new draws are then those of the test. Here the treatment raises the rate, and a small part of the treated people can hold none of what it earns.
+  - Among the people whom the two sides of a row treat differently, count the treated ones who bought. Without the verdicts behind which there are fewer than 3, no cell is beyond 7.9%. With 2 the largest is 10.2%. This number was picked after the counts were seen.
+
+## D045 A verdict on a share with fewer than three treated buyers behind it
+- Date: 2026-12-27, committed with the script before the run of `compare/simulation/buyers.py`
+- Decision: the README's limits tell the reader to count, before leaving people out, the treated ones among them who bought, and to give a verdict with fewer than 3 no weight. The command and its rule on `few` stay as they are.
+- Check: the 18 cells of D044 on new tests, data seed and `seed` 230,000,000 + 10,000 i + t, with the package of version 0.5.0 at d24a011. In each cell the share of the 1,000 trials with a wrong verdict in the table of the shares, behind which at least 3 treated people bought, is at most 8.6%, the bound of D031.
+- Rule: if that holds in every cell, the limits give the number. If not, they say how often such verdicts were wrong by the number of treated people who bought, and give no number for the people left out.
+- Not measured: how many right verdicts the reader gives up by it.

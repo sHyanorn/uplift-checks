@@ -572,3 +572,17 @@ Decisions about the code outside the registration. Changes to the registered stu
 - Rationale: a reader wrote 19 lines before the first file of their own. The synthetic test is `rct()` of `uplift_compare.example`, which has the features that `example.csv` leaves out.
 - Random forests, as their two seeds always differ. Gradient boosting in scikit-learn uses its seed only if it sets rows aside to stop early.
 - scikit-learn is no dependency of the package. The tests need it, so CI and the release install it beside pytest. The job with the lowest versions pins scipy's lowest too, without which scikit-learn lifted numpy from 1.24.0 to 1.26.4 there.
+
+## D042 What the largest estimate earns and loses in tests of 3,000, 6,000 and 10,000 people
+- Date: 2026-12-27, committed with the script before the run of `compare/simulation/sizes.py`
+- Decision: where the test does not say which share to treat, the answer gives what the largest estimate earned and lost in simulated tests of about its size, down to 3,000 people. It gave those numbers from 20,000 people on alone (D031).
+- Rationale: in a reader's 52 tests of 6,000 people with an effect, whose files are not in the repository, the answer named a share that pays in 17. The others were left with a way on without a price.
+- Measured, in the worlds of `compare/simulation/treat.py` that D031 used, a visit and a revenue with an effect and without one, and in two more in which the treatment lowers the rate of visits or purchases by as much as it raises it there. The models score as before, so the people whom the harm hits most stand first. Tests of 3,000, 6,000 and 10,000 people with 10%, 50% and 90% treated: 54 cells of 1,000 trials with 200 replicates, data seed and `seed` 190,000,000 + 10,000 i + t. The 10% are there as the numbers for 20,000 people hold them too.
+- Reported for each cell, over the trials in which the test does not say: the mean true gain of the plan with the largest estimate, which is nobody where none is above 0, against treating nobody and against treating everybody; how often that plan loses, and how often it loses more than its treatments cost. Without an effect a plan loses its cost and never more, and with one no plan loses. Over all trials: the mean gain of a reader who follows the answer and takes the largest estimate where it does not say, and that of one who treats only a share that is shown to pay.
+- From the numbers to the words, for each size, over its cells with at least 100 trials in which the test does not say:
+  - Earned: the smallest and the largest mean gain as a part of the best plan's, in the cells with an effect.
+  - Lost: the largest mean loss as a part of the cost of treating everybody, in the cells without one.
+  - The sentence is the one for 20,000 people with these three numbers and the size in it. If the largest mean loss in the cells with harm is larger than that without an effect, the sentence ends with ", and up to so many percent where it did harm". The numbers are printed whatever they are.
+  - A size that lacks one of the three numbers gives none, and the answer says for it that this was not measured.
+- Between the sizes a test gets the numbers of the largest simulated size that is not above its own, as a smaller test is expected to earn less. Below 3,000 people the answer says that this was not measured. From 20,000 people on it stays as it is.
+- Before this entry the script was run on four trials of each cell, t from 9,000, to test and time it.

@@ -414,3 +414,45 @@ def test_the_third_check_of_the_note_draws_new_files_and_has_the_threshold_of_th
     assert [module.failed(cell("drift", 2000, right)) for right in (1979, 1980)] == [True, False]
     assert [module.failed(cell(kind, 1, 0)) for kind in ("even", "small parts", "parts of 100")] == [True, True, False]
     assert not module.failed(cell("even", 0, 0))
+
+
+def test_the_harm_has_the_true_values_that_its_tests_show(monkeypatch):
+    """On 200,000 rows each share and everybody lies within 5 standard errors of its true difference from nobody, and all lose more than the cost."""
+    module = script("sizes", monkeypatch)
+    for name in module.HARM:
+        cost = module.treat.WORLDS[name][2]
+        out = compare(module.answers.test(name, 0.5, 7, 200_000), "w", "y", {m: m for m in module.treat.MODELS}, replicates=20, primary="V3",
+                      top=module.treat.SHARES, cost=cost)
+        for p in out["top"]["against"]["pairs"]:
+            if p["b"] == "nobody":
+                true = module.value(name, p["a"], p["share"])
+                assert abs(p["difference"] - true) < 5 * p["se"] and true < -cost * p["share"], (name, p["a"], p["share"])
+        assert module.value(name, "nobody", 1) == 0
+
+
+def test_the_largest_estimate_is_counted_where_the_test_does_not_say(monkeypatch):
+    """Four tests and one that is stopped: one names a share, three do not say, and one of these would treat nobody."""
+    module = script("sizes", monkeypatch)
+    records = [{"says": "share", "plan": ["m1", 0.5]}, {"says": "open", "plan": ["m0", 0.1]}, {"says": "open", "plan": ["everybody", 1]},
+               {"says": "open", "plan": ["nobody", 1]}, {"stopped": 1}]
+    cell = lambda name: module.cell(module.CELLS.index((6000, name, 0.9)), records)
+    value = lambda name, *plan: module.value(name, *plan)
+    for name, best, more in (("visit, effect", value("visit, effect", "m0", 0.5), 0), ("visit, no effect", 0, 0), ("visit, harm", 0, 2 / 3)):
+        c, two = cell(name), value(name, "m0", 0.1) + value(name, "everybody", 1)
+        unsaid, every = c["where the test does not say"], c["all tests"]
+        assert (c["best plan"], unsaid["tests"], c["stopped"], c["says"]["open"]) == (best, 3, 1, 3 / 5)
+        assert unsaid["part"] == pytest.approx(two / 3 / (best or -0.03)) and unsaid["treats nobody"] == pytest.approx(1 / 3)
+        assert unsaid["less that of everybody"] == pytest.approx(two / 3 - value(name, "everybody", 1))
+        assert (unsaid["loses"], unsaid["loses more than the cost"]) == pytest.approx((0 if best else 2 / 3, more))
+        assert every["the answer alone"] == pytest.approx(value(name, "m1", 0.5) / 4)
+        assert every["the answer with the largest estimate"] == pytest.approx((value(name, "m1", 0.5) + two) / 4)
+
+
+def test_the_numbers_of_a_size_come_from_cells_with_enough_tests_that_do_not_say(monkeypatch):
+    module = script("sizes", monkeypatch)
+    cell = lambda world, part, tests=100, rows=6000: {"rows": rows, "world": world, "where the test does not say": {"tests": tests, "part": part}}
+    cells = [cell("visit, effect", 0.9), cell("revenue, effect", 0.6), cell("visit, effect", 0.1, 99), cell("visit, no effect", 0.2),
+             cell("revenue, no effect", 0.3), cell("revenue, no effect", 0.8, rows=3000), cell("visit, harm", 0.4)]
+    assert module.numbers(cells, 6000) == {"earned": [0.6, 0.9], "lost": 0.3, "lost by harm": 0.4}
+    assert module.numbers(cells[:-1], 6000)["lost by harm"] is None
+    assert module.numbers(cells, 3000) is None and module.numbers(cells[:3], 6000) is None

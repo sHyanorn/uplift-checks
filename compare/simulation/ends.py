@@ -2,7 +2,7 @@
 nothing.
 
     python simulation/ends.py cause RECORD.json            # the reader's first two cells, and the second with arms alike
-    python simulation/ends.py run CELLS.jsonl [CELL ...]   # a line for each cell not yet in the file, and logs to CELLS.log
+    python simulation/ends.py run CELLS.jsonl [CELL ...]   # a line for each cell not yet in the file, of a set or one, and logs to CELLS.log
     python simulation/ends.py summary CELLS.jsonl RECORD.json
     python simulation/ends.py draws RECORD.json            # four cells with 1,000 draws and with 10,000, the default of the command
 
@@ -42,6 +42,7 @@ PEOPLE = 1000  # people taken as they come, whose places the purchases have that
 SIZES = ((6000, 0.5), (20_000, 0.5), (20_000, 0.1), (20_000, 0.9))
 FLAT = [(*size, 0.02, *world) for world in ((1, 1.25, 1, 1), (1, 1.5, 1, 1), (1, 2, 1, 1), (0.5, 4, 1, 1), (3, 1, 1, 1), (2, 1, 1.25, 1), (2, 1, 1.5, 1), (1, 1, 1.5, 0.5))
         for size in SIZES]
+MORE = [(6000, 0.5, 0.03, 1.5, 1.6), (6000, 0.2, 0.03, 2, 1.1), (20_000, 0.1, 0.0057, 1.25 / 0.57, 0.9), (20_000, 0.2, 0.03, 1.5, 1.1)]  # the reader's later cells, as in rise.py
 SPEND = [(*size, 0.02, times, earns) for times, earns in ((1, 1), (2, 1), (2, 2)) for size in SIZES]
 
 
@@ -120,7 +121,8 @@ SETS = {"D047": (rise.CELLS, lambda i, t: of_equal(rise.CELLS[i], SEED + 10_000 
         "D029": ([cell for _, _, cell in check.CELLS], of_draws),
         "D046": (right.CELLS, of_right),
         "flat": (FLAT, lambda i, t: of_flat(FLAT[i], SEED + 50_000_000 + 10_000 * i + t)),
-        "spend": (SPEND, lambda i, t: of_spend(SPEND[i], SEED + 51_000_000 + 10_000 * i + t))}
+        "spend": (SPEND, lambda i, t: of_spend(SPEND[i], SEED + 51_000_000 + 10_000 * i + t)),
+        "reader": (MORE, lambda i, t: of_equal(MORE[i], SEED + 52_000_000 + 10_000 * i + t))}
 # without the cell of 120,000 rows with an amount in each, which takes as long as all the others
 CELLS = [(name, i) for name, (cells, _) in SETS.items() for i, cell in enumerate(cells)
          if name != "D029" or check.CELLS[i][0] != "coverage" and shares_only(cell) and cell[-1] != 120_000]
@@ -349,7 +351,7 @@ def more_draws(out):
     runs.write(out, {"made": runs.made(), "counts": COUNTS, "cells": cells})
 
 
-GROUPS = {"purchases rise, D047": lambda name, i: name == "D047", "purchases rise a little, D044": lambda name, i: name == "D044",
+GROUPS = {"purchases rise, the reader's later cells": lambda name, i: name == "reader", "purchases rise, D047": lambda name, i: name == "D047", "purchases rise a little, D044": lambda name, i: name == "D044",
           "no effect, D029": lambda name, i: name == "D029" and check.CELLS[i][0] == "wrong", "amounts of another shape, D029": lambda name, i: name == "D029" and check.CELLS[i][0] == "weakness",
           "amounts rise by 1.25 or 1.5": lambda name, i: name == "flat" and i < 8, "amounts rise by 2 or 4": lambda name, i: name == "flat" and 8 <= i < 16,
           "purchases rise by 3": lambda name, i: name == "flat" and 16 <= i < 20, "purchases rise by 2, amounts spread": lambda name, i: name == "flat" and 20 <= i < 28,
@@ -363,11 +365,14 @@ def summary(path, out):
     """For each group of cells and candidate: the largest share of tests with a wrong verdict and its cell, the right verdicts as a part of today's, and
     the largest share of tests in which an interval leaves out a true difference, where the size of these is known."""
     made, lines = read(path)
-    if missing := [f"{name} {i}" for name, i in CELLS if f"{name} {i}" not in lines]:
+    sets = {cell.split()[0] for cell in lines}  # each of them whole
+    if missing := [f"{name} {i}" for name, i in CELLS if name in sets and f"{name} {i}" not in lines]:
         sys.exit(f"{path} lacks {len(missing)} cells, the first {missing[0]}")
     groups = {}
     for group, holds in GROUPS.items():
-        cells = {f"{name} {i}": lines[f"{name} {i}"][COUNTS] for name, i in CELLS if holds(name, i)}
+        cells = {f"{name} {i}": lines[f"{name} {i}"][COUNTS] for name, i in CELLS if name in sets and holds(name, i)}
+        if not cells:
+            continue
         groups[group] = {"cells": len(cells)}
         for label in next(iter(cells.values())):
             wrong, cell = max((of[label][0] / TRIALS, cell) for cell, of in cells.items())

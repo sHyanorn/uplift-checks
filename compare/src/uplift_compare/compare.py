@@ -124,6 +124,16 @@ def _strata(data, name, w):
     return share[code], {str(v): float(x) for v, x in zip(parts, share)}
 
 
+def _less_cost(data, name, y, w, chance):
+    """The outcome of each treated row less what it cost, up to the mean cost, which is the second value: that of the treated rows, each counted
+    1 / `chance` times. A column of one number gives the outcome as it is, and so the results of that number. The control rows' cells are not read."""
+    of = w == 1
+    cost = _number(data[of], name, "treated rows' cost:", "a finite number of at least 0", lambda x: (x >= 0) & (x < math.inf))
+    mean, net = np.average(cost, weights=1 / chance[of]), y.astype(float)
+    net[of] -= cost - mean
+    return net, float(mean)
+
+
 def _groups(data, name):
     """Resampling groups numbered by their first row, as the study numbers groups of identical rows."""
     if name is None:
@@ -174,7 +184,7 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
     `primary`: optional name of one of the eight own versions, chosen before the results are seen; the output then
     holds only its values and its family. `top`: optional shares of the rows, above 0 and at most 1; for each, every
     model's value of treating that share of the rows with its highest scores, per row of the test set and less `cost`
-    for each treated row (in units of the outcome), the family of every pair at every share, and the family of each model's
+    for each treated row (in units of the outcome; a number, or the name of a column of what each treated row cost, D043), the family of every pair at every share, and the family of each model's
     differences from treating nobody and from treating everybody at every share, whose last is everybody less nobody. The two critical values of a family, `c`, one for
     the lower ends of its intervals and one for the upper ends, come from new draws of the treatments (DECISIONS.md D029). A
     difference that no outcome decides, or whose standard error is 0, is `few`: it gets no verdict and no interval, and its family a
@@ -207,11 +217,11 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
     if np.ndim(top) != 1:
         raise TypeError(f"top takes a list of shares, such as [0.1]; got {top!r}")
     top = [_share(k) for k in top]
-    if isinstance(cost, bool) or not 0 <= cost < math.inf:
-        raise ValueError(f"cost must be a finite number of at least 0; got {cost!r}")
+    own_cost = cost if isinstance(cost, str) else None
+    if own_cost is None and (isinstance(cost, bool) or not 0 <= cost < math.inf):
+        raise ValueError(f"cost must be a finite number of at least 0, or the name of a column; got {cost!r}")
     if cost and not top:
         raise ValueError(f"cost {cost!r} needs at least one top share to apply to")
-    cost = float(cost)
     if top and (taken := set(names) & set(REFERENCES)):
         raise ValueError(f"with top shares {min(taken)!r} is a row of their table; give that model another name")
     if processes > 1 and "forkserver" not in multiprocessing.get_all_start_methods():
@@ -230,10 +240,10 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
     if y.min() == y.max():
         raise ValueError(f"outcome column {outcome!r} has only the value {y[0]}; "
                          + ("both outcomes are needed" if binary else "two values are needed"))
-    left_out = {} if binary else LEFT_OUT
+    left_out = {} if binary and own_cost is None else LEFT_OUT
     if primary in left_out:
-        raise ValueError(f"version {primary} is not defined for outcome column {outcome!r}, which has values other than "
-                         f"0 and 1 ({_first_other(first, data.index)}): {left_out[primary]}")
+        why = f"from which the costs in column {own_cost!r} are taken" if binary else f"which has values other than 0 and 1 ({_first_other(first, data.index)})"
+        raise ValueError(f"version {primary} is not defined for outcome column {outcome!r}, {why}: {left_out[primary]}")
     own = [v for v in OWN if v not in left_out]
     scores = {m: [_number(data, c, f"score of model {m}:") for c in columns[m]] for m in names}
     if mu0 is None:
@@ -265,7 +275,8 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
                          "and control rows, so the groups are taken to have been treated as a whole; if each row was treated on its own, "
                          "leave out the group")
     chance = np.full(len(w), w.mean()) if e is None else e
-    named = {treatment, outcome, mu0, mu1, group, propensity, strata, *(c for cs in columns.values() for c in cs)}
+    net, cost = (y, float(cost)) if own_cost is None else _less_cost(data, own_cost, y, w, chance)
+    named = {treatment, outcome, mu0, mu1, group, propensity, strata, own_cost, *(c for cs in columns.values() for c in cs)}
     uneven = checks.drifts(data, named, w, chance, groups)
     it = "it" if strata is None else f"it and column {strata!r}, joined into one column,"
     notes = [f"{text}. Was this column set before anybody was treated? Then the verdicts can be wrong: run again with {it} as the strata (--strata). "
@@ -309,7 +320,7 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
     k = counts[names[0]]
     reported = [v for v in own if primary in (None, v)]
     perm = np.random.default_rng([20261115, 4, seed]).permutation(len(w))
-    ranked = lambda s: (resample.Ranked(scores[m][s], w, y, m0, m1, perm, e, reported) for m in names)
+    ranked = lambda s: (resample.Ranked(scores[m][s], w, net, m0, m1, perm, e, reported) for m in names)
     seed0 = list(ranked(0))
     point = resample.point_values(seed0)
     pairs = list(itertools.combinations(range(len(names)), 2))
@@ -333,12 +344,13 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
                       if v in reported}}
     library = [v for v in LIBRARY if v not in left_out]
     if library_versions:
-        lib = {m: libraries.library_versions(scores[m][0], w, y, perm, library) for m in names}
+        lib = {m: libraries.library_versions(scores[m][0], w, net, perm, library) for m in names}
         out["values"] |= {v: {m: lib[m][v] for m in names} for v in library}
     if by_part:
         out["strata"] = by_part
     if left_out:
         out["left out"] = {v: reason for v, reason in left_out.items() if v in OWN or library_versions}
+    if first:
         out["first value other than 0 and 1"] = first
 
     def family(d, by_seed, se, same, decided, t, labels):
@@ -368,7 +380,7 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
     drawn = lambda weights, count, rest, gain: draws.draw(weights, count, y, rest, gain, w, chance, groups,
                                                           draws.DRAWS * replicates, seed)
     predicted, gain = np.where(w == 1, m1, m0), m1 - m0
-    arm_mean = np.where(w == 1, *(np.average(y[arm], weights=1 / p[arm]) for arm, p in ((w == 1, chance), (w == 0, 1 - chance))))
+    arm_mean = np.where(w == 1, *(np.average(net[arm], weights=1 / p[arm]) for arm, p in ((w == 1, chance), (w == 0, 1 - chance))))
     out["families"], forms = {}, {}
     for s, v in enumerate(OWN):
         if v not in reported:
@@ -378,7 +390,7 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
             def weights(rows, form=form):
                 of = np.array([model.weight(form, rows) for model in placed[0]])
                 return of[i] - of[j]
-            forms[form] = drawn(weights, len(pairs), *((y - arm_mean, 0 * y) if form == "places" else (y - predicted, gain)))[1:]
+            forms[form] = drawn(weights, len(pairs), *((net - arm_mean, 0 * net) if form == "places" else (net - predicted, gain)))[1:]
         d, by_seed, by_replicate = (x[..., i, s] - x[..., j, s] for x in (point, seeds, replicated))
         out["families"][v] = family(d, by_seed, resample.standard_error(by_replicate), *forms[form], labels)
     if top:
@@ -393,10 +405,10 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
 
         parts = lambda rows: np.array([[model.part(share, rows) for share in (*top, 1)] for model in placed[0]])
         costs = differences(np.broadcast_to(cost * np.r_[shares, 1][:, None], (len(names), len(top) + 1, 1)))[:, 0]
-        per_difference = drawn(lambda rows: differences(parts(rows)), len(costs), y - predicted, gain)
-        value = np.array([draws.share_values(of_seed, top, y, m0, m1, w, chance) for of_seed in placed])  # seed, model, share
+        per_difference = drawn(lambda rows: differences(parts(rows)), len(costs), net - predicted, gain)
+        value = np.array([draws.share_values(of_seed, top, net, m0, m1, w, chance) for of_seed in placed])  # seed, model, share
         by_seed = differences(value[..., None])[..., 0] - costs
-        out["top"] = {"shares": top, "cost": cost,
+        out["top"] = {"shares": top, "cost": cost, **({"cost column": own_cost} if own_cost is not None else {}),
                       "values": {m: (value[0, a, :-1] - cost * shares).tolist() for a, m in enumerate(names)},
                       "everybody": float(value[0, 0, -1] - cost)}
         cut = len(top) * len(pairs)

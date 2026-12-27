@@ -15,7 +15,7 @@ The options, the output, the definitions, the simulation checks and the run time
 | `--strata` | a column of the parts of the test that had treated shares of their own, such as the week, the campaign or the country, set before anybody was treated: the outcome, the treatment and the scores are refused, and a column that the treatment changed under another name gives wrong verdicts. The probability of treatment of a row is then the treated share of its part, and all else is as with `--propensity`, which it excludes. A part with rows of one arm only stops the command, and so does a group that was treated as a whole and has rows in several parts (D034). It takes one column: if both the week and the country had shares of their own, join them into one |
 | `--primary` | the one version to compute and report, chosen before the results are seen (D016); the top shares and the test of the treated share stay |
 | `--top` | a share of the rows, above 0 and at most 1; repeatable |
-| `--cost` | the cost of treating one row in units of the outcome, taken off the values of `--top`; default 0. It moves every model's value at a share alike, so the differences between models do not depend on it |
+| `--cost` | the cost of treating one row in units of the outcome, taken off the values of `--top`; default 0. A number moves every model's value at a share alike, so the differences between models do not depend on it. The name of a column gives each treated row its own cost ([A cost for each person](#a-cost-for-each-person)). A word that reads as a number is one, and stops the command if a column has that name |
 | `--size` | a planned test size, counted in groups, which are rows without `--group`; repeatable. The tables print `MDD_sim` at this size, in the units of the row, and with `--details` `MDD` |
 | `--replicates`, `--seed` | the number of half-samples, default 2,000, each with five new draws of the treatments, and the place in the random keys, default 0 |
 | `--processes` | worker processes, default 1; more than 1 on Linux and macOS only, since Windows has no fork server |
@@ -104,8 +104,8 @@ The command also looks at each column that no option names and that has 3 to 100
 - `strata`, with `--strata`: the treated share of each part.
 - `values`: each model's value of each version on its first score column, or of the version named with `--primary`.
 - `families`: for each version, `c`, a record per pair of models in `pairs`, and a `note` when some of them are [`few`](#few-outcomes). The families of `top` have the same.
-- `top`, with `--top`: the `shares`, the `cost`, each model's `values` at the shares, the value of treating `everybody`, one family of every pair of models at every share (`c` and `pairs`), and one family of each model's shares `against` treating nobody and treating everybody (its own `c` and `pairs`, with the model as `a` and `nobody` or `everybody` as `b`). Its last record is that of `everybody` against `nobody`, with the share 1 (D030).
-- `left out` and `first value other than 0 and 1`, for a real-valued outcome: each version left out with the reason, and the row and value of the first outcome that is neither 0 nor 1.
+- `top`, with `--top`: the `shares`, the `cost`, which with a column is the mean of the treated rows' costs beside the `cost column`, each model's `values` at the shares, the value of treating `everybody`, one family of every pair of models at every share (`c` and `pairs`), and one family of each model's shares `against` treating nobody and treating everybody (its own `c` and `pairs`, with the model as `a` and `nobody` or `everybody` as `b`). Its last record is that of `everybody` against `nobody`, with the share 1 (D030).
+- `left out`, for a real-valued outcome or a column of costs: each version left out with the reason. `first value other than 0 and 1`, for a real-valued outcome: the row and value of the first outcome that is neither 0 nor 1.
 
 A record holds:
 
@@ -151,6 +151,18 @@ What the largest estimate earned and lost in tests as undecided comes from simul
 The value at share `s` is `(1/n) Σ_i a_i Γ_i - cost × s`, the budget value of Section 8 (H5) less the cost: the outcome gained per row of the test set by treating those rows and no others. `Γ_i` are the scores of V6 and V11, and `a_i` is 1 for the first `s n` rows by the model's first score column and 0 for the others, the row or tie block at the cut entering in proportion. The value of treating nobody is 0 and that of everybody `(1/n) Σ_i Γ_i - cost`. Models that treat the same rows at a share, as all do at share 1, have the same value and their pair is identical; so is the difference between share 1 and everybody.
 
 The pairs of models form one family over all shares (D017), and the differences from nobody and everybody another, over all models, shares and both comparisons and the row of everybody against nobody (D025, D030). Each family has a 5% error of its own.
+
+### A cost for each person
+
+A coupon costs only those who use it, and a shipment differs by country. `--cost COLUMN` takes what each treated person in fact cost, in units of the outcome, and 0 for one who cost nothing, such as one who left the coupon. The cells of the control people are not read and can be empty, as nobody knows what these would have cost. An empty or negative cost of a treated person stops the command.
+
+With `c_i` the cost of a treated row and `m` the mean of these, each counted `1 / e_i` times, the command takes `c_i - m` off the outcome of each treated row, and then `m` as the cost in the definition above (D043). The value of a share is so what treating its people earns less what they cost, and its interval holds the chance in the costs too. Everybody is worth the difference of the two arms' means less `m`. A column of one number gives the results of that number, without V2* and V5.
+
+- A share stays one of the people: the top 30% are 30 of 100 people, whatever part of the money they take.
+- Every version compares the models by the outcome less the costs. V2* and V5 need an outcome of 0 or 1 and are left out. A score of the gain alone can lose to one of the gain less the cost, which is the better order.
+- `few` and [the checks of the rows](#the-checks-of-the-rows) go by the outcome column as it is. If no purchase decides a difference, the costs of the people left out give it no verdict, as the test does not say what these would have bought.
+
+If you take the costs off the outcome yourself, every treated person has an outcome of their own, and the command can no longer see that no purchase decides a difference. Give it the column.
 
 ### Few outcomes
 

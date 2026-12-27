@@ -34,7 +34,7 @@ from uplift_compare.draws import BLOCK, HELD, alike, treatments, unit_sums
 
 ARM = 20  # the people of the whole arm whose amounts count beside those of the people whom the two sides of a difference treat differently
 SEED, TRIALS, REPLICATES = {"explore": 396_000_000, "second": 396_000_000, "run": 400_000_000}, {"explore": 400, "second": 400, "run": 1500}, 200
-WAYS = {"explore": {"new": False}, "second": {ends.FIRST: False, ends.OTHER: True}, "run": {"new": False}}  # the intervals of a run, and whether they are `across` the arms
+WAYS = {"explore": {"new": False}, "second": {ends.FIRST: False, ends.OTHER: True}, "run": {"new": True}}  # the intervals of a run, and whether they are `across` the arms
 
 
 def squares(x):
@@ -212,26 +212,28 @@ def special(kind, people, rate, times, seed):
     return data, options
 
 
-# kind, whether the cell is judged for its wrong verdicts, and the test: for "rise" that of equal.test(), the people, the part treated, the part of
+# kind, whether the cell is judged for its wrong or its right verdicts, and the test: for "rise" that of equal.test(), the people, the part treated, the part of
 # the control people who buy, times as many treated ones, and the SD of the logarithm of the amounts; for "visit" the people and the part treated;
 # for "flat" and "spend" those of ends.of_flat() and ends.of_spend(); for "special" the kind, the people, the part who buy and times as many; for "effect" that of answers.test()
 RISE = [(4000, 0.5, 0.05, 2, 1.0), (4000, 0.3, 0.05, 1.75, 1.3), (8000, 0.5, 0.1, 1.5, 1.0), (10_000, 0.5, 0.01, 2.5, 1.0), (10_000, 0.7, 0.02, 2, 1.3), (10_000, 0.3, 0.02, 2, 0.7),
         (10_000, 0.2, 0.04, 1.4, 1.0), (15_000, 0.5, 0.015, 2, 1.4), (15_000, 0.15, 0.03, 3, 1.0), (40_000, 0.5, 0.004, 2, 1.1), (40_000, 0.5, 0.01, 1.35, 1.3), (40_000, 0.1, 0.01, 2, 1.0),
         (40_000, 0.8, 0.004, 3, 1.3), (100_000, 0.5, 0.002, 2, 1.0)]
-EXPLORED = [*(("special", False, (kind, 6000, 0.02, 2.5)) for kind in SPECIAL),
-            *(("effect", False, (name, treated, 30_000)) for name in ("revenue, effect", "revenue, no effect", "revenue, harm") for treated in (0.2, 0.5, 0.8))]
+EXPLORED = [*(("special", "", (kind, 6000, 0.02, 2.5)) for kind in SPECIAL),
+            *(("effect", "", (name, treated, 30_000)) for name in ("revenue, effect", "revenue, no effect", "revenue, harm") for treated in (0.2, 0.5, 0.8))]
 AMOUNTS = [(4000, 0.5, 0.05, 1, 1.2, 1.2, 1.2), (10_000, 0.5, 0.03, 1, 1.3, 1.0, 1.0), (10_000, 0.3, 0.03, 1, 1.5, 1.0, 1.0), (10_000, 0.7, 0.03, 1, 1.6, 1.0, 1.0), (30_000, 0.5, 0.01, 1, 1.4, 1.2, 1.2),
            (30_000, 0.2, 0.03, 1, 1.3, 0.8, 0.8), (10_000, 0.5, 0.03, 1.4, 1.2, 1.0, 1.0), (30_000, 0.3, 0.01, 1.5, 1.25, 1.2, 1.2)]
 NOTHING = [(4000, 0.5, 0.02, 1, 1, 1.0, 1.0), (8000, 0.9, 0.03, 1, 1, 1.3, 1.3), (8000, 0.1, 0.03, 1, 1, 1.3, 1.3), (15_000, 0.8, 0.01, 1, 1, 1.0, 1.0), (30_000, 0.05, 0.02, 1, 1, 1.0, 1.0), (30_000, 0.95, 0.02, 1, 1, 1.0, 1.0)]
-CELLS = [*(("rise", True, cell) for cell in RISE), *(("visit", True, cell) for cell in ((2000, 0.5), (5000, 0.2), (15_000, 0.8))), *(("flat", True, cell) for cell in AMOUNTS + NOTHING),
-         *(("special", kind != SPECIAL[-1], (kind, people, 0.03, 2)) for kind in SPECIAL for people in (3000, 8000)),
-         *(("spend", True, (rows, e, 0.03, 1.6, 1)) for rows, e in ((10_000, 0.5), (15_000, 0.3))), *(("spend", False, (rows, e, 0.03, 1.6, 2)) for rows, e in ((10_000, 0.5), (15_000, 0.3))),
-         *(("flat", False, cell) for cell in ((10_000, 0.5, 0.03, 1, 2.2, 1.0, 1.0), (10_000, 0.2, 0.03, 1, 2.2, 1.0, 1.0), (10_000, 0.5, 0.03, 2, 1, 1.3, 0.9), (10_000, 0.5, 0.03, 1, 1, 1.4, 0.7))),
-         *(("effect", False, (name, treated, rows)) for name in ("revenue, effect", "revenue, no effect", "revenue, harm", "visit, effect", "visit, no effect", "visit, harm")
-           for rows in (4500, 12_000, 40_000) for treated in (0.2, 0.5, 0.8))]
+CELLS = [*(("rise", "wrong", cell) for cell in RISE), *(("visit", "wrong", cell) for cell in ((2000, 0.5), (5000, 0.2), (15_000, 0.8))), *(("flat", "wrong", cell) for cell in AMOUNTS + NOTHING),
+         *(("special", "wrong" * (kind != SPECIAL[-1]), (kind, people, 0.03, 2)) for kind in SPECIAL for people in (3000, 8000)),
+         *(("spend", "wrong", (rows, e, 0.03, 1.6, 1)) for rows, e in ((10_000, 0.5), (15_000, 0.3))), *(("spend", "", (rows, e, 0.03, 1.6, 2)) for rows, e in ((10_000, 0.5), (15_000, 0.3))),
+         *(("flat", "", cell) for cell in ((10_000, 0.5, 0.03, 1, 2.2, 1.0, 1.0), (10_000, 0.2, 0.03, 1, 2.2, 1.0, 1.0), (10_000, 0.5, 0.03, 2, 1, 1.3, 0.9), (10_000, 0.5, 0.03, 1, 1, 1.4, 0.7))),
+         *(("effect", "right", (name, treated, rows)) for name in ("revenue, effect", "revenue, no effect", "revenue, harm", "visit, effect", "visit, no effect", "visit, harm")
+           for rows in (4500, 12_000, 40_000) for treated in (0.2, 0.5, 0.8)),
+         *(("effect", "", (name, 0.9, rows)) for name in ("revenue, effect", "revenue, no effect", "revenue, harm") for rows in (12_000, 40_000))]
 
 # the most of the tests with a wrong verdict, and the least part of today's right verdicts with visits, where the shares are seldom wrong
 TODAY, BOUND, KEPT = package.draw, misses.bound(TRIALS["run"]), 0.95
+COUNTS = f"{ends.COUNTS}, any right, everybody against nobody right"
 
 
 def reduced(kind, cell, seed):
@@ -264,9 +266,10 @@ def judged(test, seed, ways):
         live = against & (data[0][0] > 0) & np.any(error(*new) > 0, axis=0)
         given = [ends.statistic(x, error(*data), live)[0] for x in (d, d - test.value)]
         side, out = ends.beyond(*given, ends.statistic(made, error(*new), live), None, live)
-        record[label] = ends.counted(test, side, out)
-        for least in ends.LEAST[:None if label == "today" else 1]:
-            record[f"{label}, {least} buyers"] = ends.counted(test, np.where(treated < least, 0, side), out & (treated >= least))
+        for least in (0, *ends.LEAST[:None if label == "today" else 1]):
+            given = np.where(treated < least, 0, side)
+            sure = (given != 0) & (given == test.sign)
+            record[f"{label}, {least} buyers" if least else label] = np.r_[ends.counted(test, given, out & (treated >= least)), sure.any(), sure[test.against - 1]]
     return record
 
 
@@ -285,7 +288,7 @@ def in_place(cost, across=False):
 
 def trial(job):
     """For today's intervals of the shares against nobody and everybody, those with a rule on the treated buyers and the new ones, the numbers of
-    ends.counted(). A test that the command stops counts as none."""
+    COUNTS. A test that the command stops counts as none."""
     which, i, t = job
     kind, _, cell = CELLS[i] if which == "run" else EXPLORED[i]
     seed = SEED[which] + 10_000 * i + t
@@ -305,7 +308,7 @@ def trial(job):
         finally:
             package.draw = TODAY
         turned = [p["separated"] * (-1 if p["b"] == "everybody" else 1) for p in top["against"]["pairs"]]
-        record[label] = np.array([any(turned), 0, any(turned), -1 in turned, 1 in turned])
+        record[label] = np.array([any(turned), 0, any(turned), -1 in turned, 1 in turned, 0, 0])
     return record
 
 
@@ -324,7 +327,7 @@ def run(path, which, cells):
                 total |= {key: total.get(key, 0) + x for key, x in record.items()}
             line = {"cell": i, **dict(zip(("kind", "judged", "world"), worlds[i])), "trials": trials, "stopped": total.pop("stopped", 0)}
             with Path(path).open("a") as f:
-                f.write(json.dumps(line | {ends.COUNTS: {k: x.tolist() for k, x in total.items()}}) + "\n")
+                f.write(json.dumps(line | {COUNTS: {k: x.tolist() for k, x in total.items()}}) + "\n")
     runs.log(path, "end")
 
 
@@ -333,20 +336,22 @@ def summary(path, out):
     made, lines = ends.read(path)
     cells, worlds = [], {}
     for line in lines.values():
-        counts, n = line.pop(ends.COUNTS), line["trials"]
+        counts, n = line.pop(next(key for key in line if key.startswith("wrong"))), line["trials"]
         cells.append(line | {"wrong": {label: x[0] / n for label, x in counts.items()}, "too low, too high": {label: [x[3] / n, x[4] / n] for label, x in counts.items()},
-                             "right": {label: x[1] for label, x in counts.items() if x[1]}})
-        if line["kind"] == "effect":
+                             "right": {label: x[1] for label, x in counts.items() if x[1]},
+                             "tests with any right one, with everybody against nobody": {label: [y / n for y in x[5:]] for label, x in counts.items() if any(x[5:])}})
+        if line["kind"] == "effect" and line["world"][1] < 0.9:  # the cells with 90% treated are reported alone
             of = worlds.setdefault(line["world"][0], {})
             of |= {label: of.get(label, 0) + x[1] for label, x in counts.items()}
     kept = {name: {label: x / of["today"] for label, x in of.items()} for name, of in worlds.items()}
-    beyond = [[c["cell"], c["wrong"]["new"]] for c in cells if c["judged"] and c["wrong"]["new"] > BOUND]
+    beyond = [[c["cell"], c["wrong"]["new"]] for c in cells if c["judged"] == "wrong" and c["wrong"]["new"] > BOUND]
     fewer = [[name, x["new"], x["today, 20 buyers"]] for name, x in kept.items() if x["new"] < max(x["today, 20 buyers"], KEPT * name.startswith("visit"))]
-    result = {"cells": len(cells), "of": len(CELLS), "bound": BOUND, "wrong beyond it": beyond, "right verdicts below their line": fewer}
+    against_three = [[name, x["new"], x["today, 3 buyers"]] for name, x in kept.items() if name.startswith("revenue") and x["new"] < 0.9 * x["today, 3 buyers"]]
+    result = {"cells": len(cells), "of": len(CELLS), "bound": BOUND, "wrong beyond it": beyond, "right verdicts below their line": fewer, "below 90% of those with a rule of 3 buyers": against_three}
     runs.write(out, {"made": made, "result": result, "right verdicts as a part of today's": kept, "cells": cells})
     print(json.dumps(result), json.dumps(kept), sep="\n")
     for c in cells:
-        print(c["cell"], c["kind"], c["world"], "judged" if c["judged"] else "", {label: round(100 * x, 1) for label, x in c["wrong"].items()}, c["right"] or "")
+        print(c["cell"], c["kind"], c["world"], c["judged"], {label: round(100 * x, 1) for label, x in c["wrong"].items()}, c["right"] or "", {label: [round(100 * y, 1) for y in x] for label, x in c["tests with any right one, with everybody against nobody"].items()} or "")
 
 
 class Reached(Exception):
@@ -369,7 +374,7 @@ def timed(out, rounds=5):
     except Reached as reached:
         *args, _, seed, least = reached.args[0]
     package.draw = TODAY
-    ways = {"today": lambda: TODAY(*args, 10_000, seed, least), "new": lambda: in_place(cost)(*args, 10_000, seed, least)}
+    ways = {"today": lambda: TODAY(*args, 10_000, seed, least), "new": lambda: in_place(cost, True)(*args, 10_000, seed, least)}
 
     def one(way, pipe):
         begin = time.perf_counter()

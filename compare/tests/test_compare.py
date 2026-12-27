@@ -572,6 +572,17 @@ def test_a_verdict_on_a_share_needs_three_treated_people_who_decide_it(bought, g
     assert out == without
 
 
+@pytest.mark.parametrize("bought, few", [(2, True), (3, False)])
+def test_a_verdict_on_everybody_against_nobody_needs_three_treated_people_too(bought, few):
+    """So many treated people buy in the whole test, and 100 control people do (D046)."""
+    d = no_outcome_below_the_cut()
+    treated, control = (d.index[d["w"] == arm] for arm in (1, 0))
+    d["y"] = 0
+    d.loc[[*treated[:bought], *control[:100]], "y"] = 1
+    row = compare(d, "w", "y", {"a": "a", "b": "b"}, replicates=50, top=[0.9])["top"]["against"]["pairs"][-1]
+    assert (row["a"], row["b"], row["few"], row["separated"]) == ("everybody", "nobody", few, 0 if few else -1)
+
+
 def test_only_equal_rankings_are_identical():
     """`same` ranks as a does, with other scores. `swapped` changes the places of two rows of one arm without an outcome that
     follow each other, which changes no value of the first table and no half-sample's."""

@@ -4,6 +4,7 @@ removed the count of outcomes, and D028's misses.py with that at e5bd310, as D02
 
 import importlib.util
 import json
+import re
 from pathlib import Path
 
 import numpy as np
@@ -610,3 +611,17 @@ def test_the_rule_reaches_the_tests_with_a_row_that_fewer_than_three_treated_peo
     assert [module.fewest(data, ["m"], [share]) for share in (0.5, 0.1, 0.95)] == [2, 2, 5]
     assert [module.fewest(data, ["m"], [share], "person") for share in (0.5, 0.1, 0.95)] == [1, 2, 4]
     assert module.fewest(data.assign(y=data["y"] + (at == 19)), ["m"], [0.95]) == 0
+
+
+def test_the_table_of_the_second_reader_is_that_of_the_records_and_of_d046(monkeypatch, capsys):
+    module = script("reader")
+    here = Path(module.__file__).parent
+    monkeypatch.setattr("sys.argv", ["reader.py", "table"])
+    module.main(here / "reader.jsonl")
+    table = capsys.readouterr().out
+    assert table == (here / "reader.md").read_text()
+    rows = [[x.strip() for x in line.split("|")[1:-1]] for line in table.splitlines()[2:]]
+    bought = [[float(x[k].rstrip("%")) for k in (9, 10)] for x in rows if x[5] == "purchase"]
+    (without, ruled), worst = zip(*bought), max(bought)
+    entry = (here.parents[1] / "DECISIONS.md").read_text("utf-8").split("- Seen for the rule: ")[1].split("\n")[0]
+    assert len(bought) == 8 and re.findall(r"\d+\.\d", entry) == [f"{x:.1f}" for x in (min(without), max(without), min(ruled), max(ruled), *worst)]

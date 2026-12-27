@@ -6,6 +6,7 @@ nothing.
     python simulation/ends.py summary CELLS.jsonl RECORD.json
     python simulation/ends.py second CELLS.jsonl           # one more candidate, "as in the other arm", beside today's and the one chosen before it
     python simulation/ends.py choice CELLS.jsonl WIDER.jsonl RECORD.json   # which of the two, by the rule of D048 (wider.py second made WIDER.jsonl)
+    python simulation/ends.py again CELLS.jsonl            # the cell of which `run` and `second` lost a part of the tests, with all candidates
     python simulation/ends.py draws RECORD.json            # four cells with 1,000 draws and with 10,000, the default of the command
 
 A difference of the table is a sum over the people with an outcome other than 0. So a test is kept as these rows, the part of each that a
@@ -342,7 +343,7 @@ def run(path, only):
         for name, i in left:
             total = {}
             for record in pool.imap_unordered(trial, [(name, i, t) for t in range(TRIALS)], chunksize=5):
-                total = {key: total.get(key, 0) + x for key, x in record.items()}
+                total |= {key: total.get(key, 0) + x for key, x in record.items()}  # a test without a treated buyer has no record
             with Path(path).open("a") as f:
                 f.write(json.dumps({"cell": f"{name} {i}", "world": SETS[name][0][i], "trials": TRIALS, COUNTS: {k: x.tolist() for k, x in total.items()}}) + "\n")
     runs.log(path, "end")
@@ -352,6 +353,14 @@ def read(path):
     """What made the run, and its lines by cell, without a last line that a stopped run left incomplete."""
     lines = [json.loads(line) for line in Path(path).read_text().splitlines(keepends=True) if line.endswith("\n")] if Path(path).exists() else []
     return (lines[0], {line["cell"]: line for line in lines[1:]}) if lines else (None, {})
+
+
+def whole(path):
+    """read(), with the lines of ends-again.jsonl in the place of those of their cells. Before it each test without a treated buyer set the sums of its
+    cell back to nothing; one cell has such tests."""
+    made, lines = read(path)
+    again = read(Path(__file__).with_name("ends-again.jsonl"))[1]
+    return made, {cell: again.get(cell, line) for cell, line in lines.items()}
 
 
 def more_draws(out):
@@ -382,7 +391,7 @@ GROUPS = {"purchases rise, the reader's later cells": lambda name, i: name == "r
 def summary(path, out):
     """For each group of cells and candidate: the largest share of tests with a wrong verdict and its cell, the right verdicts as a part of today's, and
     the largest share of tests in which an interval leaves out a true difference, where the size of these is known."""
-    made, lines = read(path)
+    made, lines = whole(path)
     sets = {cell.split()[0] for cell in lines}  # each of them whole
     if missing := [f"{name} {i}" for name, i in CELLS if name in sets and f"{name} {i}" not in lines]:
         sys.exit(f"{path} lacks {len(missing)} cells, the first {missing[0]}")
@@ -409,7 +418,7 @@ def summary(path, out):
 
 def choice(path, special, out):
     """The three conditions of D048 under which OTHER takes the place of FIRST, on the records of `second` here and in wider.py."""
-    (made, lines), (made_special, others) = read(path), read(special)
+    (made, lines), (made_special, others) = whole(path), read(special)
     of = lambda holds: {f"{name} {i}": lines[f"{name} {i}"][COUNTS] for name, i in CELLS if name != "D029" and holds(name, i)}
     kept = lambda cells, label: sum(x[label][1] for x in cells.values()) / sum(x["today"][1] for x in cells.values())
     rise = of(lambda name, i: name in ("D047", "D044", "reader") or name == "flat" and 16 <= i < 20)
@@ -488,6 +497,9 @@ if __name__ == "__main__":
     elif sys.argv[1] == "second":
         CANDIDATES = SECOND
         run(sys.argv[2], [name for name in SETS if name != "D029"])
+    elif sys.argv[1] == "again":
+        CANDIDATES |= SECOND
+        run(sys.argv[2], ["D046 15"])
     elif sys.argv[1] == "choice":
         choice(*sys.argv[2:])
     else:

@@ -505,3 +505,18 @@ def test_the_line_beside_a_number_is_that_of_the_number_and_a_point(monkeypatch)
     beside = {"wrong with a number": {"against": 0.0, "models": 0.01, "V3": 0.12}}
     assert [module.limit(beside, table) for table in ("against", "models", "V3")] == pytest.approx([0.01, module.misses.bound(1000), 0.13])
     assert module.limit({}, "against") == module.misses.bound(1000) == pytest.approx(0.0861, abs=1e-4)
+
+
+@pytest.mark.parametrize("start", [("scored", "revenue", "even"), ("coupon", "purchase", "even")])
+def test_the_gains_before_the_cost_are_those_of_the_tests(start, monkeypatch):
+    """On 400,000 rows and without a cost each share and everybody lies within 5 standard errors of what it truly earns, which is above 0."""
+    module = script("beside", monkeypatch)
+    cell = (*start, 400_000, 0.5)
+    data, models, shares = module.own.test(cell, 7)
+    pairs = compare(data, "w", "y", {m: m for m in models}, replicates=20, primary="V3", top=shares)["top"]["against"]["pairs"]
+    for p in pairs:
+        true = module.before(cell, p["a"], p["share"])
+        assert p["b"] != "nobody" or 0 < true and abs(p["difference"] - true) < 5 * p["se"], (p["a"], p["share"])
+    row = {"a": "x", "b": "everybody", "share": 0.5, "low": 1, "high": 2, "few": False}
+    value = lambda plan, share: {"x": 3, "everybody": 1.5}[plan] * share  # 1.5 less 1.5, below the interval; then above it, and in it
+    assert module.missed([row, row | {"high": -1, "low": -2}, row | {"low": -1}, row | {"few": True}], value) == [["x", "everybody", 0.5, 1], ["x", "everybody", 0.5, -1]]

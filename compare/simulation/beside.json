@@ -1,0 +1,5 @@
+{"made": {"package": "336b66f2f0cda2c11368cab955dbc69cf92d69e3", "script": "d0bc42077d15cf99ce1f030efb84d5908102ccba", "numpy": "2.5.5", "pandas": "3.1.2", "python": "3.14.6", "uplift-compare": "0.5.0"}, "cells": [
+{"cell": 0, "test": "scored", "outcome": "visit", "kind": "even", "rows": 6000, "treated": 0.1, "trials": 1000, "stopped": 5, "costs": {"against": 0.087, "models": 0.057}, "no cost": {"against": 0.103, "models": 0.056}}, 
+{"cell": 9, "test": "scored", "outcome": "revenue", "kind": "even", "rows": 6000, "treated": 0.1, "trials": 1000, "stopped": 4, "costs": {"against": 0.156, "models": 0.175}, "no cost": {"against": 0.238, "models": 0.185}}, 
+{"cell": 10, "test": "scored", "outcome": "revenue", "kind": "even", "rows": 6000, "treated": 0.5, "trials": 1000, "stopped": 6, "costs": {"against": 0.099, "models": 0.045}, "no cost": {"against": 0.101, "models": 0.044}}, 
+{"cell": 20, "test": "coupon", "outcome": "purchase", "kind": "even", "rows": 2300, "treated": 0.9, "trials": 1000, "stopped": 11, "costs": {"against": 0.094, "models": 0.05}, "no cost": {"against": 0.014, "models": 0.026}}]}

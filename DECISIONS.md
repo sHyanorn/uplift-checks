@@ -624,3 +624,14 @@ Decisions about the code outside the registration. Changes to the registered stu
 
   - In the 11 other cells with a coupon some verdict of a table was wrong in 2.8% to 5.9% of the trials.
   - With rare purchases the table of the shares was wrong in 0.4% and 0.5% of the trials, and with the mean cost as a number in 0.6% and 0.5%. With the cost taken off the outcome before, the alternative above, it was wrong in 39.3% and 5.4%.
+- Where the misses come from (2026-12-27; `compare/simulation/beside.py` at 8815025, `beside.json`, its records and log; it judges nothing): the tests of these four cells ran again with the costs and with no cost at all, and the true differences without a cost are known too. The share of trials in which an interval of the table left out the true difference:
+
+    | Test | Shares, with the costs | Shares, no cost | Two models, with the costs | Two models, no cost |
+    |---|---|---|---|---|
+    | cost by the score, visit, 10% treated | 8.7% | 10.3% | 5.7% | 5.6% |
+    | cost by the score, revenue, 10% treated | 15.6% | 23.8% | 17.5% | 18.5% |
+    | cost by the score, revenue, 50% treated | 9.9% | 10.1% | 4.5% | 4.4% |
+    | coupon, purchase, 90% treated | 9.4% | 1.4% | 5.0% | 2.6% |
+
+  - Where the cost follows the score, the intervals miss as often without it. The column adds nothing there, and the weakness is that of the intervals where the treatment has an effect and few people in the smaller arm buy.
+  - With the coupon the costs make the difference. Most of these verdicts, in 65 trials, said that everybody earns more than the top 50%: 115 control people lie below that cut, few of whom buy. Such a row is not `few`, as treated people buy there. A rule on `few` that looks at the costs too would withhold no more verdicts, so it does not help.

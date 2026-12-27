@@ -24,10 +24,11 @@ def script(name, monkeypatch=None):
 
 
 def sizes(monkeypatch):
-    """sizes.py, whose worlds with harm leave treat.py with the test."""
+    """sizes.py, whose worlds with harm leave treat.py with the test, as the cells that right.py adds leave sizes.py."""
     monkeypatch.syspath_prepend(Path(__file__).parents[1] / "simulation")
     treat = importlib.import_module("treat")
     monkeypatch.setattr(treat, "WORLDS", dict(treat.WORLDS))
+    monkeypatch.setattr("sizes.CELLS", list(importlib.import_module("sizes").CELLS))
     return script("sizes")
 
 
@@ -555,6 +556,7 @@ def test_the_rule_takes_the_verdicts_that_the_command_takes(monkeypatch):
     are those of a run with it. In the last test three verdicts rest on 3 treated people each, and the rule changes the words."""
     sizes(monkeypatch)
     module, taken = script("right"), 0
+    monkeypatch.setattr(module.draws, "TREATED", module.LEAST)  # trial() sets it to 0, and the end of the test back
     monkeypatch.setattr(module.sizes, "REPLICATES", 20)
     for name, t in (*(("revenue, effect", t) for t in range(8)), ("visit, harm", 18)):
         cell = module.CELLS.index((3000, name, 0.1))
@@ -578,3 +580,18 @@ def test_the_taken_verdicts_are_those_of_the_cells_beyond_the_line(monkeypatch):
     assert module.beyond(records) == {1: (31, [(1, 0), (1, 1)])}
     said = [module.saying(*row) for row in (("m0", "everybody", 1), ("m0", "everybody", -1), ("m1", "nobody", -1), ("everybody", "nobody", 1))]
     assert said == ["a share beats everybody", "everybody beats a share", "nobody beats a share", "everybody beats nobody"]
+    data = module.answers.test("visit, harm", 0.1, module.sizes.SEED + 120_018, 3000)  # test 18 of cell 12, and of cell 54 test 0 of answers.py
+    assert module.counted({"job": [12, 18], "right": [25, 16]}) == ("harm", (data["y"] * data["w"] > 0).sum(), [25, 16])
+    data = module.answers.test(*module.answers.CELLS[0], module.answers.SEED)
+    assert module.counted({"job": [54, 0], "right": [3, 2]}) == ("effect", (data["y"] * data["w"] > 0).sum(), [3, 2])
+
+
+def test_the_rule_reaches_the_tests_with_a_row_that_fewer_than_three_treated_people_decide(monkeypatch):
+    """Of 20 people in the order of the score the first 10, the 18th and the 19th are treated, and the first 3 and these two bought. The 20th, a control
+    person, decides a row only after buying too."""
+    module = script("reach", monkeypatch)
+    at = np.arange(20)
+    data = pd.DataFrame({"m": -at, "w": ((at < 10) | (at == 17) | (at == 18)).astype(int), "y": np.isin(at, (0, 1, 2, 17, 18)).astype(float), "person": np.where(at == 18, 17, at)})
+    assert [module.fewest(data, ["m"], [share]) for share in (0.5, 0.1, 0.95)] == [2, 2, 5]
+    assert [module.fewest(data, ["m"], [share], "person") for share in (0.5, 0.1, 0.95)] == [1, 2, 4]
+    assert module.fewest(data.assign(y=data["y"] + (at == 19)), ["m"], [0.95]) == 0

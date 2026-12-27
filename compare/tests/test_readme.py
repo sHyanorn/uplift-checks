@@ -1,6 +1,7 @@
 """The commands of README.md and docs/reference.md print the output blocks shown, line by line, the sentences give the
 numbers of the output and of the committed records, and the README's pipeline fails a build for a worse model."""
 
+import itertools
 import json
 import re
 import shlex
@@ -275,17 +276,44 @@ def test_the_answer_s_prices_are_those_of_its_record():
     earned = [f([c[unsaid] for c in enough if c in effect]) for f in (min, max)]
     lost = max(c[unsaid] for c in enough if c in none)
     assert of["earned"] == earned and of["lost"] == lost
-    assert (answer.EARNED, answer.LOST) == (tuple(round(x, 2) for x in earned), round(lost, 2))
+    assert answer.SIMULATED[20_000] == (*(round(x, 2) for x in (*earned, lost)), None)
     by = lambda world, key: [100 * c[key] for c in sorted(cells, key=lambda c: c["treated"]) if c["world"] == world]
     every = [f(c[largest] for c in none) for f in (min, max)]
-    gives(paragraph(SHARES, "Often no share"), [100 * x for x in (*earned, lost)], PERCENT)
-    assert all(f" of {answer.SIMULATED:,} people" in text for text in (SHARES, section(REFERENCE, "Output"), paragraph(CHECKS, "- The answer")))
+    gives(paragraph(SHARES, "Often no share").split("With 20,000 people")[1], [100 * x for x in (*earned, lost)], PERCENT)
+    assert " of 20,000 people" in paragraph(CHECKS, "- The answer")
     worst = [100 * max(c[key] for c in cells) for key in ("wrong verdict, shares", "wrong verdict, V3", "wrong advice")]
     gives(paragraph(CHECKS, "- The answer").replace("10%, 50% and 90% treated", ""),
           [*worst, 100 * of["bound"], *by("visit, effect", rule), *by("revenue, effect", rule), *by("visit, effect", largest), *by("revenue, effect", largest),
            *(100 * x for x in (*earned, *every, lost)), 100 * max(c[rule] for c in none)], PERCENT)
     gives(paragraph(CHANGES, "- The intervals of the shares"),
           [100 * (t["critical values with the row over those without"] - 1) for t in record("simulation/cost.json")["tables"]], PERCENT)
+
+
+def test_the_prices_of_the_smaller_tests_are_those_of_their_record():
+    of = record("simulation/sizes.json")
+    sizes = {int(n): x for n, x in of["sizes"].items()}
+    assert of["stopped too often"] == [] and all(x["lost by harm"] > x["lost"] for x in sizes.values())
+    assert {n: answer.SIMULATED[n] for n in sizes} == {n: tuple(round(v, 2) for v in (*x["earned"], x["lost"], x["lost by harm"])) for n, x in sizes.items()}
+    # what a test between two sizes gets is not better than what the larger one would
+    assert all(a[0] < b[0] and a[2] > b[2] for a, b in itertools.pairwise(answer.SIMULATED.values()))
+    small = [100 * x for x in (*sizes[3000]["earned"], sizes[3000]["lost"], sizes[3000]["lost by harm"])]
+    gives(paragraph(SHARES, "Often no share").split("With 3,000 people")[1].split("With 20,000 people")[0], small, PERCENT)
+    gives(paragraph((ROOT / "CHANGELOG.md").read_text("utf-8"), "- **The answer says more"), small, PERCENT)
+
+    said, table = re.search(r"- The largest estimate in smaller tests.*?Treating everybody \|\n.*?\n(.*?)\n\n", CHECKS, re.DOTALL).group(0, 1)
+    unsaid = lambda n, kind, key: [100 * c["where the test does not say"][key] for c in of["cells"] if c["rows"] == n and c["world"].endswith(kind)]
+    loses = [unsaid(n, "no effect", "loses") for n in sizes]
+    gives(said.split("Over all tests")[0].replace("10%, 50% and 90% treated", ""),
+          [*(100 * v for x in sizes.values() for v in x["earned"]), *(100 * x[key] for key in ("lost", "lost by harm") for x in sizes.values()),
+           *(f(x) for x in loses for f in (min, max)), *(max(unsaid(n, "harm", "loses more than the cost")) for n in sizes)], PERCENT)
+    assert not any(max(unsaid(n, "no effect", "loses more than the cost")) for n in sizes)
+    for line, (n, outcome) in zip(table.splitlines(), itertools.product(sizes, ("visit", "revenue")), strict=True):
+        cells = [c for c in of["cells"] if (c["rows"], c["world"]) == (n, f"{outcome}, effect")]
+        part = lambda key, cells=cells: [100 * c["all tests"][key] / c["best plan"] for c in cells]
+        assert line.startswith(f"    | {n:,} | {outcome} |")
+        gives(line, [*(f(part(f"the answer {way}")) for way in ("with the largest estimate", "alone") for f in (min, max)),
+                     100 * cells[0]["everybody"] / cells[0]["best plan"]], PERCENT)
+        assert outcome == "visit" or n == 10_000 or max(part("the answer with the largest estimate")) < 100 * cells[0]["everybody"] / cells[0]["best plan"]
 
 
 def test_the_estimate_of_a_named_share_runs_as_high_as_in_its_record():

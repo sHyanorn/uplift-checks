@@ -6,10 +6,10 @@ import re
 
 READ = "V3"  # the version to read when none was named before the run (DECISIONS.md D024)
 PER = 1000  # people, in the words and in the command's table of the shares
-# What the largest estimate came to in the simulated tests of D031, of so many people each, that did not say which share to treat: the part
-# of the best plan's gain where the treatment had an effect, in the cell with the least and in that with the most, and the most lost where it
-# had none, as a part of the cost of treating everybody.
-SIMULATED, EARNED, LOST = 20_000, (0.77, 0.91), 0.23
+# What the largest estimate came to in simulated tests that did not say which share to treat, by their number of people (DECISIONS.md D031 and
+# D042): the part of the best plan's gain where the treatment had an effect, in the cell with the least and in that with the most; and the most
+# lost where it had none and, if that is more, where it did harm, as parts of the cost of treating everybody. Harm was not simulated in the last.
+SIMULATED = {3000: (0.63, 0.86, 0.38, 0.85), 6000: (0.69, 0.90, 0.33, 0.64), 10_000: (0.73, 0.88, 0.29, 0.44), 20_000: (0.77, 0.91, 0.23, None)}
 
 
 def number(x, digits=3):
@@ -127,13 +127,15 @@ def next_test(out, row):
 
 
 def price(out):
-    """What the largest estimate earned in simulated tests, for a test as large as those."""
-    if out["groups"] < SIMULATED:
-        return f"What that earns or loses was not measured for tests of fewer than {SIMULATED:,} people."
-    cost = out["top"]["cost"]
-    lost = f"{100 * LOST:.0f}% of the cost of everybody" + (f", here {number(PER * LOST * cost, 2)}," if cost else "")
-    return (f"In simulated tests of {SIMULATED:,} people as undecided as this one the largest estimate earned {100 * EARNED[0]:.0f}% to {100 * EARNED[1]:.0f}% "
-            f"of the best plan's gain where the treatment had an effect, and lost up to {lost} where it had none.")
+    """What the largest estimate earned in simulated tests, in the largest of them that are no larger than this one."""
+    size = max((n for n in SIMULATED if n <= out["groups"]), default=None)
+    if size is None:
+        return f"What that earns or loses was not measured for tests of fewer than {min(SIMULATED):,} people."
+    (least, most, lost, harm), cost = SIMULATED[size], out["top"]["cost"]
+    here = f", here {number(PER * lost * cost, 2)}," if cost else ""
+    return (f"In simulated tests of {size:,} people as undecided as this one the largest estimate earned {100 * least:.0f}% to {100 * most:.0f}% "
+            f"of the best plan's gain where the treatment had an effect, and lost up to {100 * lost:.0f}% of the cost of everybody{here} where it had none"
+            + (f", and up to {100 * harm:.0f}% where it did harm." if harm else "."))
 
 
 def shares(out):

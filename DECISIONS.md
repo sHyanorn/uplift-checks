@@ -769,3 +769,25 @@ Decisions about the code outside the registration. Changes to the registered stu
 - Order: the cells run as listed in the script, those of the reader first, then 2 and 3 times as many, 10% treated, 1.5 and 1.2 times. If the time runs out, those not run are named.
 - Before this entry the script was run on four trials of four cells, t from 9,000 to 9,003, to time it. No rate was computed.
 - Added at 15:20Z on the same day, while the first cell ran and before any of its trials was read: a 24th cell, of which the reader had reported a count. In 993 tests of 20,000 people with 10% treated, a rate raised from 0.57% to 1.25% and a standard deviation of 0.9, the table of the shares was wrong in 43.9% without the rule of D046, as in version 0.4.0, and in 11.0% with it. It has 1,000 trials with i = 23 and a file of its own, `rise-few.jsonl`, as the script of the run under way stays as registered. It runs before the cells with 2 and 3 times as many. The reader gave no standard deviation for the third cell, and 1.1 is that of the second.
+- Result (2026-12-27, run from 2026-12-27T14:28:40Z to 2026-12-27T22:29:14Z, the 24th cell at e3f28bd and the others at 2385f9e, Linux, Python 3.14.6, numpy 2.5.5 and pandas 3.1.2; `compare/simulation/rise.json`, its records `rise.jsonl` and `rise-few.jsonl` and their logs): some verdict of the table of the shares was wrong in 6.6% to 25.8% of the trials of a cell with the rule of D046, and in 6.6% to 42.2% without it. The cells i = 12 to 22 were not complete then and are not in the record: 3 with 2 times as many buying and a tenth treated, and 8 with 1.5 and 1.2 times as many and half of the people treated. The run was stopped every two hours by the time limit of the machine and went on from the trials written.
+
+    | People | Treated | Purchases raised from, to | Log-SD of the amounts | Treated people who bought, median | Wrong without the rule | Wrong with it | 95% interval |
+    |---|---|---|---|---|---|---|---|
+    | 21,000 | 50% | 0.57% to 1.25% | 0.9 | 131 | 16.4% | 15.5% | 13.4% to 17.9% |
+    | 6,000 | 50% | 3% to 6% | 1.1 | 181 | 14.5% | 14.5% | 12.5% to 16.8% |
+    | 20,000 | 50% | 3% to 4.5% | 1.1 | 451 | 6.6% | 6.6% | 5.2% to 8.3% |
+    | 6,000 | 50% | 3% to 6% | 0.9 | 179 | 11.4% | 11.3% | 9.5% to 13.4% |
+    | 6,000 | 50% | 3% to 6% | 1.5 | 179 | 25.0% | 24.8% | 22.2% to 27.6% |
+    | 20,000 | 50% | 3% to 6% | 0.9 | 600 | 6.8% | 6.8% | 5.4% to 8.5% |
+    | 20,000 | 50% | 3% to 6% | 1.5 | 600 | 13.5% | 13.5% | 11.5% to 15.8% |
+    | 6,000 | 50% | 3% to 9% | 0.9 | 269 | 10.4% | 10.4% | 8.7% to 12.4% |
+    | 6,000 | 50% | 3% to 9% | 1.5 | 270 | 25.8% | 25.8% | 23.2% to 28.6% |
+    | 20,000 | 50% | 3% to 9% | 0.9 | 899 | 7.1% | 7.1% | 5.7% to 8.9% |
+    | 20,000 | 50% | 3% to 9% | 1.5 | 899 | 14.5% | 14.5% | 12.5% to 16.8% |
+    | 6,000 | 10% | 3% to 6% | 0.9 | 36 | 29.3% | 7.2% | 5.8% to 9.0% |
+    | 20,000 | 10% | 0.57% to 1.25% | 0.9 | 25 | 42.2% | 8.5% | 6.9% to 10.4% |
+
+  - The rule helps where few treated people buy: in the cells with 10% treated it takes the wrong trials from 29.3% and 42.2% to 7.2% and 8.5%. In the cells with half of the people treated it takes at most 0.9 points off. There the median wrong verdict rests on 23 to 311 treated people who bought.
+  - Which verdict: counted once in a test, 53% to 84% of the wrong ones of a cell say that a share earns more than everybody, the top 90% most often in every cell, and 10% to 27% that a share earns less than nobody.
+  - The table of two models was wrong in 4.1% to 6.6% of the trials and that of V3 in 3.5% to 6.3%. The words named a share or everybody in at most 1.2%.
+  - Version 0.4.0 on the first 200 tests of the cell of 6,000 people whose purchases rise from 3% to 9% with a log-SD of 1.5 (`compare/simulation/older.py`, `older-rise.json`): some verdict of that table was wrong in 25.0% of them, as with this package on the same tests, with the rule and without it. So running such a file again changes nothing.

@@ -10,6 +10,7 @@ from .metrics import tie_blocks
 DRAWS = 5  # new draws of the treatments per half-sample replicate
 BLOCK = 2048  # the most rows, and groups, held at a time, which bounds the memory whatever the groups
 HELD = 64  # the most draws of a block held at a time, which bounds it whatever the replicates
+TREATED = 3  # the treated people who decide a difference from nobody or everybody, below which it gets no verdict (DECISIONS.md D046)
 # how a version weights the rows (Placed.weight) and which outcomes it takes: less their arm's mean, or as they are
 FORMS = {"places": ("V2*", "V3", "V4", "V5", "V9", "V10"), "places, outcomes as they are": ("V6",), "sums of 1 / k": ("V11",)}
 FORM = {version: form for form, versions in FORMS.items() for version in versions}
@@ -93,7 +94,7 @@ def treatments_by_group(rng, e, draws, parts, rows):
         yield some, sums
 
 
-def draw(weights, count, y, rest, gain, w, e, groups, draws, seed):
+def draw(weights, count, y, rest, gain, w, e, groups, draws, seed, least=0):
     """For `count` differences between two ways to treat the rows: their standard errors, whether the two sides are the same, whether
     an outcome decides them, and for new draws of the treatments, the outcomes as they are, each difference over its own standard
     error, an array (draw, difference).
@@ -103,6 +104,7 @@ def draw(weights, count, y, rest, gain, w, e, groups, draws, seed):
     1 / e times, less that over the control rows, counted 1 / (1 - e) times, plus the mean of weight times `gain` over all rows.
     `rest`: the outcomes `y` less their predictions; `gain`: the predicted effects; `e`: each row's probability of treatment. An
     outcome is a value of `y` other than its arm's median, and decides no difference that every draw leaves without a standard error.
+    `least`: for each difference, the groups with a treated row whose outcome decides it, below which none does.
     A group that lies in one arm and has one probability is drawn as a whole,
     and the rows of the others one by one. A standard error sums over the groups, and only that of the data has the part of `gain`,
     which a draw leaves as it is."""
@@ -113,7 +115,7 @@ def draw(weights, count, y, rest, gain, w, e, groups, draws, seed):
     times = 1 / e, 1 / (1 - e)
     arms = w * times[0], (1 - w) * times[1]
     outcome = y != np.where(w == 1, np.median(y[w == 1]), np.median(y[w == 0]))
-    same, decided, level, mean = True, False, 0.0, [0.0, 0.0]
+    same, decided, level, mean, square, treated = True, False, 0.0, [0.0, 0.0], 0.0, 0
     for at in range(0, len(w), BLOCK):
         rows = order[at:at + BLOCK]
         a = weights(rows)
@@ -123,14 +125,16 @@ def draw(weights, count, y, rest, gain, w, e, groups, draws, seed):
 
     def errors(rows):
         a = weights(rows)
-        return (a * gain[rows] - level[:, None]) / len(w) + sum(sign * (a * rest[rows] - m[:, None]) * arm[rows] / arm.sum()
-                                                                for sign, m, arm in zip((1, -1), mean, arms))
+        error = (a * gain[rows] - level[:, None]) / len(w) + sum(sign * (a * rest[rows] - m[:, None]) * arm[rows] / arm.sum()
+                                                                 for sign, m, arm in zip((1, -1), mean, arms))
+        return np.vstack([error, (a != 0) & (outcome & (w == 1))[rows]])
 
     def parts(rows):
         x = np.vstack([weights(rows) * rest[rows], np.ones(len(rows))])
         return x * times[0][rows], x * times[1][rows]
 
-    square = sum(np.sum(block**2, axis=1) for _, block in unit_sums(errors, order, starts))
+    for _, block in unit_sums(errors, order, starts):
+        square, treated = square + np.sum(block[:count]**2, axis=1), treated + np.sum(block[count:] > 0, axis=1)
     rng = np.random.default_rng([20261115, 5, seed])
     # In each draw a group has, in each arm, x and n: the sums over its rows there of the weighted outcomes, for each difference, and of
     # the weights. sums: by arm, the sums over the groups of x, n, x^2, n^2 and x n. both: those of x1 x0, n1 n0, x1 n0 and x0 n1.
@@ -159,7 +163,7 @@ def draw(weights, count, y, rest, gain, w, e, groups, draws, seed):
     variance -= 2 * (x1x0 - x0 / n0 * x1n0 - x1 / n1 * x0n1 + x1 / n1 * x0 / n0 * n1n0) / (n1 * n0)
     live = variance > 1e-12 * np.nanmax(variance, axis=0)  # below it the rounding of the sums
     t = np.divide(x1 / n1 - x0 / n0, np.sqrt(np.where(live, variance, 1)), out=np.zeros_like(variance), where=live)
-    return np.sqrt(square), same, decided & live.any(axis=0), t
+    return np.sqrt(square), same, decided & live.any(axis=0) & (treated >= least), t
 
 
 def critical(t, live):

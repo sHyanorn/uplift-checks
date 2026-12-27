@@ -119,12 +119,13 @@ def test_few_outcomes_print_few_and_a_note_under_the_table(path, tmp_path, capsy
     data.assign(y=data["y"].where(data["a0"] > data["a0"].quantile(0.2), 0)).to_csv(file, index=False)
     cli.main([str(file), *ARGS, "--primary", "V3", "--top", "0.9"])
     out = capsys.readouterr().out
-    assert re.search(r"^A +0\.9 .* few$", out, re.MULTILINE) and "\nfew: no outcome decides the difference, or its SE is 0\n" in out
+    assert re.search(r"^A +0\.9 .* few$", out, re.MULTILINE) and ("\nfew: no outcome decides the difference, or its SE is 0; against nobody and "
+                                                                               "everybody, fewer than 3 treated people decide it\n") in out
     cli.main([str(file), *ARGS, "--primary", "V3", "--top", "0.9", "--details"])
     lines = capsys.readouterr().out.split("\n\nAnswer")[0].splitlines()
     # after the share, the difference and its SE: no interval, the verdict, the seed rule and no detectable difference
     assert next(line for line in lines if line.startswith("A - everybody")).split()[6:] == ["few", "holds"]
-    assert lines[-1] == "few: no outcome decides these differences, or their SE is 0: A - everybody at 0.9"
+    assert lines[-1] == "few: fewer than 3 treated people decide these differences, or their SE is 0: A - everybody at 0.9"
     assert not any("few" in line for line in lines[:lines.index("model        0.9")])  # the whole file decides V3's table
     cli.main([str(path), *ARGS, "--primary", "V3", "--top", "0.5"])
     assert "few" not in capsys.readouterr().out

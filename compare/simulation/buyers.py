@@ -1,8 +1,11 @@
-"""The wrong verdicts of equal.py by the treated people who bought (DECISIONS.md D044), and a rule on them on new tests (D045).
+"""The wrong verdicts of equal.py by the treated people who bought (DECISIONS.md D044), and a rule on them on new tests (D045), and in the
+command (D046).
 
     python simulation/buyers.py count simulation/equal.jsonl RECORD.json    # draws the tests of equal.py again from their seeds
-    python simulation/buyers.py run simulation/buyers.jsonl                 # equal.py on new seeds
+    python simulation/buyers.py run simulation/buyers.jsonl                 # equal.py on new seeds, with the package of version 0.5.0
     python simulation/buyers.py count simulation/buyers.jsonl RECORD.json
+    python simulation/buyers.py run simulation/rule.jsonl                   # again on new seeds, with the rule in the package
+    python simulation/buyers.py count simulation/rule.jsonl RECORD.json
 
 A verdict of the table of the shares rests on the people whom its two sides treat differently: the share itself against nobody, the people left
 out against everybody. Counted are the treated ones among them who visited or bought, and the wrong verdicts with at least so many of them.
@@ -20,7 +23,7 @@ import runs
 
 from uplift_compare import draws
 
-SEEDS = {"equal": equal.SEED, "buyers": 230_000_000}
+SEEDS = {"equal": equal.SEED, "buyers": 230_000_000, "rule": 240_000_000}
 LEAST = (0, 1, 2, 3, 5, 10)
 RULE = 3  # D045
 FROM = (0, 10, 20, 30, 50, 75, 100, 200, 500)  # the treated people who bought, in the whole test, from which on a class begins
@@ -67,7 +70,7 @@ def count(path, out):
 
 if __name__ == "__main__":
     if sys.argv[1] == "run":
-        equal.SEED = SEEDS["buyers"]  # equal.trial() draws its tests from it
+        equal.SEED = SEEDS[Path(sys.argv[2]).stem]  # equal.trial() draws its tests from it
         runs.run(sys.argv[2], equal.trial, equal.jobs())
     else:
         count(*sys.argv[2:])

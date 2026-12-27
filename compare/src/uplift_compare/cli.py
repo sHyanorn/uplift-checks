@@ -13,6 +13,7 @@ import pandas as pd
 from .answer import PER, beside, version
 from .answer import number as short
 from .compare import REPLICATES, _first_other, _names, compare
+from .draws import TREATED
 from .metrics import OWN
 
 SEEDS = "no (seeds)"  # a verdict that the training seeds take back
@@ -150,7 +151,8 @@ def verdict_rows(out):
                           [f"{share:g}" for share in t["shares"]])
         records += t["against"]["pairs"] + t["pairs"]
     said = {verdict(p) for p in records}
-    legend = {"few": "few: no outcome decides the difference, or its SE is 0",
+    legend = {"few": "few: no outcome decides the difference, or its SE is 0; against nobody and everybody, fewer than "
+                     f"{TREATED} treated people decide it",
               SEEDS: f"{SEEDS}: the interval excludes 0, but the score columns differ in the sign of the difference"}
     return lines + ["", *(text for word, text in legend.items() if word in said)] * bool(said & set(legend))
 

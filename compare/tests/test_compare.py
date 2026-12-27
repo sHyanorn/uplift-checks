@@ -325,7 +325,7 @@ def test_a_column_of_one_cost_gives_the_results_of_that_number(data, options):
     d = data.assign(p=p, g=np.arange(len(data)) // 3, own=np.where(data["w"] == 1, 0.07, None))
     d.loc[d.index[d["w"] == 0][:2], "own"] = ["none", -5]
     number, column = (leaves(run(d, top=[0.2, 0.7], cost=cost, **options)) for cost in (0.07, "own"))
-    left = {"V2*", "V5"}
+    left = {"V2*", "V5", "V2", "V8"}  # the last two come with the `libraries` extra
     number = {k: v for k, v in number.items() if not left & set(k)}
     column = {k: v for k, v in column.items() if not left & set(k)}
     assert column.pop(("top", "cost column")) == "own" and column.keys() == number.keys()

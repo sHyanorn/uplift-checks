@@ -161,7 +161,7 @@ def test_a_cost_for_each_person(path, tmp_path, capsys):
     mean = data["own"].mean()
     printed, out = result(file, capsys, "--top", "0.5", "--cost", "own")
     assert (printed["top"]["cost column"], printed["top"]["cost"]) == ("own", pytest.approx(mean)) and "first value other than 0 and 1" not in printed
-    assert out.splitlines()[1] == "The cost in column 'own' taken off the outcome of each treated row, so left out: V2*; V5"
+    assert out.splitlines()[1].startswith("The cost in column 'own' taken off the outcome of each treated row, so left out: V2*; V5")
     assert f"\nTop shares, per 1,000 people, less what each treated row cost, on average {1000 * mean:.3g} per 1,000 treated: 95% intervals" in out
     cli.main([str(file), *ARGS, "--top", "0.5", "--cost", "own", "--details"])
     assert f"less what each treated row cost, on average {mean:g} per treated row\n" in capsys.readouterr().out

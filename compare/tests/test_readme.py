@@ -32,7 +32,8 @@ def blocks(text):
 
 
 FRONT = README.split("\n## ")[0]
-SHARES, SIZE, FILE, LIMITS = (section(README, t) for t in ("Which share to treat", "How large the next test must be", "Your file", "Limits"))
+SHARES, SIZE, TRAIN, FILE, LIMITS = (section(README, t) for t in (
+    "Which share to treat", "How large the next test must be", "From two models to the file", "Your file", "Limits"))
 PYTHON, RANDOM, PIPELINE, REAL, CHECKS, TIME = (section(REFERENCE, t) for t in (
     "From Python", "Better than random", "In a pipeline", "Real-valued outcomes", "Checks", "Run time"))
 CHANGES = section(re.sub(r"\] - [0-9-]+\n", "]\n", (ROOT / "CHANGELOG.md").read_text("utf-8")), "[0.5.0]")
@@ -150,6 +151,18 @@ def test_the_command_exits_with_0_when_the_new_model_is_worse(runs):
 def test_the_python_example_runs(runs):
     done = python("-c", blocks(PYTHON)[0] + "print(list(out['families']))", cwd=runs[0])
     assert done.stdout.startswith("Answer (gains per 1,000 people, ") and done.stdout.endswith("['V3']\n") and done.stderr == ""
+
+
+def test_the_two_models_are_compared_on_people_they_have_not_seen(tmp_path):
+    """The code runs as it stands, no person is in both halves, and the command takes the file. The bounds of V3 leave out scores that stand beside
+    other people's rows, whose V3 is near 0, and those of the people of the training, whose V3 is above them."""
+    code, command = blocks(TRAIN)
+    done = python("-c", code + "print(np.isin(x_test[:, 0], x[:, 0]).sum(), len(x_test))", cwd=tmp_path)
+    assert (done.stdout, done.stderr) == ("0 20000\n", "") and len(code.splitlines()) <= 25
+    done = python("-c", COMMAND, *shlex.split(command)[1:], "--replicates", "200", "--json", cwd=tmp_path)
+    assert done.returncode == 0, done.stderr
+    out = json.loads(done.stdout)
+    assert all(0.007 < out["values"]["V3"][m] < 0.015 for m in "TS") and out["seed columns"] == 2 and "\nShare: treat the top " in out["answer"]
 
 
 def record(name):

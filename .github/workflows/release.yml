@@ -89,7 +89,7 @@ jobs:
           example/bin/uplift-compare example.csv --treatment w --outcome y --model A=a0,a1,a2 --model B=b0,b1,b2 --model C=c0,c1,c2 --mu0 mu0 --mu1 mu1 --size 1000000
       - name: Run the tests on the installed wheel
         run: |
-          uv pip install --python "$RUNNER_TEMP"/example/bin/python pytest==9.2.0
+          uv pip install --python "$RUNNER_TEMP"/example/bin/python pytest==9.2.0 "scikit-learn>=1.3" "scipy>=1.9.3"
           cd compare
           "$RUNNER_TEMP"/example/bin/python -m pytest -q
       - name: Install the sdist in a clean environment

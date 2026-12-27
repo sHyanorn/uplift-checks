@@ -520,3 +520,25 @@ def test_the_gains_before_the_cost_are_those_of_the_tests(start, monkeypatch):
     row = {"a": "x", "b": "everybody", "share": 0.5, "low": 1, "high": 2, "few": False}
     value = lambda plan, share: {"x": 3, "everybody": 1.5}[plan] * share  # 1.5 less 1.5, below the interval; then above it, and in it
     assert module.missed([row, row | {"high": -1, "low": -2}, row | {"low": -1}, row | {"few": True}], value) == [["x", "everybody", 0.5, 1], ["x", "everybody", 0.5, -1]]
+
+
+@pytest.mark.parametrize("outcome", ["visit", "revenue"])
+def test_a_treatment_that_earns_its_cost_leaves_no_difference(outcome, monkeypatch):
+    """On 400,000 rows, where the treatment raises the rate, every difference lies within 5 standard errors of 0."""
+    module = script("equal", monkeypatch)
+    data, cost = module.test(400_000, outcome, 0.5, 7)
+    assert (data["y"][data["w"] == 1] > 0).mean() > 1.1 * (data["y"][data["w"] == 0] > 0).mean()
+    out = compare(data, "w", "y", {m: m for m in module.treat.MODELS}, replicates=20, primary="V3", top=module.treat.SHARES, cost=cost)
+    for p in [*out["top"]["against"]["pairs"], *out["top"]["pairs"], *out["families"]["V3"]["pairs"]]:
+        assert abs(p["difference"]) < 5 * p["se"], (p["a"], p["b"], p.get("share"))
+
+
+def test_the_wrong_verdicts_are_counted_by_table_and_by_side(monkeypatch):
+    module = script("equal", monkeypatch)
+    of = lambda bought, says="open", **wrong: {"wrong": {name: wrong.get(name, []) for name in module.TABLES}, "bought": bought, "says": says}
+    row = ["m0", "everybody", 0.9, 1]
+    c = module.cell(0, [of(5, "share", against=[row, ["m1", "everybody", 0.9, 1], ["everybody", "nobody", 1.0, -1]]), of(7, against=[row], V3=[["m0", "m1", None, 1]]),
+                        of(9), {"stopped": 1}])
+    assert c["wrong"] == {"against": 0.5, "models": 0, "V3": 0.25, "any": 0.5} and c["says"] == {"share": 0.25, "everybody": 0, "nobody": 0, "open": 0.5}
+    assert c["verdicts against nobody and everybody"] == [["share - everybody", 0.9, 1, 3], ["everybody - nobody", 1.0, -1, 1]]
+    assert (c["stopped"], c["bought in the smaller arm"][1]) == (1, 7)

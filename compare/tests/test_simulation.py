@@ -456,3 +456,44 @@ def test_the_numbers_of_a_size_come_from_cells_with_enough_tests_that_do_not_say
     assert module.numbers(cells, 6000) == {"earned": [0.6, 0.9], "lost": 0.3, "lost by harm": 0.4}
     assert module.numbers(cells[:-1], 6000)["lost by harm"] is None
     assert module.numbers(cells, 3000) is None and module.numbers(cells[:3], 6000) is None
+
+
+@pytest.mark.parametrize("start", [("scored", "visit", "half"), ("scored", "revenue", "lost"), ("coupon", "purchase", "even"), ("coupon", "amount", "even"),
+                                   ("rare", "purchase", "half")])
+def test_the_true_values_with_a_cost_for_each_person(start, monkeypatch):
+    """On 400,000 rows the gain of every plan lies within 5 standard errors of the true one, and no verdict is wrong."""
+    module = script("own", monkeypatch)
+    cell = (*start, 400_000, 0.5)
+    data, models, shares = module.test(cell, 7)
+    out = compare(data, "w", "y", {m: m for m in models}, replicates=20, primary="V3", top=shares, cost="cost")
+    assert module.wrong(out, cell) == [] and data["cost"].isna().equals(data["w"] == 0)
+    for p in out["top"]["against"]["pairs"]:
+        assert p["b"] != "nobody" or abs(p["difference"] - module.value(cell, p["a"], p["share"])) < 5 * p["se"], (p["a"], p["share"])
+    paid = data["cost"][data["w"] == 1]
+    if start[0] == "coupon":  # a tenth of the treated use it, and a hundredth of them hold more than a quarter of the cost
+        assert (paid > 0).mean() == pytest.approx(0.1, abs=0.003) and paid.nlargest(len(paid) // 100).sum() > 0.25 * paid.sum()
+
+
+def test_the_check_of_the_own_costs_counts_a_table_once_and_knows_each_side(monkeypatch):
+    module = script("own", monkeypatch)
+    monkeypatch.setattr(module.answers, "areas", lambda name: {"m0": 0.3, "m1": 0.1, "m2": 0.2})
+    cell = ("scored", "visit", "lost", 6000, 0.5)  # every share loses, everybody loses more, and a model that ranks well loses more than one that does not
+    true = module.signs(cell)
+    assert true["V3"].tolist() == [-1, -1, 1] and set(true["against"][:5]) == {-1} == {true["against"][-1]} and set(true["against"][5:10]) == {1}
+    pairs = lambda n, **given: [{"separated": given.get(f"at{k}", 0)} for k in range(n)]
+    out = lambda against, v3: {"top": {"against": {"pairs": against}, "pairs": pairs(15)}, "families": {"V3": {"pairs": v3}}}
+    assert module.wrong(out(pairs(31, at0=-1, at5=1), pairs(3, at2=1)), cell) == []
+    assert module.wrong(out(pairs(31, at0=1, at1=1), pairs(3, at2=-1)), cell) == ["against", "V3"]
+    i = module.CELLS.index(cell)
+    truth = np.array([*(module.value(cell, m, s) for m in module.treat.MODELS for s in module.treat.SHARES), module.value(cell, "everybody", 1)])
+    of = lambda shift, *tables: {"wrong": tables, "gains": (truth + shift).tolist(), "few": 0}
+    c = module.cell(i, [of(0.03, "against", "V3"), of(0.01, "against"), of(0.03), of(0.01), {"stopped": 1}])
+    assert (c["wrong"], c["stopped"]) == ({"against": 2 / 5, "models": 0, "V3": 1 / 5}, 1)
+    assert c["furthest from the true gain, in standard errors"] == pytest.approx(0.02 / (0.01 * np.sqrt(4 / 3) / 2))
+
+
+def test_the_line_beside_a_number_is_that_of_the_number_and_a_point(monkeypatch):
+    module = script("own", monkeypatch)
+    beside = {"wrong with a number": {"against": 0.0, "models": 0.01, "V3": 0.12}}
+    assert [module.limit(beside, table) for table in ("against", "models", "V3")] == pytest.approx([0.01, module.misses.bound(1000), 0.13])
+    assert module.limit({}, "against") == module.misses.bound(1000) == pytest.approx(0.0861, abs=1e-4)

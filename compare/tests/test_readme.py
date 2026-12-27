@@ -323,6 +323,14 @@ def test_the_costs_taken_off_the_outcome_are_wrong_as_often_as_in_their_record()
     assert [f"{c['rows']:,}" for c in rare] == re.findall(r"of (?:those of )?(\d,\d+)", said)
 
 
+def test_the_verdicts_with_few_treated_buyers_are_wrong_as_often_as_in_their_record():
+    seen, new = record("simulation/equal-buyers.json"), record("simulation/buyers.json")
+    classes = {c["treated who bought from"]: 100 * c["wrong"] for c in seen["classes"]}
+    said = paragraph(LIMITS, "- When few treated people buy")
+    gives(said, [classes[0], max(x for low, x in classes.items() if low >= 100)], PERCENT)
+    assert "with fewer than 3, give the verdict no weight" in said and seen["beyond it with the rule"] == new["beyond it with the rule"] == []
+
+
 def test_the_estimate_of_a_named_share_runs_as_high_as_in_its_record():
     cells = record("simulation/named.json")["cells"]
     high, held = ([c[key] for c in cells] for key in ("estimate over true gain", "intervals that hold the true gain"))

@@ -1,4 +1,4 @@
-"""Intervals of the table of the shares that allow for few treated buyers behind a difference, as the package would have them, and their check, run
+"""Intervals of the shares against nobody and everybody that allow for few treated buyers behind a difference, as the package would have them, and their check, run
 after the commit that registers it (DECISIONS.md D049).
 
     python simulation/wider.py explore CELLS.jsonl              # before the check: customers, strata and other data that ends.py leaves out, and larger tests
@@ -77,7 +77,7 @@ def draw(weights, count, y, rest, gain, w, e, groups, draws, seed, arm=False, co
     1 / e times, less that over the control rows, counted 1 / (1 - e) times, plus the mean of weight times `gain` over all rows.
     `rest`: the outcomes `y` less their predictions; `gain`: the predicted effects; `e`: each row's probability of treatment. An
     outcome is a value of `y` other than its arm's median, and decides no difference that every draw leaves without a standard error.
-    `arm`: whether the standard errors take the amounts of the whole arm too, as those of a table of shares do (more()).
+    `arm`: whether the standard errors take the amounts of the whole arm too, as those of the shares against nobody and everybody do (more()).
     `cost`: what treating a person costs. In the draws a treatment earns as much, as it does where a verdict is easiest to get wrong: of the treated
     people with an outcome as many as that takes are left out, and people taken at random add, if treated, the amount of another one.
     A group that lies in one arm and has one probability is drawn as a whole,
@@ -250,19 +250,31 @@ def judged(test, seed):
     treated, against, record = ((test.a != 0) & test.w).sum(axis=1), np.arange(len(test.a)) < test.against, {}
     for label, draws, error in (("today", ends.permuted, ends.own), ("new", ends.earning_the_cost, ends.of_the_arm(ARM))):
         made, *new = draws(test, np.random.default_rng(seed))
-        live = (data[0][0] > 0) & np.any(error(*new) > 0, axis=0)
-        given, drawn = [ends.statistic(x, error(*data), live)[0] for x in (d, d - test.value)], ends.statistic(made, error(*new), live)
-        for of, table in ((label, against), (f"{label}, models", ~against)):
-            side, out = ends.beyond(*given, drawn, None, live & table)
-            record[of] = ends.counted(test, side, out)
-            for least in ends.LEAST[:None if label == "today" else 1] if table[0] else ():
-                record[f"{of}, {least} buyers"] = ends.counted(test, np.where(treated < least, 0, side), out & (treated >= least))
+        live = against & (data[0][0] > 0) & np.any(error(*new) > 0, axis=0)
+        given = [ends.statistic(x, error(*data), live)[0] for x in (d, d - test.value)]
+        side, out = ends.beyond(*given, ends.statistic(made, error(*new), live), None, live)
+        record[label] = ends.counted(test, side, out)
+        for least in ends.LEAST[:None if label == "today" else 1]:
+            record[f"{label}, {least} buyers"] = ends.counted(test, np.where(treated < least, 0, side), out & (treated >= least))
     return record
 
 
+def in_place(cost):
+    """draw() for the differences from nobody and everybody, which come last in a call of compare() and have there, with a TREATED of -1, a last
+    argument below 0; and the package's for the pairs of models before them and for the versions, whose intervals stay."""
+    def use(weights, count, *args):
+        *args, least = args
+        cut = count - np.count_nonzero(np.broadcast_to(least, count) < 0)
+        made = TODAY(lambda rows: weights(rows)[:cut], cut, *args)
+        if cut == count:
+            return made
+        return [np.concatenate(x, axis=-1) for x in zip(made, draw(lambda rows: weights(rows)[cut:], count - cut, *args, True, cost))]
+    return use
+
+
 def trial(job):
-    """For today's intervals, those with a rule on the treated buyers and the new ones, and for both tables, the numbers of ends.counted(). A test that
-    the command stops counts as none."""
+    """For today's intervals of the shares against nobody and everybody, those with a rule on the treated buyers and the new ones, the numbers of
+    ends.counted(). A test that the command stops counts as none."""
     which, i, t = job
     kind, _, cell = CELLS[i] if which == "run" else EXPLORED[i]
     seed = SEED[which] + 10_000 * i + t
@@ -270,8 +282,8 @@ def trial(job):
     if test is not None:
         return judged(test, seed)
     data, options = special(*cell, seed)
-    record, package.TREATED = {}, 0
-    for label, use in (("today", TODAY), ("new", lambda *args: draw(*args[:-1], np.ndim(args[-1]) > 0, options["cost"] * np.ndim(args[-1])))):
+    record, package.TREATED = {}, -1
+    for label, use in (("today", TODAY), ("new", in_place(options["cost"]))):
         package.draw = use
         try:
             top = compare(data, "w", "y", {m: m for m in treat.MODELS}, replicates=REPLICATES, seed=seed, primary="V3", top=treat.SHARES, **options)["top"]
@@ -281,9 +293,8 @@ def trial(job):
             return {"stopped": 1}
         finally:
             package.draw = TODAY
-        for table, pairs in ((label, top["against"]["pairs"]), (f"{label}, models", top["pairs"])):
-            turned = [p["separated"] * (-1 if p["b"] == "everybody" else 1) for p in pairs]
-            record[table] = np.array([any(turned), 0, any(turned), -1 in turned, 1 in turned])
+        turned = [p["separated"] * (-1 if p["b"] == "everybody" else 1) for p in top["against"]["pairs"]]
+        record[label] = np.array([any(turned), 0, any(turned), -1 in turned, 1 in turned])
     return record
 
 
@@ -317,8 +328,8 @@ def summary(path, out):
         if line["kind"] == "effect":
             of = worlds.setdefault(line["world"][0], {})
             of |= {label: of.get(label, 0) + x[1] for label, x in counts.items()}
-    kept = {name: {label: x / of["today"] for label, x in of.items() if not label.endswith("models")} for name, of in worlds.items()}
-    beyond = [[c["cell"], label, c["wrong"][label]] for c in cells if c["judged"] for label in ("new", "new, models") if c["wrong"][label] > BOUND]
+    kept = {name: {label: x / of["today"] for label, x in of.items()} for name, of in worlds.items()}
+    beyond = [[c["cell"], c["wrong"]["new"]] for c in cells if c["judged"] and c["wrong"]["new"] > BOUND]
     fewer = [[name, x["new"], x["today, 20 buyers"]] for name, x in kept.items() if x["new"] < max(x["today, 20 buyers"], KEPT * name.startswith("visit"))]
     result = {"cells": len(cells), "of": len(CELLS), "bound": BOUND, "wrong beyond it": beyond, "right verdicts below their line": fewer}
     runs.write(out, {"made": made, "result": result, "right verdicts as a part of today's": kept, "cells": cells})
@@ -341,13 +352,13 @@ def timed(out, rounds=5):
             raise Reached(args)
         return TODAY(*args)
 
-    package.draw = stop
+    package.draw, package.TREATED = stop, -1
     try:
         compare(data, "w", "y", {m: m for m in treat.MODELS[:2]}, replicates=REPLICATES, seed=0, primary="V3", top=treat.SHARES, cost=cost)
     except Reached as reached:
         *args, _, seed, least = reached.args[0]
     package.draw = TODAY
-    ways = {"today": lambda: TODAY(*args, 10_000, seed, least), "new": lambda: draw(*args, 10_000, seed, True, cost)}
+    ways = {"today": lambda: TODAY(*args, 10_000, seed, least), "new": lambda: in_place(cost)(*args, 10_000, seed, least)}
 
     def one(way, pipe):
         begin = time.perf_counter()

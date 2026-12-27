@@ -356,8 +356,8 @@ GROUPS = {"purchases rise, the reader's later cells": lambda name, i: name == "r
           "amounts rise by 1.25 or 1.5": lambda name, i: name == "flat" and i < 8, "amounts rise by 2 or 4": lambda name, i: name == "flat" and 8 <= i < 16,
           "purchases rise by 3": lambda name, i: name == "flat" and 16 <= i < 20, "purchases rise by 2, amounts spread": lambda name, i: name == "flat" and 20 <= i < 28,
           "amounts spread by 1.5 against 0.5": lambda name, i: name == "flat" and i >= 28, "amounts follow a score": lambda name, i: name == "spend" and i < 8,
-          "effect, D029": lambda name, i: name == "D029" and check.CELLS[i][0] == "right", "effect, D046": lambda name, i: name == "D046" and right.CELLS[i][1].endswith(", effect"),
-          "no effect at a cost, D046": lambda name, i: name == "D046" and right.CELLS[i][1].endswith("no effect"), "harm, D046": lambda name, i: name == "D046" and right.CELLS[i][1].endswith("harm"),
+          "effect, D029": lambda name, i: name == "D029" and check.CELLS[i][0] == "right",
+          **{f"{world}, D046": lambda name, i, world=world: name == "D046" and right.CELLS[i][1] == world for world in dict.fromkeys(name for _, name, _ in right.CELLS)},
           "effect, amounts follow a score": lambda name, i: name == "spend" and i >= 8}
 
 

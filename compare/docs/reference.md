@@ -144,7 +144,7 @@ If only a model that another beats has a share that is shown to pay, that share 
 
 The named share has the largest estimate of those shown to pay, so that estimate is too high on average, most of all where a test of this size seldom shows that a share pays ([Checks](#checks)). Plan with the interval.
 
-What the largest estimate earned and lost in tests as undecided comes from simulated ones of 3,000, 6,000, 10,000 and 20,000 people ([Checks](#checks)). A test gets the numbers of the largest of these sizes that is not above its own, one of 8,000 people those of 6,000, as the largest estimate of a smaller test earns less at worst and loses more. Below 3,000 people the answer says that this was not measured. Harm was not simulated with 20,000 people, so the sentence for them does not name it.
+What the largest estimate earned and lost in tests as undecided comes from simulated ones of 3,000, 6,000, 10,000 and 20,000 people ([Checks](#checks)). A test gets the numbers of the largest of these sizes that is not above its own, one of 8,000 people those of 6,000, as the largest estimate of a smaller test earns less at worst and loses more. Below 3,000 people the answer says that this was not measured. Harm was not simulated with 20,000 people, so the sentence for them does not name it. The losses are parts of the cost of treating everybody, so without `--cost` the answer leaves them out. An estimate whose row is [`few`](#few-outcomes) stands without an interval, and the answer says so.
 
 ### Top shares
 
@@ -162,7 +162,7 @@ Do not take a cost that each treated person had, such as a shipment, off their o
 
 An outcome decides a difference when it is not the median of its arm, which is 0 for rare purchases, and the two sides treat its row differently, or in the table of a version give it another place. A difference is `few` when no outcome decides it, as when no purchase lies outside a share, or when its standard error is 0, in the data or in every new draw of the treatments (D029). In the first case the test says nothing on the people left out. Only an `identical` pair is exempt.
 
-A difference from nobody or everybody is also `few` when fewer than 3 treated people decide it, and with `--group` a customer counts once (D046). When only control people buy among those whom a share leaves out, the test takes the treatment to earn nothing with them, and without this rule it says too often that the share earns more than everybody. The [checks](#checks) say how often, and how many right verdicts the rule takes.
+A difference from nobody or everybody is also `few` when fewer than 3 treated people decide it, and with `--group` a customer counts once (D046). Where most people of an arm have an outcome of 1, as with customers who stay, the people who decide are those with a 0. When only control people buy among those whom a share leaves out, the test takes the treatment to earn nothing with them, and without this rule it says too often that the share earns more than everybody. The [checks](#checks) say how often, and how many right verdicts the rule takes.
 
 Every other difference that a few outcomes decide has an interval. In the draws the outcomes of a small control group fall into either arm, so the interval is wider on the side where a few outcomes could have fallen by chance. Read the MDD for how little a small test set can find, and [Checks](#checks) for how often a verdict was wrong.
 

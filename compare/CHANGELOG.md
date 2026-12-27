@@ -23,11 +23,12 @@ Version 0.5.0 ends its output with the answer in words: which model, whether tre
 
 ### Upgrade from 0.4.0
 
-1. If a program reads the printed tables, add `--details`: it prints those of 0.4.0, with a last row for everybody against nobody and the answer below them. Better, read `--json`.
+1. If a program reads the printed tables, add `--details`: it prints those of 0.4.0, with a last row for everybody against nobody, `few` in the rows against nobody and everybody that fewer than 3 treated people who bought decide, and the answer below them. Better, read `--json`.
 2. If code picks the largest row of `top.against` with `b` equal to `nobody`, leave out the row whose `a` is `everybody`. Rows picked by position or by the name of a model are as before.
-3. If the command now stops because rows with the same scores were treated alike, name the column that holds the customer with `--group`, or delete the copies. If each row was treated on its own, name a column with another label in every row.
-4. With `--top`, rename a model called `nobody` or `everybody`; the call stops otherwise.
-5. Where code matches the text of an error, match the new one: it counts the bad cells, says "empty or marked as missing, such as #N/A" of those that pandas reads as missing, and in the command it gives the row of the file, the header being row 1. `row` in the JSON still counts from 0.
+3. If code reads the interval of a row of `top.against`, read `few` first. Where it is true, `low`, `high`, `MDD` and `MDD_sim` are `null`. In 0.4.0 this was rare in these rows, and with few treated people who bought it is now common.
+4. If the command now stops because rows with the same scores were treated alike, name the column that holds the customer with `--group`, or delete the copies. If each row was treated on its own, name a column with another label in every row.
+5. With `--top`, rename a model called `nobody` or `everybody`; the call stops otherwise.
+6. Where code matches the text of an error, match the new one: it counts the bad cells, says "empty or marked as missing, such as #N/A" of those that pandas reads as missing, and in the command it gives the row of the file, the header being row 1. `row` in the JSON still counts from 0.
 
 ### Changed
 
@@ -39,6 +40,7 @@ Version 0.5.0 ends its output with the answer in words: which model, whether tre
 - The message on a treated share that follows a score asks whether the treatment and the outcome are the wrong way round, then whether customers have several rows, then for `--strata`, and only then for `--propensity`, and says that chance stops about 1 in 200 sound files.
 - `--group` given twice stops the command, where the last one had been taken without a word.
 - For those who parse the output: the line on standard error begins `2,000 half-samples: about` in place of `2,000 replicates: about` and names the draws that follow (D039), and the lines of the answer are for people, so take its numbers from `--json`.
+- At some shares, such as 7% of 1,700 people, the first person past the cut counted as treated differently, by a rounding error. A purchase of theirs could keep a row from being `few`, and no longer does.
 - The message on a missing column lists those of the file, that on a treatment with more than two groups says to compare them two by two, that on an outcome such as `$0.00` asks for a number, and that on `--top 30` gives 0.3 for 30%.
 
 ## [0.4.0] - 2026-12-23

@@ -388,6 +388,8 @@ def test_a_share_treats_the_first_rows_and_a_place_is_the_average_over_the_share
             np.testing.assert_allclose(model.part(share), part(score, share), atol=1e-12)
         average = np.mean([part(score, share) for share in (np.arange(600) + 0.5) / 600], axis=0)
         np.testing.assert_allclose(1 + model.weight("places"), average, atol=1e-3)
+    part = draws_module.Placed(-np.arange(1700.0)).part(0.07)  # 0.07 * 1700 is 119.00000000000001
+    assert (part[118], part[119]) == (1, 0)
 
 
 def small_control(seed, rows=12_500):

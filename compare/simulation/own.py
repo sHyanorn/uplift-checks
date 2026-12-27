@@ -91,7 +91,8 @@ def trial(job):
     try:
         out = run(data, "cost")
     except ValueError as error:
-        if "the treated share differs" not in str(error):  # the test of D014, which stops 0.5% of the trials by chance
+        # the test of D014, which stops 0.5% of the trials by chance, or a half-sample without a purchase, which stops a number too
+        if not any(text in str(error) for text in ("the treated share differs", "lacks treated rows, control rows or outcomes of 1")):
             raise
         return {"stopped": 1}
     return {"wrong": wrong(out, CELLS[i]), "gains": treat.short(p["difference"] for p in out["top"]["against"]["pairs"] if p["b"] == "nobody"),

@@ -52,7 +52,7 @@ Treat the share that the answer names: of those that are `a > b` against nobody,
 
 If the answer begins with `Check first`, do that before you act on the lines below it.
 
-Often no share is shown to pay. Then run a larger test, or take the share with the largest estimate. In simulated tests of 20,000 people as undecided, it earned 77% to 91% of the best plan's gain where the treatment worked. Where it did nothing, the share lost up to 23% of the cost of treating everybody.
+Often no share is shown to pay. Then run a larger test, or take the share with the largest estimate. From 3,000 people on, the answer says what that came to in simulated tests of about your size and as undecided. With 3,000 people it earned 63% to 86% of the best plan's gain where the treatment worked. It lost up to 38% of the cost of treating everybody where the treatment did nothing, and up to 85% where it did harm. With 20,000 people it earned 77% to 91%, and lost up to 23% where the treatment did nothing.
 
 ## How large the next test must be
 

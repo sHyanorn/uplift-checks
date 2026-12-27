@@ -23,6 +23,14 @@ def script(name, monkeypatch=None):
     return module
 
 
+def sizes(monkeypatch):
+    """sizes.py, whose worlds with harm leave treat.py with the test."""
+    monkeypatch.syspath_prepend(Path(__file__).parents[1] / "simulation")
+    treat = importlib.import_module("treat")
+    monkeypatch.setattr(treat, "WORLDS", dict(treat.WORLDS))
+    return script("sizes")
+
+
 def test_the_outcome_predictions_are_the_expected_margins(monkeypatch):
     module = script("margin")
     monkeypatch.setattr(module, "REPLICATES", 2)
@@ -50,8 +58,8 @@ def test_the_true_differences_are_in_the_order_of_the_differences(monkeypatch):
     np.testing.assert_allclose(module.between(values), record["pairs"]["difference"], rtol=1e-6)
 
 
-def test_the_prices_in_the_words_come_from_tests_of_the_size_they_name():
-    assert answer.SIMULATED == script("treat").ROWS
+def test_the_prices_in_the_words_come_from_tests_of_the_size_they_name(monkeypatch):
+    assert [*answer.SIMULATED] == [*sizes(monkeypatch).ROWS, script("treat").ROWS]
 
 
 @pytest.mark.parametrize("name", ["visit, effect", "revenue, effect", "revenue, no effect"])
@@ -418,7 +426,7 @@ def test_the_third_check_of_the_note_draws_new_files_and_has_the_threshold_of_th
 
 def test_the_harm_has_the_true_values_that_its_tests_show(monkeypatch):
     """On 200,000 rows each share and everybody lies within 5 standard errors of its true difference from nobody, and all lose more than the cost."""
-    module = script("sizes", monkeypatch)
+    module = sizes(monkeypatch)
     for name in module.HARM:
         cost = module.treat.WORLDS[name][2]
         out = compare(module.answers.test(name, 0.5, 7, 200_000), "w", "y", {m: m for m in module.treat.MODELS}, replicates=20, primary="V3",
@@ -432,7 +440,7 @@ def test_the_harm_has_the_true_values_that_its_tests_show(monkeypatch):
 
 def test_the_largest_estimate_is_counted_where_the_test_does_not_say(monkeypatch):
     """Four tests and one that is stopped: one names a share, three do not say, and one of these would treat nobody."""
-    module = script("sizes", monkeypatch)
+    module = sizes(monkeypatch)
     records = [{"says": "share", "plan": ["m1", 0.5]}, {"says": "open", "plan": ["m0", 0.1]}, {"says": "open", "plan": ["everybody", 1]},
                {"says": "open", "plan": ["nobody", 1]}, {"stopped": 1}]
     cell = lambda name: module.cell(module.CELLS.index((6000, name, 0.9)), records)
@@ -449,7 +457,7 @@ def test_the_largest_estimate_is_counted_where_the_test_does_not_say(monkeypatch
 
 
 def test_the_numbers_of_a_size_come_from_cells_with_enough_tests_that_do_not_say(monkeypatch):
-    module = script("sizes", monkeypatch)
+    module = sizes(monkeypatch)
     cell = lambda world, part, tests=100, rows=6000: {"rows": rows, "world": world, "where the test does not say": {"tests": tests, "part": part}}
     cells = [cell("visit, effect", 0.9), cell("revenue, effect", 0.6), cell("visit, effect", 0.1, 99), cell("visit, no effect", 0.2),
              cell("revenue, no effect", 0.3), cell("revenue, no effect", 0.8, rows=3000), cell("visit, harm", 0.4)]

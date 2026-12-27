@@ -586,6 +586,17 @@ Decisions about the code outside the registration. Changes to the registered stu
   - A size that lacks one of the three numbers gives none, and the answer says for it that this was not measured.
 - Between the sizes a test gets the numbers of the largest simulated size that is not above its own, as a smaller test is expected to earn less. Below 3,000 people the answer says that this was not measured. From 20,000 people on it stays as it is.
 - Before this entry the script was run on four trials of each cell, t from 9,000, to test and time it.
+- Result (2026-12-27, run from 02:18:49Z to 04:16:50Z with the package and the script at 55ff822, Linux, Python 3.14.6, numpy 2.5.5 and pandas 3.1.2; `compare/simulation/sizes.json`, its records `sizes.jsonl` and log `sizes.log`): each size has its three numbers, and harm lost more than no effect at each, so the sentences name it. The machine stopped once, and the run went on from its 45,400 trials. The test of D014 stopped 2 to 15 of the 1,000 trials of a cell.
+
+    | People | Earned with an effect | Lost without one | Lost with harm |
+    |---|---|---|---|
+    | 3,000 | 63% to 86% | 38% | 85% |
+    | 6,000 | 69% to 90% | 33% | 64% |
+    | 10,000 | 73% to 88% | 29% | 44% |
+
+  - The least that it earned rises with the size and the losses fall, up to the 77% and 23% of 20,000 people (D031), so a test between two sizes gets the numbers of the smaller. The most that it earned does not rise throughout: at 10,000 people the visits with half of the people treated were undecided in 25 trials, too few to count.
+  - Over all tests with an effect, a reader who takes the largest estimate where the answer does not say earned 63% to 93% of the best plan's gain, and one who treats only what the test shows to pay 0% to 90%. The reference has both by size and outcome.
+  - With revenue treating everybody earns 78% of the best plan's gain, and in tests of 3,000 and 6,000 people the largest estimate earned no more than that on average in any cell. In all worlds of this check with an effect everybody pays, so nothing here says what the largest estimate earns where only a share does.
 
 ## D043 `--cost` takes a number, or a column of what each treated person cost
 - Date: 2026-12-27, committed with the script before the run of `compare/simulation/own.py`

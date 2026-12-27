@@ -6,7 +6,7 @@ import re
 import pytest
 
 from uplift_compare import compare
-from uplift_compare.answer import answer, decide, number, people
+from uplift_compare.answer import SIMULATED, answer, decide, number, people
 from uplift_compare.cli import table
 from uplift_compare.example import example
 
@@ -121,17 +121,23 @@ def test_both_ways_on_when_no_share_is_shown_to_pay():
     assert lines(out(TWO, {("A", 0.5): (0.02, 0, 0.01, 0)}, groups=4987))[4].endswith(". Half that gain needs four times the groups: --size 20000 prints the gain for 20,000;")
 
 
-def test_a_test_smaller_than_the_simulated_ones_gets_no_price():
-    """The simulated tests had 20,000 people each; in smaller ones the largest estimate earns less and loses more."""
-    last = lambda **options: lines(out(TWO, {("A", 0.5): (0.02, 0, 0.01, 0)}, (0.01, 0), **options))[-1]
-    assert "%" in last().split(". ", 1)[1]
-    assert last(groups=19_999) == "- or treat the top 50% by A. What that earns or loses was not measured for tests of fewer than 20,000 people."
+@pytest.mark.parametrize("groups, size", [(2999, None), (3000, 3000), (5999, 3000), (6000, 6000), (9999, 6000), (10_000, 10_000), (19_999, 10_000),
+                                          (20_000, 20_000), (1_000_000, 20_000)])
+def test_the_price_is_that_of_the_largest_simulated_tests_that_are_no_larger(groups, size):
+    last = lines(out(TWO, {("A", 0.5): (0.02, 0, 0.01, 0)}, (0.01, 0), groups=groups))[-1]
+    if size is None:
+        assert last == "- or treat the top 50% by A. What that earns or loses was not measured for tests of fewer than 3,000 people."
+    else:
+        least, most, lost, harm = (100 * (x or 0) for x in SIMULATED[size])
+        assert last == (f"- or treat the top 50% by A. In simulated tests of {size:,} people as undecided as this one the largest estimate earned {least:.0f}% to {most:.0f}% of "
+                        f"the best plan's gain where the treatment had an effect, and lost up to {lost:.0f}% of the cost of everybody, here {lost:.0f}, where it had none"
+                        + ("." if size == 20_000 else f", and up to {harm:.0f}% where it did harm."))
 
 
 S, E = "Share: treat the top 50% by A. It earns 20 to 60 more than treating nobody, estimate 40, ", "Everybody: "
-OPEN, SMALL = "Share: no share is shown to pay. ", "What that earns or loses was not measured for tests of fewer than 20,000 people."
+OPEN, SMALL = "Share: no share is shown to pay. ", "What that earns or loses was not measured for tests of fewer than 3,000 people."
 KEEP, STOP = "- keep what you do now and run a larger test", "- stop treating everybody if you do now, as that loses, and run a larger test"
-FINDS = ". This one finds a gain of 38.4 in 80% of cases. Half that gain needs four times the people: --size 40000 prints the gain for 40,000;"
+FINDS = ". This one finds a gain of 38.4 in 80% of cases. Half that gain needs four times the people: --size 8000 prints the gain for 8,000;"
 LARGEST = "The largest estimate is that of the top 50% by A: -20 to 60, estimate 20. Two ways on:"
 # every outcome of decide() with every verdict on everybody that it can meet, and the block from the line on everybody on
 READS = [
@@ -160,8 +166,8 @@ READS = [
 
 @pytest.mark.parametrize("kind, separated, share, everybody, text", READS)
 def test_the_lines_on_everybody_and_on_the_share_agree(kind, separated, share, everybody, text):
-    result = out(TWO, {("A", 0.5): share}, (everybody, separated), groups=10_000)
-    result["rows"] = 10_000
+    result = out(TWO, {("A", 0.5): share}, (everybody, separated), groups=2000)
+    result["rows"] = 2000
     assert decide(result)[0] == kind and share[0] == pytest.approx(share[2] + everybody)
     assert lines(result)[2:] == text
 

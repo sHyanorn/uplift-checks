@@ -177,7 +177,8 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
     for each treated row (in units of the outcome), the family of every pair at every share, and the family of each model's
     differences from treating nobody and from treating everybody at every share, whose last is everybody less nobody. The two critical values of a family, `c`, one for
     the lower ends of its intervals and one for the upper ends, come from new draws of the treatments (DECISIONS.md D029). A
-    difference that no outcome decides, or whose standard error is 0, is `few`: it gets no verdict and no interval, and its family a
+    difference that no outcome decides, or against nobody or everybody those of fewer than `draws.TREATED` treated people (D046), or whose
+    standard error is 0, is `few`: it gets no verdict and no interval, and its family a
     `note`. `strata`: optional column of the parts of the test, such as
     the week or the country, that each had a treated share of its own, which then is the probability of treatment of its rows (D034).
     The output's `answer` says in words what the rows say (D031), and its `notes` what in the data can make them wrong. compare() stops when
@@ -341,7 +342,7 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
         out["left out"] = {v: reason for v, reason in left_out.items() if v in OWN or library_versions}
         out["first value other than 0 and 1"] = first
 
-    def family(d, by_seed, se, same, decided, t, labels):
+    def family(d, by_seed, se, same, decided, t, labels, decide="no outcome decides"):
         """The critical values, a record per difference `d` in the order of `labels`, and a note on those that are `few`.
         `by_seed`: their values for each score column; the others as draws.draw() gives them."""
         c, alone = draws.critical(t, se > 0)
@@ -359,14 +360,14 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
                                  "at sizes": [{"size": n, "MDD": given(resample.at_size(mdd, n_groups, n), few),
                                                "MDD_sim": given(resample.at_size(mdd_sim, n_groups, n), few)} for n in sizes]})
         few = [f"{r['a']} - {r['b']}" + (f" at {r['share']:g}" if "share" in r else "") for r in rows if r["few"]]
-        note = f"few: no outcome decides these differences, or their SE is 0: {', '.join(few)}"
+        note = f"few: {decide} these differences, or their SE is 0: {', '.join(few)}"
         return {"c": c, "pairs": rows} | ({"note": note} if few else {})
 
     i, j = np.array(pairs).T
     labels = [{"a": names[a], "b": names[b]} for a, b in pairs]
     placed = [[draws.Placed(scores[m][s]) for m in names] for s in range(k if top else 1)]
-    drawn = lambda weights, count, rest, gain: draws.draw(weights, count, y, rest, gain, w, chance, groups,
-                                                          draws.DRAWS * replicates, seed)
+    drawn = lambda weights, count, rest, gain, least=0: draws.draw(weights, count, y, rest, gain, w, chance, groups,
+                                                                   draws.DRAWS * replicates, seed, least)
     predicted, gain = np.where(w == 1, m1, m0), m1 - m0
     arm_mean = np.where(w == 1, *(np.average(y[arm], weights=1 / p[arm]) for arm, p in ((w == 1, chance), (w == 0, 1 - chance))))
     out["families"], forms = {}, {}
@@ -393,17 +394,18 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
 
         parts = lambda rows: np.array([[model.part(share, rows) for share in (*top, 1)] for model in placed[0]])
         costs = differences(np.broadcast_to(cost * np.r_[shares, 1][:, None], (len(names), len(top) + 1, 1)))[:, 0]
-        per_difference = drawn(lambda rows: differences(parts(rows)), len(costs), y - predicted, gain)
+        cut = len(top) * len(pairs)  # the pairs of models before those against nobody and everybody
+        per_difference = drawn(lambda rows: differences(parts(rows)), len(costs), y - predicted, gain, draws.TREATED * (np.arange(len(costs)) >= cut))
         value = np.array([draws.share_values(of_seed, top, y, m0, m1, w, chance) for of_seed in placed])  # seed, model, share
         by_seed = differences(value[..., None])[..., 0] - costs
         out["top"] = {"shares": top, "cost": cost,
                       "values": {m: (value[0, a, :-1] - cost * shares).tolist() for a, m in enumerate(names)},
                       "everybody": float(value[0, 0, -1] - cost)}
-        cut = len(top) * len(pairs)
         of = lambda at: (by_seed[0, at], by_seed[:, at], *(x[..., at] for x in per_difference))
         out["top"] |= family(*of(slice(cut)), [label | {"share": share} for share in top for label in labels])
         out["top"]["against"] = family(*of(slice(cut, None)), [{"a": m, "b": b, "share": share} for m in names for b in REFERENCES
-                                                              for share in top] + [{"a": "everybody", "b": "nobody", "share": 1.0}])
+                                                              for share in top] + [{"a": "everybody", "b": "nobody", "share": 1.0}],
+                                       f"fewer than {draws.TREATED} treated people decide")
     out["notes"] = notes
     out["answer"] = answer(out, outcome, bool(uneven))
     return out

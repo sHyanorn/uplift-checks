@@ -541,10 +541,28 @@ def test_the_treated_buyers_behind_a_verdict_are_those_whom_its_sides_treat_diff
 def test_the_verdicts_are_counted_on_the_tests_that_gave_them(monkeypatch):
     """The new seeds are not those of the first count, and a trial's test is drawn again as it was."""
     module = script("buyers", monkeypatch)
-    assert len(set(module.SEEDS.values())) == 2 and module.SEEDS["equal"] == module.equal.SEED
+    assert len(set(module.SEEDS.values())) == 3 and module.SEEDS["equal"] == module.equal.SEED
     for name, seed in module.SEEDS.items():
         monkeypatch.setattr(module.equal, "SEED", seed)
         with (module.runs.HERE / "equal.jsonl").open() as f:
             record = next(r for r in map(json.loads, f) if r.get("job", [9])[0] == 0 and "stopped" not in r)
         data, _ = module.equal.test(*module.equal.CELLS[0], module.equal.SEED + record["job"][1])
         assert (int((data["y"][data["w"] == 1] > 0).sum()) == record["bought"]) == (name == "equal")
+
+
+def test_the_rule_takes_the_verdicts_that_the_command_takes(monkeypatch):
+    """right.py takes them from a run without the rule. On tests of 3,000 people with an effect on revenue and 10% treated, where it takes
+    some, the words and the verdicts are those of a run with it."""
+    sizes(monkeypatch)
+    module, taken = script("right"), 0
+    cell = module.CELLS.index((3000, "revenue, effect", 0.1))
+    monkeypatch.setattr(module.sizes, "REPLICATES", 20)
+    for t in range(8):
+        found = module.trial((cell, t))
+        monkeypatch.setattr(module.draws, "TREATED", module.LEAST)
+        out = compare(module.answers.test("revenue, effect", 0.1, module.sizes.SEED + 10_000 * cell + t, 3000), "w", "y", {m: m for m in module.treat.MODELS},
+                      replicates=20, seed=module.sizes.SEED + 10_000 * cell + t, primary="V3", top=module.treat.SHARES, cost=0.2)
+        assert (found["says"][1], found["plan"][1]) == module.words(out)
+        assert found["right"][1] + found["wrong"][1] == sum(p["separated"] != 0 for p in out["top"]["against"]["pairs"])
+        taken += found["right"][0] + found["wrong"][0] - found["right"][1] - found["wrong"][1]
+    assert taken > 3 and module.LEAST == module.draws.TREATED == 3

@@ -542,8 +542,34 @@ def test_leaving_out_rows_without_an_outcome_is_few_and_not_identical():
     a = [p for p in top["against"]["pairs"] if (p["a"], p["b"]) == ("a", "everybody")]
     assert [(p["difference"], p["se"]) for p in a] == [(0, 0)] * 3
     assert [(p["identical"], p["few"]) for p in a] == [(False, True), (False, True), (True, False)]
-    assert top["against"]["note"] == ("few: no outcome decides these differences, or their SE is 0: a - everybody at 0.6, "
-                                      "a - everybody at 0.9")
+    assert top["against"]["note"] == ("few: fewer than 3 treated people decide these differences, or their SE is 0: a - everybody at 0.6, "
+                                      "a - everybody at 0.9, b - everybody at 0.9")
+
+
+@pytest.mark.parametrize("bought, groups, few", [(0, None, True), (2, None, True), (3, None, False), (3, 2, True), (4, 3, False)])
+def test_a_verdict_on_a_share_needs_three_treated_people_who_decide_it(bought, groups, few, monkeypatch):
+    """Ten control people below a's cut at 0.9 buy, and so many treated ones, who can be the rows of fewer customers. Everything else in the
+    result stays, and so do the rows of two models, whichever treated people decide them (D046)."""
+    d = no_outcome_below_the_cut()
+    last = d["a"].argsort()[:200]
+    treated, control = (last[d["w"].to_numpy()[last] == arm] for arm in (1, 0))
+    d.loc[[*treated[:bought], *control[:10]], "y"] = 1
+    d["person"] = d.index
+    if groups:
+        d.loc[treated[:bought], "person"] = treated[:groups].tolist() + [treated[0]] * (bought - groups)
+    call = lambda: compare(d, "w", "y", {"a": "a", "b": "b"}, replicates=50, top=[0.9], group="person" if groups else None)
+    rows = lambda out: {(p["a"], p["b"]): p for p in out["top"]["against"].pop("pairs")}
+    out = call()
+    monkeypatch.setattr(draws_module, "TREATED", 0)
+    without = call()
+    now, before = rows(out), rows(without)
+    assert (now["a", "everybody"]["few"], before["a", "everybody"]["few"]) == (few, False) and not now["a", "nobody"]["few"]
+    for key, p in now.items():
+        assert p == before[key] or p["few"] and p["low"] is None and not p["separated"] and p["difference"] == before[key]["difference"], key
+    for x in (out, without):  # the words follow the rows
+        del x["answer"]
+        x["top"]["against"].pop("note", None)
+    assert out == without
 
 
 def test_only_equal_rankings_are_identical():

@@ -10,6 +10,7 @@ purchases by the cost over what a visit or purchase of theirs is worth on averag
 import collections
 import json
 import sys
+from functools import lru_cache
 
 import numpy as np
 import pandas as pd
@@ -25,11 +26,25 @@ TABLES = ("against", "models", "V3")
 FROM = (0, 10, 20, 30, 50, 100, 200, 500)  # the visits or purchases in the smaller arm from which on a class of tests begins
 
 
-def test(rows, outcome, treated, seed):
+def test(rows, outcome, treated, seed, rate=None, times=None, spread=None):
+    """The data of a test, and the cost. With a `rate` the outcome is a revenue: on average that part of the control people buys and `times` as
+    many of the treated ones, and the logarithm of the amounts has the standard deviation `spread`. The scores stay those of treat.py."""
     _, _, cost, noise = treat.WORLDS[f"{outcome}, effect"]
     x, _, p0, rise, value, mean, u = treat.world(rows, seed, outcome)
+    scores = treat.scores(seed, x, rise * mean, noise)
+    if rate:
+        q = spread / np.sqrt(1.25)  # the logarithms of treat.py, 0.5 x3 + z and 0.5 more for the mean of a person's amounts, times q
+        p0, value, mean = p0 * rate / bought(), 20 * (value / 20) ** q, 20 * (mean / 20) ** q * np.exp(q * (q - 1) / 2)
+        cost = 20 * rate * (times - 1) * np.exp(3 * q**2 / 8)  # over the mean of 1 / mean
     w = (np.random.default_rng([seed, 9]).random(rows) < treated).astype(int)
-    return pd.DataFrame({"w": w, "y": value * (u < p0 + cost / mean * w)} | dict(zip(treat.MODELS, treat.scores(seed, x, rise * mean, noise)))), cost
+    return pd.DataFrame({"w": w, "y": value * (u < p0 + cost / mean * w)} | dict(zip(treat.MODELS, scores))), cost
+
+
+@lru_cache
+def bought():
+    """The mean rate of purchases of treat.py without treatment."""
+    z, weight = np.polynomial.hermite_e.hermegauss(60)
+    return float(weight @ treat.expit(-4.1 + np.sqrt(0.89) * z) / weight.sum())
 
 
 def trial(job):

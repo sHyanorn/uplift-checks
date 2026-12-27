@@ -507,12 +507,16 @@ def test_the_gains_before_the_cost_are_those_of_the_tests(start, monkeypatch):
     assert module.missed([row, row | {"high": -1, "low": -2}, row | {"low": -1}, row | {"few": True}], value) == [["x", "everybody", 0.5, 1], ["x", "everybody", 0.5, -1]]
 
 
-@pytest.mark.parametrize("outcome", ["visit", "revenue"])
-def test_a_treatment_that_earns_its_cost_leaves_no_difference(outcome, monkeypatch):
-    """On 400,000 rows, where the treatment raises the rate, every difference lies within 5 standard errors of 0."""
+@pytest.mark.parametrize("outcome, world, times", [("visit", (), None), ("revenue", (), None), ("revenue", (0.03, 2, 1.5), 2), ("revenue", (0.0057, 2.2, 0.9), 2.2)])
+def test_a_treatment_that_earns_its_cost_leaves_no_difference(outcome, world, times, monkeypatch):
+    """On 400,000 rows, where the treatment raises the rate, every difference lies within 5 standard errors of 0. The rates and the spread of
+    the amounts are those asked for."""
     module = script("equal", monkeypatch)
-    data, cost = module.test(400_000, outcome, 0.5, 7)
-    assert (data["y"][data["w"] == 1] > 0).mean() > 1.1 * (data["y"][data["w"] == 0] > 0).mean()
+    data, cost = module.test(400_000, outcome, 0.5, 7, *world)
+    treated, control = ((data["y"][data["w"] == arm] > 0).mean() for arm in (1, 0))
+    assert treated > 1.1 * control
+    if world:
+        assert (control, treated / control, np.log(data["y"][data["y"] > 0]).std()) == (pytest.approx(world[0], rel=0.1), pytest.approx(times, rel=0.1), pytest.approx(world[2], rel=0.03))
     out = compare(data, "w", "y", {m: m for m in module.treat.MODELS}, replicates=20, primary="V3", top=module.treat.SHARES, cost=cost)
     for p in [*out["top"]["against"]["pairs"], *out["top"]["pairs"], *out["families"]["V3"]["pairs"]]:
         assert abs(p["difference"]) < 5 * p["se"], (p["a"], p["b"], p.get("share"))
@@ -527,6 +531,17 @@ def test_the_wrong_verdicts_are_counted_by_table_and_by_side(monkeypatch):
     assert c["wrong"] == {"against": 0.5, "models": 0, "V3": 0.25, "any": 0.5} and c["says"] == {"share": 0.25, "everybody": 0, "nobody": 0, "open": 0.5}
     assert c["verdicts against nobody and everybody"] == [["share - everybody", 0.9, 1, 3], ["everybody - nobody", 1.0, -1, 1]]
     assert (c["stopped"], c["bought in the smaller arm"][1]) == (1, 7)
+
+
+def test_a_test_with_several_wrong_verdicts_counts_once_and_the_rule_takes_those_of_two_people(monkeypatch):
+    module = script("rise", monkeypatch)
+    of = lambda *against, says=("open", "open"): {"against": [list(v) for v in against], "models": 0, "V3": len(against), "bought": 9, "says": says}
+    c = module.cell(1, [of(("m0", "everybody", 0.9, 1, 2), ("m1", "everybody", 0.9, 1, 5), says=("share", "share")), of(("m2", "everybody", 0.9, 1, 2)),
+                        of(("everybody", "nobody", 1.0, -1, 40), says=("nobody", "open")), of(), {"stopped": 1}])
+    assert (c["rows"], c["times"], c["stopped"], c["wrong without the rule and with it"]) == (6000, 2, 1, [0.6, 0.4])
+    assert c["tests with a wrong verdict, by verdict"] == [["a share", "everybody", 0.9, 1, 0.4], ["everybody", "nobody", 1.0, -1, 0.2]]
+    assert [s["nobody"] for s in c["says"]] == [0.2, 0] and c["treated who bought behind a wrong verdict"][1] == 3.5 and c["wrong, V3"] == 0.6
+    assert module.interval(137, 1000) == pytest.approx([0.1171, 0.1597], abs=1e-4)
 
 
 def test_the_treated_buyers_behind_a_verdict_are_those_whom_its_sides_treat_differently(monkeypatch):

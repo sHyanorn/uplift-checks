@@ -33,6 +33,7 @@ from uplift_compare import draws
 
 SEED = 300_000_000  # each set of cells has ten million from it on, or one, and each cell ten thousand
 DRAWS, TRIALS, CAUSE = 1000, 400, 4000
+LEAST = (3, 20, 30)  # the treated people with an outcome who decide a difference, below which it gets no verdict: the rule of D046, and higher
 PEOPLE = 1000  # people taken as they come, whose places the purchases have that earning_the_cost() adds
 # Worlds of this study. In "flat" no score knows anything, so a share earns its part of the gain, which is what it costs: people, the part
 # treated, the part of the control people who buy, times as many treated ones, times the amount, the SD of the logarithm of the treated amounts and
@@ -46,7 +47,8 @@ SPEND = [(*size, 0.02, times, earns) for times, earns in ((1, 1), (2, 1), (2, 2)
 
 def reduced(data, models, shares, cost, true, e=None):
     """A test as its rows with an outcome: `a`, an array (difference, row), of the shares against nobody and everybody, then of the pairs of
-    models at each share; `value`, the true differences or their signs; `cost`, what each difference costs."""
+    models at each share; `value`, the true differences or their signs; `cost`, what each difference costs; `turn`, -1 where the difference is
+    what the people left out earn with its sign turned."""
     y, w = data["y"].to_numpy(float), data["w"].to_numpy(bool)
     e = np.full(len(y), w.mean()) if e is None else data[e].to_numpy(float)
     at, some = np.flatnonzero(y), np.arange(min(len(y), PEOPLE))
@@ -61,7 +63,7 @@ def reduced(data, models, shares, cost, true, e=None):
     kinds, count = np.unique(e[rest], return_counts=True)  # the rows without an outcome, by their probability of treatment
     value = np.array([float(true(*line)) for line in lines])
     return SimpleNamespace(a=a[:, :len(at)], y=y[at], w=w[at], e=e[at], some=a[:, len(at):], some_e=e[some], n=len(y), against=against, names=lines,
-                           median=np.median(y), everybody=cost, value=value, sign=np.sign(np.round(value, 12)), kinds=kinds, count=count,
+                           turn=np.array([-1 if b == "everybody" else 1 for _, m, b, s in lines]), median=np.median(y), everybody=cost, value=value, sign=np.sign(np.round(value, 12)), kinds=kinds, count=count,
                            cost=np.array([cost * (b == "nobody") * s - cost * (b == "everybody") * (1 - s) for _, m, b, s in lines]),
                            treated=np.array([np.count_nonzero(w[rest & (e == k)]) for k in kinds]))
 
@@ -271,8 +273,18 @@ def beyond(t, true, made, wider, live):
     return side(t), side(true) != 0
 
 
+COUNTS = "wrong, right, missed, too low, too high"
+
+
+def counted(test, side, out):
+    """Whether a verdict of a table is wrong, the number of right ones, whether an interval leaves out a true difference, and whether a wrong verdict
+    takes the gain of the people whom its two sides treat differently as too low, and as too high."""
+    wrong = (side != 0) & (side != test.sign)
+    return np.array([wrong.any(), np.sum((side != 0) & ~wrong), out.any(), np.any(wrong & (side * test.turn < 0)), np.any(wrong & (side * test.turn > 0))])
+
+
 def trial(job):
-    """For each candidate and table: whether a verdict is wrong, the number of right ones, and whether an interval leaves out a true difference."""
+    """The numbers of counted() for each candidate and table; the rules of LEAST on today's intervals are candidates too."""
     name, i, t = job
     test = SETS[name][1](i, t)
     if not test.w.any() or test.w.all():
@@ -280,9 +292,8 @@ def trial(job):
     d, *data = observed(test)
     decided, against = data[0][0] > 0, np.arange(len(test.a)) < test.against
     draw = lru_cache(lambda which: which(test, np.random.default_rng([t, *which.__name__.encode()])))
-    few = ((test.a != 0) & test.w).sum(axis=1) < 3
+    treated = ((test.a != 0) & test.w & (test.y != test.median)).sum(axis=1)
     record = {}
-    counted = lambda side, out: np.array([np.any((side != 0) & (side != test.sign)), np.sum((side != 0) & (side == test.sign)), out.any()])
     for label, (first, second, error) in CANDIDATES.items():
         live = decided & np.any(error(*draw(first)[1:]) > 0, axis=0)
         given = [statistic(x, error(*data), live)[0] for x in (d, d - test.value)]
@@ -293,9 +304,9 @@ def trial(job):
         for form, (given, new) in forms.items():
             for of, table in ((form, against), (f"{form}, models", ~against)):
                 side, out = beyond(*given, *new, live & table)
-                record[of] = counted(side, out)
-                if of == "today":
-                    record["three buyers"] = counted(np.where(few, 0, side), out & ~few)
+                record[of] = counted(test, side, out)
+                for least in LEAST if of == "today" else ():
+                    record[f"today, {least} buyers"] = counted(test, np.where(treated < least, 0, side), out & (treated >= least))
     return record
 
 
@@ -313,7 +324,7 @@ def run(path, only):
             for record in pool.imap_unordered(trial, [(name, i, t) for t in range(TRIALS)], chunksize=5):
                 total = {key: total.get(key, 0) + x for key, x in record.items()}
             with Path(path).open("a") as f:
-                f.write(json.dumps({"cell": f"{name} {i}", "world": SETS[name][0][i], "trials": TRIALS, "wrong, right, missed": {k: x.tolist() for k, x in total.items()}}) + "\n")
+                f.write(json.dumps({"cell": f"{name} {i}", "world": SETS[name][0][i], "trials": TRIALS, COUNTS: {k: x.tolist() for k, x in total.items()}}) + "\n")
     runs.log(path, "end")
 
 
@@ -335,7 +346,7 @@ def more_draws(out):
                 records = pool.map(trial, [(name, i, t) for t in range(TRIALS)], chunksize=5)
             cells[-1][DRAWS] = {label: sum(r[label] for r in records).tolist() for label in CANDIDATES}
         print(json.dumps(cells[-1]))
-    runs.write(out, {"made": runs.made(), "wrong, right, missed": cells})
+    runs.write(out, {"made": runs.made(), "counts": COUNTS, "cells": cells})
 
 
 GROUPS = {"purchases rise, D047": lambda name, i: name == "D047", "purchases rise a little, D044": lambda name, i: name == "D044",
@@ -356,12 +367,12 @@ def summary(path, out):
         sys.exit(f"{path} lacks {len(missing)} cells, the first {missing[0]}")
     groups = {}
     for group, holds in GROUPS.items():
-        cells = {f"{name} {i}": lines[f"{name} {i}"]["wrong, right, missed"] for name, i in CELLS if holds(name, i)}
+        cells = {f"{name} {i}": lines[f"{name} {i}"][COUNTS] for name, i in CELLS if holds(name, i)}
         groups[group] = {"cells": len(cells)}
         for label in next(iter(cells.values())):
             wrong, cell = max((of[label][0] / TRIALS, cell) for cell, of in cells.items())
             rights = [sum(of[x][1] for of in cells.values()) for x in (label, "today, models" if label.endswith("models") else "today")]
-            groups[group][label] = {"wrong": wrong, "in": cell, "above 8.3%": sum(of[label][0] / TRIALS > 0.083 for of in cells.values()), "right": rights[0], "of today's": rights[0] / rights[1] if rights[1] else None}
+            groups[group][label] = {"wrong": wrong, "in": cell, "too low, too high there": [x / TRIALS for x in cells[cell][label][3:]], "above 8.3%": sum(of[label][0] / TRIALS > 0.083 for of in cells.values()), "right": rights[0], "of today's": rights[0] / rights[1] if rights[1] else None}
             if not group.startswith("effect, D029"):
                 groups[group][label]["missed"] = max(of[label][2] / TRIALS for of in cells.values())
     Path(out).write_text(json.dumps({"made": made, "trials": TRIALS, "draws": DRAWS, "groups": groups}).replace('}, "', '},\n "') + "\n")
@@ -370,7 +381,7 @@ def summary(path, out):
         for label, x in of.items():
             if label != "cells" and not label.endswith("models"):
                 kept = "" if x["of today's"] is None else "  right {right:7d}, {part:4.0%} of today's".format(right=x["right"], part=x["of today's"])
-                print(f"    {label:32s} wrong {100 * x['wrong']:5.1f}% {x['in']:9s} above {x['above 8.3%']:2d}  missed {100 * x.get('missed', np.nan):5.1f}%{kept}")
+                print(f"    {label:32s} wrong {100 * x['wrong']:5.1f}% (low {100 * x['too low, too high there'][0]:5.1f}, high {100 * x['too low, too high there'][1]:4.1f}) {x['in']:9s} above {x['above 8.3%']:2d}  missed {100 * x.get('missed', np.nan):5.1f}%{kept}")
 
 
 def looked_at(job):
@@ -410,9 +421,12 @@ def cause(out):
                   "beyond the draws of this difference alone": [float(np.mean(t[:, j] < low[:, j])), float(np.mean(t[:, j] > high[:, j]))],
                   "beyond those of the table": [float(np.mean(side[:, j] * sign > 0)) for sign in (-1, 1)],
                   "correlation of the difference and its standard error": float(np.corrcoef(d[:, j], se[:, j])[0, 1])} for j, (a, b, s) in enumerate(names[:d.shape[1]])]
+        turn = np.array([-1 if b == "everybody" else 1 for _, b, _ in names[:d.shape[1]]])
+        low_side, kinds = side * turn < 0, {f"a share and {b}": [j for j, (a, of, _) in enumerate(names[:d.shape[1]]) if of == b and a != "everybody"] for b in ("everybody", "nobody")}
         few = [j for j, (_, b, s) in enumerate(names[:d.shape[1]]) if b == "everybody" and s >= 0.7]
         wrong = np.any(side != 0, axis=1)
-        cells.append({"cell": label, "world": cell, "tests": CAUSE, "wrong": float(np.mean(wrong)), "says that a share earns more than another plan": float(np.mean(np.any(side > 0, axis=1))),
+        cells.append({"cell": label, "world": cell, "tests": CAUSE, "wrong": float(np.mean(wrong)), "takes a gain as too low": float(np.mean(np.any(low_side, axis=1))), "as too high": float(np.mean(np.any(side * turn > 0, axis=1))),
+                      "takes it as too low between": {kind: float(np.mean(np.any(low_side[:, of], axis=1))) for kind, of in kinds.items()},
                       "wrong on the top 70% or 90% against everybody": float(np.mean(np.any(side[:, few] != 0, axis=1))),
                       "wrong on another row alone": float(np.mean(wrong & ~np.any(side[:, few] != 0, axis=1))),
                       "critical values of the draws": c.mean(axis=0).tolist(), "97.5% points of the table's largest": [float(np.percentile(np.max(sign * t, axis=1), 97.5)) for sign in (1, -1)], "rows": lines})

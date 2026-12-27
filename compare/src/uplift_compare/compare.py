@@ -279,9 +279,12 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
         notes += [same] if same else []
     swapped = f"Do columns {treatment!r} and {outcome!r} hold the treatment and the outcome, or the other way round? " if binary else ""
     customers = "" if group else "Does one customer have several rows? Then name the column that holds the customer as the group (--group). "
-    if propensity is not None and checks.unlike(w, e, groups):
-        raise ValueError(f"treatment column {treatment!r} has {w.sum():,.0f} treated rows, and the probabilities in propensity column {propensity!r} "
-                         f"add up to {e.sum():,.0f}, further apart than chance brings them{''.join(f'; {text}' for text in uneven)}. {swapped}"
+    cuts = {} if propensity is None else {f"propensity column {propensity!r}": resample.deciles(e)} | {
+        f"model {m}'s score": resample.deciles(scores[m][0]) for m in names}
+    if cuts and (found := checks.unlike(w, e, groups, cuts)):
+        where, treated, expected = found
+        raise ValueError(f"{where}treatment column {treatment!r} has {treated:,.0f} treated rows, and the probabilities in propensity column {propensity!r} "
+                         f"add up to {expected:,.0f}, further apart than chance brings them{''.join(f'; {text}' for text in uneven)}. {swapped}"
                          f"Is {propensity!r} the probability of being treated, or that of being left out? {customers}Are all the people of the test "
                          "in the file, treated or not? If everybody had the same probability, leave the propensity out. If it differed between "
                          "weeks, campaigns or countries that were set before anybody was treated, name that column as the strata (--strata) instead")

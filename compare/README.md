@@ -76,7 +76,7 @@ A header row and one row per person:
 | `--propensity` | each person's probability of treatment, when neither of these gives it |
 | `--mu0`, `--mu1` | optional: the outcome predicted without and with treatment by models fitted on other data, which can narrow the intervals of `--top` |
 
-The command stops when rows with the same scores were treated alike, as those of one customer are, and when the treated share follows a score. Chance alone does the second in about 1 of 200 sound files: if you know the probability with which each person was treated, give it in a column as `--propensity`. It then stops when those probabilities add up to far more or fewer treated people than the file has, as they do when the treatment and the outcome are the wrong way round.
+The command stops when rows with the same scores were treated alike, as those of one customer are, and when the treated share follows a score. Chance alone does the second in about 1 of 200 sound files: if you know the probability with which each person was treated, give it in a column as `--propensity`. It then stops when those probabilities do not fit the people who were treated, as they mostly do not when the treatment and the outcome are the wrong way round.
 
 The answer begins with `Check first` when some rows repeat others, and when the treated share differs by 10 points or more between the values of a column, such as the week. In the second case it calls each verdict in doubt. If that column was set before anybody was treated, name it as `--strata`. If it was filled in later, such as the number of orders, ignore the line: as `--strata` it can make the verdicts wrong.
 

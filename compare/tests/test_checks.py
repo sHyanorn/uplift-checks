@@ -74,14 +74,29 @@ def test_probabilities_that_do_not_belong_to_the_treatments_stop_the_call():
 def test_the_treated_rows_may_miss_their_sum_by_whole_groups():
     """130 of 200 groups treated at one half come by chance about once in 40,000 files, 1,300 of 2,000 rows never."""
     w, e, groups = np.repeat([1, 0], [1300, 700]), np.full(2000, 0.5), np.repeat(np.arange(200), 10)
-    assert checks.unlike(w, e, np.arange(2000)) and not checks.unlike(w, e, groups)
+    assert checks.unlike(w, e, np.arange(2000), {}) and not checks.unlike(w, e, groups, {})
 
 
 @pytest.mark.parametrize("treated, given, stops", [(52_000, 0.5, False), (56_000, 0.5, True), (3_000, 0.1, True), (9_200, 0.1, False),
                                                    (13, 3e-5, False)])
 def test_a_treated_share_near_the_probability_runs_in_a_large_file(treated, given, stops):
     w = np.arange(100_000) < treated
-    assert checks.unlike(w, np.full(len(w), given), np.arange(len(w))) == stops
+    assert bool(checks.unlike(w, np.full(len(w), given), np.arange(len(w)), {})) == stops
+
+
+def test_probabilities_that_are_right_in_sum_only_stop_the_call():
+    """Those of being left out, where half of the rows had 0.2 and half 0.8; and columns the wrong way round where as many bought as were treated."""
+    r = np.random.default_rng(3)
+    e, x = np.repeat([0.2, 0.8], 4000), r.normal(size=8000)
+    data = pd.DataFrame({"w": (r.random(8000) < e).astype(int), "y": (r.random(8000) < 0.1).astype(int), "a": x, "b": r.normal(size=8000), "e": e})
+    assert run(data, propensity="e")["notes"] == []
+    with pytest.raises(ValueError, match=r"^in part 1 of 2 of the rows by propensity column 'e', the highest first, treatment column 'w' has [78]\d\d treated "
+                                         r"rows, and the probabilities in propensity column 'e' add up to 3,200, "):
+        run(data.assign(e=1 - e), propensity="e")
+    half = data.assign(w=(r.random(8000) < 0.5).astype(int), y=(r.random(8000) < 1 / (1 + np.exp(-x))).astype(int), e=0.5)
+    assert run(half, propensity="e")["notes"] == []
+    with pytest.raises(ValueError, match=r"^in part 1 of 10 of the rows by model A's score, .* Do columns 'w' and 'y' hold the treatment and the outcome, or"):
+        run(half.rename(columns={"w": "y", "y": "w"}), propensity="e")
 
 
 def test_a_constant_probability_that_is_a_little_off_leaves_the_gains_as_they_are():

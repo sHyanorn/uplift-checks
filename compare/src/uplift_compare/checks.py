@@ -60,14 +60,23 @@ def repeated(data, scores, w, e):
     return None, False
 
 
-def unlike(w, e, groups):
-    """Whether the number of treated rows lies at least UNLIKE from the sum of their probabilities `e`, and further than chance brings it once
-    in 1 / LEVEL files, by Bernstein's inequality for a sum of independent groups. A group's rows may have been treated in any way
-    together: the spread of their number is at most the sum of the rows' own."""
-    spread, size = np.bincount(groups, np.sqrt(e * (1 - e))), np.bincount(groups)
-    away = abs((w - e).sum())
-    return (away >= UNLIKE * min(e.sum(), (1 - e).sum())
-            and 2 * np.exp(-(away**2) / 2 / ((spread**2).sum() + size.max() * away / 3)) < LEVEL)
+def unlike(w, e, groups, cuts):
+    """The first rows whose number of treated ones lies at least UNLIKE from the sum of their probabilities `e`, and further than chance brings
+    any of those looked at once in 1 / LEVEL files: in words, with that number and that sum, or None. Looked at are all rows and each part of
+    each of the `cuts`, a dict of the part of each row by what they were cut. The chance is bounded by Bernstein's inequality for a sum of
+    independent groups. A group's rows may have been treated in any way together: the spread of their number is at most the sum of the
+    rows' own."""
+    looks = sum(int(part.max()) + 1 for part in cuts.values()) + 1
+    for by, part in ({"": np.zeros(len(w), dtype=np.int64)} | cuts).items():
+        for k in range(parts := int(part.max()) + 1):
+            rows = part == k
+            p, treated = e[rows], w[rows].sum()
+            spread, size = np.bincount(groups[rows], np.sqrt(p * (1 - p))), np.bincount(groups[rows])
+            away = abs(treated - p.sum())
+            if (away >= UNLIKE * min(p.sum(), (1 - p).sum())
+                    and 2 * np.exp(-(away**2) / 2 / ((spread**2).sum() + size.max() * away / 3)) < LEVEL / looks):
+                return f"in part {k + 1} of {parts} of the rows by {by}, the highest first, " if by else "", treated, p.sum()
+    return None
 
 
 def drifts(data, named, w, e, groups):

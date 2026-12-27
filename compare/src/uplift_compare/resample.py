@@ -327,21 +327,26 @@ def f_tail(f, d1, d2):
     return 1.0 if f <= 0 else 0.0 if f == math.inf else incomplete_beta(d2 / (d2 + d1 * f), d2 / 2, d1 / 2)
 
 
-def share_test(score, w, group, e=None):
-    """The treated share in each decile of the score, largest scores first, and the p-value of a test that they are equal, or
-    with `e` that in each decile the rows with their probabilities of treatment `e` were treated as often as these say.
-
-    A tie block falls in the decile of its middle row; deciles left empty by ties are dropped. Wald test of
-    equal shares whose covariance takes the resampling groups as independent units (cluster-robust), so that
-    the rows of a group may share their treatment, referred to Hotelling's F with the number of groups; NaN
-    when there are fewer groups than deciles."""
-    n = len(w)
+def deciles(score):
+    """The decile of each row by its score, largest scores first, from 0: a tie block falls in the decile of its middle row, and
+    deciles left empty by ties are dropped."""
+    n = len(score)
     order, ends = tie_blocks(score)
     first = np.r_[0, ends[:-1] + 1]
     decile = np.empty(n, dtype=np.int64)
     decile[order] = np.repeat(5 * (first + ends) // n, ends + 1 - first)
-    used = np.bincount(decile, minlength=10) > 0
-    decile, d = (np.cumsum(used) - 1)[decile], int(used.sum())
+    return (np.cumsum(np.bincount(decile, minlength=10) > 0) - 1)[decile]
+
+
+def share_test(score, w, group, e=None):
+    """The treated share in each decile of the score, largest scores first, and the p-value of a test that they are equal, or
+    with `e` that in each decile the rows with their probabilities of treatment `e` were treated as often as these say.
+
+    Wald test of equal shares whose covariance takes the resampling groups as independent units (cluster-robust), so that
+    the rows of a group may share their treatment, referred to Hotelling's F with the number of groups; NaN
+    when there are fewer groups than deciles."""
+    n, decile = len(w), deciles(score)
+    d = int(decile.max()) + 1
     rows = np.bincount(decile, minlength=d)
     shares = np.bincount(decile, weights=w, minlength=d) / rows
     groups = np.count_nonzero(np.bincount(group))

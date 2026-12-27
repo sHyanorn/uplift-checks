@@ -54,7 +54,7 @@ Often no share is shown to pay. Then run a larger test, or take the share with t
 
 ## How large the next test must be
 
-Add `--size 100000`. Each row then gets `MDD_sim at 100,000`, the difference that 80% of tests of 100,000 people with the same treated share find. Raise the size until this is no larger than the smallest difference worth acting on. The intervals shrink with the square root of the number of people, so to find half the difference you need four times the people. Do not plan for the one you measured, which is too high on average.
+Add `--size 100000`. Each row then gets `MDD_sim at 100,000`, the difference that 80% of tests of 100,000 people with the same treated share find. Raise the size until this is no larger than the smallest difference worth acting on. The intervals shrink with the square root of the number of people, so to find half the difference you need four times the people.
 
 Take more people if the outcome is a skewed amount, such as revenue. Of 12 rows in simulated tests planned for 80%, 11 were found in 75% to 88% of the cases, and one, on revenue, in 68% ([check](https://github.com/sHyanorn/uplift-checks/blob/main/compare/docs/reference.md#checks)).
 
@@ -120,9 +120,9 @@ The answer begins with `Check first`, to be done before you act on the rest, whe
 ## Limits
 
 - The intervals cover the sampling of the test rows and not retraining.
-- In 96 kinds of simulated tests, in 93 of which treating earned nothing on average, a table held a wrong verdict in at most 7.2% of the trials.
-- When few treated people buy, the table of the shares can say that a large share earns more than everybody when it does not. Where treating a person earned just what it cost, that table was wrong in 49.5% of the simulated tests with fewer than 10 treated people who bought, and in at most 5.6% of those with 100 or more. Before you leave people out, count the treated ones among them who bought: with fewer than 3, give the verdict no weight.
-- When the treatment changes how much the amounts spread but not their mean, verdicts on shares are wrong more often: in 6.7% to 23.8% of the trials.
+- In 96 kinds of simulated tests, in 93 of which treating earned nothing on average, a table held a wrong verdict in at most 6.7% of the trials.
+- A verdict on a share needs 3 treated people who bought among those whom the share and nobody or everybody treat differently. With fewer the row says `few`. The plan that the answer names stayed the same in all 65,575 simulated tests. Where the treatment worked, 60% to 99% of the right verdicts became `few` with fewer than 100 treated people who bought, and 1% with 200 to 499. With 10% treated and an effect on revenue, most did in tests of up to 20,000 people. Where treating a person earned just what it cost, the table of the shares was wrong in at most 7.4% of the tests, and in version 0.4.0, without this rule, in up to 36.5%.
+- When the treatment changes how much the amounts spread but not their mean, verdicts on shares are wrong more often: in 6.2% to 23.8% of the trials.
 - When a few rows hold most of the outcome's total, the values describe those rows. Look at the largest outcomes first.
 - The command does not see a treated share that differs by less than 10 points, or over weeks that the file lacks. If you know of one, name `--strata` or `--propensity`.
 - At 1,000,000 rows and two models under V3 it takes about 7 minutes in one process. Before you run several at once, set the environment variable `OPENBLAS_NUM_THREADS` to 1.

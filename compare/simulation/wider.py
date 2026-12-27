@@ -153,8 +153,10 @@ def draw(weights, count, y, rest, gain, w, e, groups, draws, seed, arm=False, co
         rows, size = rng.integers(0, len(w), BLOCK), rng.choice(np.abs(amount[has]), BLOCK)
         a = weights(rows)
         x, b = np.vstack([a * size, np.ones(BLOCK)]) * times[0][rows], np.vstack([a * size, size]) * times[0][rows]
-        extra = rng.poisson(rate * len(w) / BLOCK * e[rows], (draws, BLOCK)).astype(float)
-        sums[0] += extra @ np.hstack([x.T, x.T**2, (x[:-1] * x[-1:]).T, *([squares(b.T)] if arm else [])])
+        added = np.hstack([x.T, x.T**2, (x[:-1] * x[-1:]).T, *([squares(b.T)] if arm else [])])
+        for at in range(0, draws, HELD):
+            some = slice(at, min(at + HELD, draws))
+            sums[0][some] += rng.poisson(rate * len(w) / BLOCK * e[rows], (some.stop - at, BLOCK)) @ added
         n0 = (1 - left).sum()
         centre = stays * (1 / (n0 + rate * len(w)) - 1 / n0) + a @ size * rate * len(w) / BLOCK / (n0 + rate * len(w))
     (x1, n1, *_), (x0, n0, *_) = of_arm = [np.split(total, cuts, axis=1) for total in sums]

@@ -57,6 +57,38 @@ def test_the_expected_number_of_mixed_sets_takes_each_row_s_probability():
     assert s == {"rows": 5, "sets": 2, "mixed": 2, "expected": pytest.approx(0.5 + 1 - 0.9 * 0.8 * 0.2 - 0.1 * 0.2 * 0.8)}
 
 
+def test_probabilities_that_do_not_belong_to_the_treatments_stop_the_call():
+    """Columns the wrong way round and the probability of being left out: both gave an answer without a word."""
+    data = visits(people=4000, each=1).assign(e=0.5)
+    treated, bought = int(data["w"].sum()), int(data["y"].sum())
+    with pytest.raises(ValueError, match=rf"^treatment column 'w' has {bought} treated rows, and the probabilities in propensity column 'e' add up to "
+                                         r"2,000, further .* them\. Do columns 'w' and 'y' hold the treatment and the outcome, or the other way round\?"):
+        run(data.rename(columns={"w": "y", "y": "w"}), propensity="e")
+    assert treated > 1900 and run(data, propensity="e")["treated"] == treated
+    most = visits(people=4000, each=1, treated=0.9)
+    with pytest.raises(ValueError, match=r"up to 400, .*Is 'e' the probability of being treated, or that of being left out\?"):
+        run(most.assign(e=0.1), propensity="e")
+    assert run(most.assign(e=0.9), propensity="e")["notes"] == []
+
+
+def test_the_treated_rows_may_miss_their_sum_by_whole_groups():
+    """17 of 20 groups treated at one half is a chance of 1 in 400, but 1,700 of 2,000 rows are none."""
+    w, e, groups = np.repeat([1, 0], [1700, 300]), np.full(2000, 0.5), np.repeat(np.arange(20), 100)
+    assert checks.unlike(w, e, np.arange(2000)) and not checks.unlike(w, e, groups)
+
+
+@pytest.mark.parametrize("treated, given, stops", [(52_000, 0.5, False), (56_000, 0.5, True), (3_000, 0.1, True), (9_200, 0.1, False)])
+def test_a_treated_share_near_the_probability_runs_in_a_large_file(treated, given, stops):
+    w = np.arange(100_000) < treated
+    assert checks.unlike(w, np.full(len(w), given), np.arange(len(w))) == stops
+
+
+def test_a_constant_probability_that_is_a_little_off_leaves_the_gains_as_they_are():
+    data = visits(people=4000, each=1)
+    gains = [[pair["difference"] for pair in run(data.assign(e=e), propensity="e", top=[0.3, 0.6])["top"]["against"]["pairs"]] for e in (0.5, 0.53)]
+    assert gains[0] == pytest.approx(gains[1])
+
+
 def test_copies_are_a_note_and_rows_that_happen_to_be_equal_are_not():
     data = visits(3, 3000, 1)
     twice = pd.concat([data, data.iloc[:7]], ignore_index=True)

@@ -277,6 +277,14 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
         if stop:
             raise ValueError(f"{same}. If each row was treated on its own, give as the group a column with another label in every row")
         notes += [same] if same else []
+    swapped = f"Do columns {treatment!r} and {outcome!r} hold the treatment and the outcome, or the other way round? " if binary else ""
+    customers = "" if group else "Does one customer have several rows? Then name the column that holds the customer as the group (--group). "
+    if propensity is not None and checks.unlike(w, e, groups):
+        raise ValueError(f"treatment column {treatment!r} has {w.sum():,.0f} treated rows, and the probabilities in propensity column {propensity!r} "
+                         f"add up to {e.sum():,.0f}, further apart than chance brings them{''.join(f'; {text}' for text in uneven)}. {swapped}"
+                         f"Is {propensity!r} the probability of being treated, or that of being left out? {customers}Are all the people of the test "
+                         "in the file, treated or not? If everybody had the same probability, leave the propensity out. If it differed between "
+                         "weeks, campaigns or countries that were set before anybody was treated, name that column as the strata (--strata) instead")
     level = SHARE_LEVEL / len(names)
     for m in names if propensity is None else []:
         shares, p = resample.share_test(scores[m][0], w, groups, *([] if e is None else [e]))
@@ -288,8 +296,7 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
         if p < level:
             raise ValueError(f"the treated share differs between deciles of model {m}'s score (p = {p:.2g} < {level:.2g}): "
                              f"{', '.join(f'{x:.3f}' for x in shares)} from the highest scores to the lowest. "
-                             + ("" if group else "Does one customer have several rows? Then name the column that holds the customer as the group "
-                                "(--group). ")
+                             + swapped + customers
                              + "Did the share differ between weeks, campaigns or countries that were set before anybody was treated? Then name "
                              + ("that column" if strata is None else f"a column that joins it with {strata!r}")
                              + f" as the strata (--strata){''.join(f'; {text}' for text in uneven)}. If none of this holds, it can be chance, "

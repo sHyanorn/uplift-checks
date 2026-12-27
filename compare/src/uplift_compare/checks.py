@@ -1,5 +1,5 @@
-"""Checks of a file's rows before its models are compared: rows that belong to one customer, rows that repeat others, and a treated share
-that differs between the parts of the test (DECISIONS.md D033 and D036)."""
+"""Checks of a file's rows before its models are compared: rows that belong to one customer, rows that repeat others, a treated share that
+differs between the parts of the test, and probabilities that do not belong to the treatments (DECISIONS.md D033, D036 and D040)."""
 
 import numpy as np
 import pandas as pd
@@ -7,10 +7,11 @@ import pandas as pd
 from .draws import alike
 from .resample import f_tail
 
-LEVEL = 1e-6  # the chance at which rows treated one by one look like rows of one customer, or a constant treated share like one that drifts
+LEVEL = 1e-6  # the chance at which a check speaks although the rows are as they should be
 CUSTOMERS = 0.1  # the part of the rows that have another row's scores from which on the call stops
 DRIFT = 0.1  # the smallest range of treated shares between the values of a column that is named
 VALUES, ROWS = range(3, 101), 100  # how many values a column of parts has, and the rows of a value from which on its share counts
+UNLIKE = 0.1  # how far the treated rows are from the sum of their probabilities, as a part of the smaller arm's sum, when the call stops
 EXPECTED = 5  # the treated and the control people expected in a part from which on its share counts
 
 
@@ -57,6 +58,16 @@ def repeated(data, scores, w, e):
         return (f"{copies:,} row{' repeats' if copies == 1 else 's repeat'} an earlier row in every column. If they are copies, delete them, as each "
                 "counts as another person"), False
     return None, False
+
+
+def unlike(w, e, groups):
+    """Whether the number of treated rows lies at least UNLIKE from the sum of their probabilities `e`, and further than chance brings it once
+    in 1 / LEVEL files, by Bernstein's inequality for a sum of independent groups. A group's rows may have been treated in any way
+    together: the spread of their number is at most the sum of the rows' own."""
+    spread, size = np.bincount(groups, np.sqrt(e * (1 - e))), np.bincount(groups)
+    away = abs((w - e).sum())
+    return (away >= UNLIKE * min(e.sum(), (1 - e).sum())
+            and 2 * np.exp(-(away**2) / 2 / ((spread**2).sum() + size.max() * away / 3)) < LEVEL)
 
 
 def drifts(data, named, w, e, groups):

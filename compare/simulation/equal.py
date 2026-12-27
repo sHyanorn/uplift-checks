@@ -1,4 +1,4 @@
-"""How often version 0.5.0 gives a wrong verdict where treating a person earns exactly what it costs (DECISIONS.md D044). It judges nothing.
+"""How often a verdict is wrong where treating a person earns exactly what it costs (DECISIONS.md D044). It judges nothing.
 
     python simulation/equal.py run TRIALS.jsonl   # appends the trials not yet in the file, and logs to TRIALS.log
     python simulation/equal.py summary TRIALS.jsonl RECORD.json

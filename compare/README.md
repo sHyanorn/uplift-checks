@@ -1,6 +1,6 @@
 # uplift-compare
 
-Says from one randomised test which of several uplift models ranks people better, how many people to treat at a given cost, and what a larger test would find. It is for teams that score customers for a coupon, an email or a call. It reads a CSV file with the treatment, the outcome and each model's scores.
+Says from one randomised test which of several uplift models ranks people better, how many people to treat at a given cost, and what a larger test would find. It is for teams that score customers for a coupon, an email or a call.
 
 Install it with `pip install uplift-compare` and try it on an example:
 
@@ -50,13 +50,11 @@ A            0.5       39.9   26.3  53.4      a > b          32.3   19.2  45.2  
 
 Treat the share that the answer names: of those that are `a > b` against nobody, the one with the largest estimate. If the rows show that everybody earns more, it says to treat everybody ([every case](https://github.com/sHyanorn/uplift-checks/blob/main/compare/docs/reference.md#the-answer)).
 
-If the answer begins with `Check first`, do that before you act on the lines below it.
-
-Often no share is shown to pay. Then run a larger test, or take the share with the largest estimate. From 3,000 people on, the answer says what that came to in simulated tests of about your size and as undecided. With 3,000 people it earned 63% to 86% of the best plan's gain where the treatment worked. It lost up to 38% of the cost of treating everybody where the treatment did nothing, and up to 85% where it did harm. With 20,000 people it earned 77% to 91%, and lost up to 23% where the treatment did nothing.
+Often no share is shown to pay. Then run a larger test, or take the share with the largest estimate. From 3,000 people on, the answer says what that came to in simulated tests of about your size and as undecided. With 3,000 people it earned 63% to 86% of the best plan's gain where the treatment worked, and lost up to 38% of the cost of treating everybody where it did nothing and up to 85% where it did harm.
 
 ## How large the next test must be
 
-Add `--size 100000`. Each row then gets `MDD_sim at 100,000`, the difference that 80% of tests of 100,000 people with the same treated share find. Raise the size until this is no larger than the smallest difference worth acting on. The intervals shrink with the square root of the number of people, so to find half the difference you need four times the people. Do not plan for the one you measured: the largest of many estimates is too high on average.
+Add `--size 100000`. Each row then gets `MDD_sim at 100,000`, the difference that 80% of tests of 100,000 people with the same treated share find. Raise the size until this is no larger than the smallest difference worth acting on. The intervals shrink with the square root of the number of people, so to find half the difference you need four times the people. Do not plan for the one you measured, which is too high on average.
 
 Take more people if the outcome is a skewed amount, such as revenue. Of 12 rows in simulated tests planned for 80%, 11 were found in 75% to 88% of the cases, and one, on revenue, in 68% ([check](https://github.com/sHyanorn/uplift-checks/blob/main/compare/docs/reference.md#checks)).
 
@@ -97,7 +95,7 @@ Then compare the two:
 uplift-compare scores.csv --treatment w --outcome y --model T=t0,t1 --model S=s0,s1 --primary V3 --top 0.1 --top 0.3 --top 0.5 --top 0.7 --top 0.9 --cost 0.1
 ```
 
-The scores must come from people the models have not seen, as a model also learns the chance in the outcomes it was trained on and so looks better on those people than it is. If a customer has several rows, keep all of them in one half.
+The scores must come from people the models have not seen, as a model looks better than it is on those it was trained on. Keep all rows of a customer in one half.
 
 ## Your file
 
@@ -109,13 +107,13 @@ A header row and one row per person:
 | `--outcome` | 0 or 1, or [any number](https://github.com/sHyanorn/uplift-checks/blob/main/compare/docs/reference.md#real-valued-outcomes), such as spend, in every row |
 | `--model NAME=COL[,COL...]` | the model's scores, larger for those to treat first, in one column per training seed. A verdict needs the same sign in all of them |
 | `--group` | the customer, when one has several rows. Leaving it out more than doubled the wrong verdicts in simulated tests |
-| `--strata` | the week, campaign or country, set before anybody was treated, when each had a treated share of its own. If both the week and the country had one, join them into one column. Without it, a verdict on a share was wrong in up to 56.3% of such simulated tests |
+| `--strata` | the week, campaign or country, set before anybody was treated, when each had a treated share of its own. Without it, a verdict on a share was wrong in up to 56.3% of such simulated tests |
 | `--propensity` | each person's probability of treatment, when neither of these gives it |
 | `--mu0`, `--mu1` | optional: the outcome predicted without and with treatment by models fitted on other data, which can narrow the intervals of `--top` |
 
 The command stops when rows with the same scores were treated alike, as those of one customer are, and when the treated share follows a score. Chance alone does the second in about 1 of 200 sound files: if you know the probability with which each person was treated, give it in a column as `--propensity`. It then stops when those probabilities do not fit the people who were treated, as they mostly do not when the treatment and the outcome are the wrong way round.
 
-The answer begins with `Check first` when some rows repeat others, and when the treated share differs by 10 points or more between the values of a column, such as the week. In the second case it calls each verdict in doubt. If that column was set before anybody was treated, name it as `--strata`. If it was filled in later, such as the number of orders, ignore the line: as `--strata` it can make the verdicts wrong.
+The answer begins with `Check first`, to be done before you act on the rest, when some rows repeat others, and when the treated share differs by 10 points or more between the values of a column, such as the week. In the second case it calls each verdict in doubt. If that column was set before anybody was treated, name it as `--strata`. If it was filled in later, such as the number of orders, ignore the line: as `--strata` it can make the verdicts wrong.
 
 `--primary` names the statistic, one of [eight versions](https://github.com/sHyanorn/uplift-checks/blob/main/compare/docs/reference.md#versions). Choose it before you see the results: if you look at all eight and pick one, you find more differences that are only chance. If no version was named before the run, read V3.
 
@@ -126,8 +124,8 @@ The answer begins with `Check first` when some rows repeat others, and when the 
 - When few treated people buy, the table of the shares can say that a large share earns more than everybody when it does not. Where treating a person earned just what it cost, that table was wrong in 49.5% of the simulated tests with fewer than 10 treated people who bought, and in at most 5.6% of those with 100 or more. Before you leave people out, count the treated ones among them who bought: with fewer than 3, give the verdict no weight.
 - When the treatment changes how much the amounts spread but not their mean, verdicts on shares are wrong more often: in 6.7% to 23.8% of the trials.
 - When a few rows hold most of the outcome's total, the values describe those rows. Look at the largest outcomes first.
-- The command does not see a treated share that differs by less than 10 points, or over weeks that the file lacks. If you know of such a difference, name `--strata` or `--propensity`: without it, verdicts on shares can be wrong.
-- At 1,000,000 rows and two models under V3 it takes about 7 minutes in one process. When you run several at once, set the environment variable `OPENBLAS_NUM_THREADS` to 1, or they slow each other down.
+- The command does not see a treated share that differs by less than 10 points, or over weeks that the file lacks. If you know of one, name `--strata` or `--propensity`.
+- At 1,000,000 rows and two models under V3 it takes about 7 minutes in one process. Before you run several at once, set the environment variable `OPENBLAS_NUM_THREADS` to 1.
 
 ## More
 

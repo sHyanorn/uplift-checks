@@ -279,7 +279,6 @@ def test_the_answer_s_prices_are_those_of_its_record():
     assert answer.SIMULATED[20_000] == (*(round(x, 2) for x in (*earned, lost)), None)
     by = lambda world, key: [100 * c[key] for c in sorted(cells, key=lambda c: c["treated"]) if c["world"] == world]
     every = [f(c[largest] for c in none) for f in (min, max)]
-    gives(paragraph(SHARES, "Often no share").split("With 20,000 people")[1], [100 * x for x in (*earned, lost)], PERCENT)
     assert " of 20,000 people" in paragraph(CHECKS, "- The answer")
     worst = [100 * max(c[key] for c in cells) for key in ("wrong verdict, shares", "wrong verdict, V3", "wrong advice")]
     gives(paragraph(CHECKS, "- The answer").replace("10%, 50% and 90% treated", ""),
@@ -297,8 +296,8 @@ def test_the_prices_of_the_smaller_tests_are_those_of_their_record():
     # what a test between two sizes gets is not better than what the larger one would
     assert all(a[0] < b[0] and a[2] > b[2] for a, b in itertools.pairwise(answer.SIMULATED.values()))
     small = [100 * x for x in (*sizes[3000]["earned"], sizes[3000]["lost"], sizes[3000]["lost by harm"])]
-    gives(paragraph(SHARES, "Often no share").split("With 3,000 people")[1].split("With 20,000 people")[0], small, PERCENT)
-    gives(paragraph((ROOT / "CHANGELOG.md").read_text("utf-8"), "- **The answer says more"), small, PERCENT)
+    gives(paragraph(SHARES, "Often no share").split("With 3,000 people")[1], small, PERCENT)
+    gives(paragraph(CHANGES, "- **Read the answer").split("With 3,000 people")[1], small, PERCENT)
 
     said, table = re.search(r"- The largest estimate in smaller tests.*?Treating everybody \|\n.*?\n(.*?)\n\n", CHECKS, re.DOTALL).group(0, 1)
     unsaid = lambda n, kind, key: [100 * c["where the test does not say"][key] for c in of["cells"] if c["rows"] == n and c["world"].endswith(kind)]
@@ -329,6 +328,16 @@ def test_the_verdicts_with_few_treated_buyers_are_wrong_as_often_as_in_their_rec
     said = paragraph(LIMITS, "- When few treated people buy")
     gives(said, [classes[0], max(x for low, x in classes.items() if low >= 100)], PERCENT)
     assert "with fewer than 3, give the verdict no weight" in said and seen["beyond it with the rule"] == new["beyond it with the rule"] == []
+
+
+def test_the_earlier_versions_are_wrong_as_often_as_said():
+    """And version 0.4.0 as often as the package at d24a011 on the same tests, those of equal.jsonl."""
+    older = {v: [c["wrong"] for c in x["cells"]] for v, x in record("simulation/older.json").items()}
+    seen = {tuple(r["job"]): r for r in map(json.loads, (ROOT / "simulation/equal.jsonl").read_text().splitlines()[1:])}
+    cells = [c["cell"] for c in record("simulation/older.json")["0.4.0"]["cells"]]
+    assert older["0.4.0"] == [sum(bool(seen[i, t].get("wrong", {}).get("against")) for t in range(200)) / 200 for i in cells]
+    entry = (ROOT.parent / "DECISIONS.md").read_text("utf-8").split("## D046 ")[1]
+    gives(paragraph(entry, "- Rationale").split("the table was wrong in")[1], [100 * x for x in (*older["0.4.0"], *older["0.3.0"]) if x], r"(\d+\.\d)%")
 
 
 def test_the_estimate_of_a_named_share_runs_as_high_as_in_its_record():

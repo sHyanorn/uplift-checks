@@ -2,7 +2,7 @@
 command (D046).
 
     python simulation/buyers.py count simulation/equal.jsonl RECORD.json    # draws the tests of equal.py again from their seeds
-    python simulation/buyers.py run simulation/buyers.jsonl                 # equal.py on new seeds, with the package of version 0.5.0
+    python simulation/buyers.py run simulation/buyers.jsonl                 # equal.py on new seeds, with the package at d24a011
     python simulation/buyers.py count simulation/buyers.jsonl RECORD.json
     python simulation/buyers.py run simulation/rule.jsonl                   # again on new seeds, with the rule in the package
     python simulation/buyers.py count simulation/rule.jsonl RECORD.json

@@ -72,12 +72,13 @@ def test_probabilities_that_do_not_belong_to_the_treatments_stop_the_call():
 
 
 def test_the_treated_rows_may_miss_their_sum_by_whole_groups():
-    """17 of 20 groups treated at one half is a chance of 1 in 400, but 1,700 of 2,000 rows are none."""
-    w, e, groups = np.repeat([1, 0], [1700, 300]), np.full(2000, 0.5), np.repeat(np.arange(20), 100)
+    """130 of 200 groups treated at one half come by chance about once in 40,000 files, 1,300 of 2,000 rows never."""
+    w, e, groups = np.repeat([1, 0], [1300, 700]), np.full(2000, 0.5), np.repeat(np.arange(200), 10)
     assert checks.unlike(w, e, np.arange(2000)) and not checks.unlike(w, e, groups)
 
 
-@pytest.mark.parametrize("treated, given, stops", [(52_000, 0.5, False), (56_000, 0.5, True), (3_000, 0.1, True), (9_200, 0.1, False)])
+@pytest.mark.parametrize("treated, given, stops", [(52_000, 0.5, False), (56_000, 0.5, True), (3_000, 0.1, True), (9_200, 0.1, False),
+                                                   (13, 3e-5, False)])
 def test_a_treated_share_near_the_probability_runs_in_a_large_file(treated, given, stops):
     w = np.arange(100_000) < treated
     assert checks.unlike(w, np.full(len(w), given), np.arange(len(w))) == stops

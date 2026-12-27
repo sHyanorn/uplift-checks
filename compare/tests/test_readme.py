@@ -266,7 +266,7 @@ def test_the_check_of_the_intervals_gives_the_numbers_of_its_record():
     shapes = [share(c, t) for c in weak for t in ("against", "models")]
     gives(paragraph(CHECKS, "- A known weakness, amounts"), shapes, PERCENT)
     ruled = [share(reached.get(c["cell"], c), "against") for c in weak]
-    gives(paragraph(LIMITS, "- When the treatment changes"), [min(ruled), max(ruled)], PERCENT)
+    gives(paragraph(LIMITS, "- **With a revenue").split("Where the treatment changes")[1], [min(ruled), max(ruled)], PERCENT)
     entry = paragraph(CHECKS, "- The cells of the entry on wrong verdicts").replace("at 90% treated", "")
     most = next(c for c in judged if world(c) == wrong[-1][2])
     alone = [reached[c["cell"]] | {"few": record("simulation/reach.json")["draws"]["reached"][str(c["cell"])]} for c in covered if c["cell"] in reached]
@@ -310,7 +310,6 @@ def test_the_prices_of_the_smaller_tests_are_those_of_their_record():
     # what a test between two sizes gets is not better than what the larger one would
     assert all(a[0] < b[0] and a[2] > b[2] for a, b in itertools.pairwise(answer.SIMULATED.values()))
     small = [100 * x for x in (*sizes[3000]["earned"], sizes[3000]["lost"], sizes[3000]["lost by harm"])]
-    gives(paragraph(SHARES, "Often no share").split("With 3,000 people")[1], small, PERCENT)
     gives(paragraph(CHANGES, "- **Read the answer").split("With 3,000 people")[1], small, PERCENT)
 
     said, table = re.search(r"- The largest estimate in smaller tests.*?Treating everybody \|\n.*?\n(.*?)\n\n", CHECKS, re.DOTALL).group(0, 1)
@@ -342,13 +341,15 @@ def test_the_rule_on_treated_buyers_takes_and_leaves_as_many_verdicts_as_in_its_
     lost, none = ([100 * c["lost"] for c in right["cells"] if (c["world"], c["treated"]) == (f"revenue, {world}", 0.1)] for world in ("effect", "no effect"))
     part = {(c["world"], c["treated who bought from"]): 100 * (1 - c["right verdicts"][1] / c["right verdicts"][0]) for c in taken["classes"]}
     few = [x for (world, low), x in part.items() if world == "effect" and low < 100]
-    said, old = paragraph(LIMITS, "- A verdict on a share needs 3"), max(c["wrong"] for c in record("simulation/older.json")["0.4.0"]["cells"])
-    gives(said.replace("With 10% treated", ""), [min(few), max(few), part["effect", 100], part["effect", 200], max(wrong), 100 * old], PERCENT)
+    said = paragraph(LIMITS, "- A verdict on a share needs 3")
+    treated = {c["cell"]: c["treated who bought"] for c in rule["cells"]}  # with 90% treated, and beside them the control people who bought
+    rises = [100 * (treated[c["cell"]] / 9 / c["bought in the smaller arm"][1] - 1) for c in record("simulation/equal.json")["cells"] if c["cell"] in (14, 17)]
+    gives(said.replace("With 10% treated", ""), [min(few), max(few), part["effect", 100], part["effect", 200], *rises, max(wrong)], PERCENT)
     assert "most did in tests of up to 20,000 people" in said and min(lost) > 50
     words = taken["words"]
     assert f"in all {words['tests']:,} simulated tests" in said and words["another plan"] == 0
 
-    gives(paragraph(CHECKS, "- A verdict on a share with few"), [min(wrong), max(wrong), min(without), max(without)], PERCENT)
+    gives(paragraph(CHECKS, "- A verdict on a share with few"), [*rises, min(wrong), max(wrong), min(without), max(without)], PERCENT)
     entry = paragraph(CHECKS, "- What that rule takes")
     gives(entry.replace("With 10% treated", ""), lost + none, PERCENT)
     assert f"in {len(right['beyond it'])} of the {right['judged']} cells" in entry and f"in all {words['tests']:,} tests" in entry
@@ -359,13 +360,45 @@ def test_the_rule_on_treated_buyers_takes_and_leaves_as_many_verdicts_as_in_its_
     gives(" ".join(x for row in rows for x in row[2:]), [part[world, low] for low in lows for world in ("effect", "no effect", "harm")], PERCENT)
 
 
+def test_the_verdicts_where_many_more_people_buy_are_wrong_as_often_as_in_their_record():
+    cells = record("simulation/rise.json")["cells"]
+    wrong = lambda c: [100 * x for x in reversed(c["wrong without the rule and with it"])]  # with it and without
+    said, entry = paragraph(LIMITS, "- **With a revenue").split("Where the treatment changes")[0], CHECKS.split("- Verdicts on a share where")[1].split("\n- ")[0]
+    many = {rows: [wrong(c)[0] for c in cells if (c["rows"], c["treated"], c["bought without treatment"]) == (rows, 0.5, 0.03) and c["times"] >= 2] for rows in (6000, 20_000)}
+    plans = max(100 * (c["says"][1]["share"] + c["says"][1]["everybody"]) for c in cells)
+    numbers = [x for of in many.values() for x in (min(of), max(of))]
+    gives(said.split("the table of the shares")[1], [*numbers, plans], PERCENT)
+    most = max(cells, key=wrong)
+    assert (most["rows"], most["treated"], 3 * most["times"], most["spread"]) == (6000, 0.5, 9, 1.5) and len({f"{x:.1f}" for x in wrong(most)}) == 1
+    gives(paragraph(CHANGES, "- **Running it again").split("its table")[1], wrong(most)[:1], PERCENT)
+
+    def side(c, against, sign):
+        """The part of the wrong verdicts of a cell that say so of a share, each counted once in a test."""
+        of = c["tests with a wrong verdict, by verdict"]
+        return 100 * sum(v[4] for v in of if v[0] == "a share" and (v[1], v[3]) == (against, sign)) / sum(v[4] for v in of)
+
+    sides = [[side(c, *kind) for c in cells] for kind in (("everybody", 1), ("nobody", -1))]
+    tables = [[100 * c[f"wrong, {name}"] for c in cells] for name in ("models", "V3")]
+    gives(entry.split("Of the wrong verdicts")[1], [f(of) for of in (*sides, *tables) for f in (min, max)] + [plans], PERCENT)
+    rows = [[x.strip() for x in line.split("|")[1:-1]] for line in entry.splitlines() if "%" in line and "|" in line]
+    rate = lambda c, times: f"{100 * c['bought without treatment'] * times:.4g}%"
+    assert rows == [[f"{c['rows']:,}", f"{c['treated']:.0%}", f"{rate(c, 1)} to {rate(c, c['times'])}", str(c["spread"]), *(f"{x:.1f}%" for x in wrong(c))] for c in cells]
+    assert f"in each of {len(cells)} cells" in entry and all(f"{np.sqrt(np.expm1(c['spread'] ** 2)):.1f}" in entry.split("\n")[0] for c in cells)
+
+
 def test_the_earlier_versions_are_wrong_as_often_as_said():
-    """And version 0.4.0 as often as the package at d24a011 on the same tests, those of equal.jsonl."""
+    """And version 0.4.0 as often as the package at d24a011 on the same tests, those of equal.jsonl, and as this one with the rule and without it on
+    those of rise.jsonl."""
     older = {v: [c["wrong"] for c in x["cells"]] for v, x in record("simulation/older.json").items()}
     seen = {tuple(r["job"]): r for r in map(json.loads, (ROOT / "simulation/equal.jsonl").read_text().splitlines()[1:])}
     cells = [c["cell"] for c in record("simulation/older.json")["0.4.0"]["cells"]]
     assert older["0.4.0"] == [sum(bool(seen[i, t].get("wrong", {}).get("against")) for t in range(200)) / 200 for i in cells]
-    entry = (ROOT.parent / "DECISIONS.md").read_text("utf-8").split("## D046 ")[1]
+    again = record("simulation/older-rise.json")["0.4.0"]["cells"]
+    tests = [r.get("against", []) for r in map(json.loads, (ROOT / "simulation/rise.jsonl").read_text().splitlines()[1:]) if r["job"][0] == 8 and r["job"][1] < 200]
+    assert [again[0]["wrong"]] * 2 == [sum(any(v[4] >= least for v in of) for of in tests) / 200 for least in (0, 3)] and len(tests) == 200
+    decisions = (ROOT.parent / "DECISIONS.md").read_text("utf-8")
+    gives(decisions.split("  - Version 0.4.0 on the first 200")[1].split("\n")[0].split("was wrong in")[1], [100 * again[0]["wrong"]], PERCENT)
+    entry = decisions.split("## D046 ")[1].split("\n## ")[0]
     gives(paragraph(entry, "- Rationale").split("the table was wrong in")[1], [100 * x for x in (*older["0.4.0"], *older["0.3.0"]) if x], r"(\d+\.\d)%")
     gives(paragraph(CHANGES, "- **Run your file again"), [100 * f(older[v]) for v, f in (("0.4.0", min), ("0.4.0", max), ("0.3.0", max))], PERCENT)
 

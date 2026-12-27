@@ -80,9 +80,11 @@ def cell(i, records):
 
 
 def summary(out, *paths):
-    made, records = zip(*(runs.summarised(path, jobs(path)) for path in paths))
-    cells = [cell(i, [r for of in records for r in of if r["job"][0] == i]) for path in paths for i in FILES[Path(path).stem]]
-    runs.write(out, {"made": made, "cells": cells})
+    """The cells whose trials are all in the files, and the numbers of the others."""
+    made, done = zip(*map(runs.read, paths))
+    records = {i: [r for job, r in of.items() if job[0] == i] for path, of in zip(paths, done) for i in FILES[Path(path).stem]}
+    cells = [cell(i, of) for i, of in records.items() if len(of) == TRIALS]
+    runs.write(out, {"made": made, "cells not run": [i for i, of in records.items() if len(of) < TRIALS], "cells": cells})
     for c in cells:
         print(json.dumps(c))
 

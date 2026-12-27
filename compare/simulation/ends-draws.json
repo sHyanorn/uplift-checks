@@ -1,5 +1,0 @@
-{"made": {"package": "1b3def9571c5b2b3cf78222a7497a57ef6a9a6d0", "script": "d2c6ec59c00af73921c93126382c1fe56e0fb5f6", "numpy": "2.5.5", "pandas": "3.1.2", "python": "3.14.6", "uplift-compare": "0.5.0"}, "wrong, right, missed": [
-{"cell": "D047 1", "world": [6000, 0.5, 0.03, 2, 1.1], "trials": 400, "1000": {"today": [52, 0, 52], "twenty of the arm": [20, 0, 20]}, "10000": {"today": [52, 0, 52], "twenty of the arm": [19, 0, 19]}}, 
-{"cell": "D044 3", "world": [3000, "revenue", 0.1], "trials": 400, "1000": {"today": [165, 0, 165], "twenty of the arm": [21, 0, 21]}, "10000": {"today": [167, 0, 167], "twenty of the arm": [21, 0, 21]}}, 
-{"cell": "D029 17", "world": ["amount", false, 0.9, "shares", 30000], "trials": 400, "1000": {"today": [21, 0, 21], "twenty of the arm": [20, 0, 20]}, "10000": {"today": [21, 0, 21], "twenty of the arm": [20, 0, 20]}}, 
-{"cell": "D046 28", "world": [6000, "revenue, no effect", 0.5], "trials": 400, "1000": {"today": [2, 349, 19], "twenty of the arm": [0, 185, 12]}, "10000": {"today": [2, 344, 20], "twenty of the arm": [0, 190, 11]}}]}

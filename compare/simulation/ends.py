@@ -360,7 +360,7 @@ def whole(path):
     cell back to nothing; one cell has such tests."""
     made, lines = read(path)
     again = read(Path(__file__).with_name("ends-again.jsonl"))[1]
-    return made, {cell: again.get(cell, line) for cell, line in lines.items()}
+    return made, {cell: line | {COUNTS: {label: again.get(cell, line)[COUNTS][label] for label in line[COUNTS]}} for cell, line in lines.items()}
 
 
 def more_draws(out):

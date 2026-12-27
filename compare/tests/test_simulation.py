@@ -551,20 +551,21 @@ def test_the_verdicts_are_counted_on_the_tests_that_gave_them(monkeypatch):
 
 
 def test_the_rule_takes_the_verdicts_that_the_command_takes(monkeypatch):
-    """right.py takes them from a run without the rule. On tests of 3,000 people with an effect on revenue and 10% treated, where it takes
-    some, the words and the verdicts are those of a run with it."""
+    """right.py takes them from a run without the rule. On tests of 3,000 people with 10% treated, where it takes some, the words and the verdicts
+    are those of a run with it. In the last test three verdicts rest on 3 treated people each, and the rule changes the words."""
     sizes(monkeypatch)
     module, taken = script("right"), 0
-    cell = module.CELLS.index((3000, "revenue, effect", 0.1))
     monkeypatch.setattr(module.sizes, "REPLICATES", 20)
-    for t in range(8):
-        found = module.trial((cell, t))
+    for name, t in (*(("revenue, effect", t) for t in range(8)), ("visit, harm", 18)):
+        cell = module.CELLS.index((3000, name, 0.1))
+        found, seed = module.trial((cell, t)), module.sizes.SEED + 10_000 * cell + t
         monkeypatch.setattr(module.draws, "TREATED", module.LEAST)
-        out = compare(module.answers.test("revenue, effect", 0.1, module.sizes.SEED + 10_000 * cell + t, 3000), "w", "y", {m: m for m in module.treat.MODELS},
-                      replicates=20, seed=module.sizes.SEED + 10_000 * cell + t, primary="V3", top=module.treat.SHARES, cost=0.2)
+        out = compare(module.answers.test(name, 0.1, seed, 3000), "w", "y", {m: m for m in module.treat.MODELS}, replicates=20, seed=seed,
+                      primary="V3", top=module.treat.SHARES, cost=module.treat.WORLDS[name][2])
         assert (found["says"][1], found["plan"][1]) == module.words(out)
         assert found["right"][1] + found["wrong"][1] == sum(p["separated"] != 0 for p in out["top"]["against"]["pairs"])
         taken += found["right"][0] + found["wrong"][0] - found["right"][1] - found["wrong"][1]
+    assert found["says"] == ["nobody", "open"]
     assert taken > 3 and module.LEAST == module.draws.TREATED == 3
 
 

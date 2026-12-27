@@ -316,6 +316,13 @@ def test_the_prices_of_the_smaller_tests_are_those_of_their_record():
         assert outcome == "visit" or n == 10_000 or max(part("the answer with the largest estimate")) < 100 * cells[0]["everybody"] / cells[0]["best plan"]
 
 
+def test_the_costs_taken_off_the_outcome_are_wrong_as_often_as_in_their_record():
+    rare = [c for c in record("simulation/own.json")["cells"] if c["test"] == "rare"]
+    said = paragraph(section(REFERENCE, "Output"), "Do not take a cost")
+    gives(said, [100 * c[way]["against"] for way in ("wrong with the cost in the outcome", "wrong with a number") for c in rare], PERCENT)
+    assert [f"{c['rows']:,}" for c in rare] == re.findall(r"of (?:those of )?(\d,\d+)", said)
+
+
 def test_the_estimate_of_a_named_share_runs_as_high_as_in_its_record():
     cells = record("simulation/named.json")["cells"]
     high, held = ([c[key] for c in cells] for key in ("estimate over true gain", "intervals that hold the true gain"))

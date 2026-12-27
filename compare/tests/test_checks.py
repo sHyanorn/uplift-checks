@@ -244,13 +244,3 @@ def test_a_customer_in_several_weeks_needs_the_week_of_its_treatment():
 def test_columns_that_cannot_be_compared_are_left_out():
     data = example(rows=1000)[["w", "y", "a0", "b0"]].rename(columns={"a0": "a", "b0": "b"})
     assert run(data.assign(seen=[[k] for k in range(1000)]))["notes"] == []
-
-
-def test_a_cost_for_each_person_leaves_the_checks_to_the_outcome_as_it_is():
-    """The columns the wrong way round are asked for as with a number, and the cost, which the treatment set, is not named as a column to check."""
-    d = example(rows=6000, seed=2)
-    d["own"] = d["w"] * d["y"] * np.random.default_rng(0).choice([0.1, 0.2, 0.3], len(d))
-    models, options = {"A": "a0", "C": "c0"}, {"replicates": 20, "top": [0.5]}
-    with pytest.raises(ValueError, match="Do columns 'y' and 'w' hold the treatment and the outcome, or the other way round"):
-        compare(d, "y", "w", models, cost="own", **options)
-    assert compare(d, "w", "y", models, cost="own", **options)["notes"] == [] and "'own'" in compare(d, "w", "y", models, **options)["notes"][0]

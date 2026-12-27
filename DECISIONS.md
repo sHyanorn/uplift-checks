@@ -598,7 +598,7 @@ Decisions about the code outside the registration. Changes to the registered stu
   - Over all tests with an effect, a reader who takes the largest estimate where the answer does not say earned 63% to 93% of the best plan's gain, and one who treats only what the test shows to pay 0% to 90%. The reference has both by size and outcome.
   - With revenue treating everybody earns 78% of the best plan's gain, and in tests of 3,000 and 6,000 people the largest estimate earned no more than that on average in any cell. In all worlds of this check with an effect everybody pays, so nothing here says what the largest estimate earns where only a share does.
 
-## D043 `--cost` takes a number, or a column of what each treated person cost
+## D043 `--cost` takes a number, or a column of what each treated person cost (taken out: the check did not meet its rule, and it takes a number)
 - Date: 2026-12-27, committed with the script before the run of `compare/simulation/own.py`
 - Decision: `--cost` takes a number or the name of a column. The column holds what each treated person in fact cost, known beforehand, such as a shipment, or arising from use, such as a redeemed coupon. The cells of the control people are not read. A word that reads as a number is a number, and the command stops if a column has that name. An empty or negative cost of a treated person stops it too.
 - Definition: the value of a model's top share `s` is the mean over all people of what treating the people in it earns less what treating them costs. The share stays one of the people, whatever part of the money they take. With `c_i` the cost of a treated person and `m` the mean of these, each counted `1 / e_i` times where the probabilities of treatment differ, the command takes `c_i - m` off the outcome of each treated person and then `m` as `--cost`, in the values, the standard errors and the new draws. A column of one number so gives the results of that number, to within rounding. Everybody is worth the difference of the two arms' means less `m`.
@@ -635,6 +635,9 @@ Decisions about the code outside the registration. Changes to the registered stu
 
   - Where the cost follows the score, the intervals miss as often without it. The column adds nothing there, and the weakness is that of the intervals where the treatment has an effect and few people in the smaller arm buy.
   - With the coupon the costs make the difference. Most of these verdicts, in 65 trials, said that everybody earns more than the top 50%: 115 control people lie below that cut, few of whom buy. Such a row is not `few`, as treated people buy there. A rule on `few` that looks at the costs too would withhold no more verdicts, so it does not help.
+- Taken out (2026-12-27): the option is not in version 0.6.0, and `--cost` takes a number as before. Its code and tests are at 9d64e8a, with which `own.py` and `beside.py` run. To pass, the first three cells would need a wider line, set after the numbers were seen.
+  - Another form was tried and not checked: the median of the costs in place of their mean, so that people who cost nothing keep their outcome where few cost anything. In 500 trials of four cells with a coupon and 2,300 people, whose seeds had been seen and whose script is not in the repository, the table of the shares was wrong in 8.2% where it was 10.0% with the mean (purchase, 90% treated), 1.8% for 5.4% (purchase, 10%), 5.0% for 4.4% (purchase, 50%) and 5.0% for 5.0% (amount, 90%).
+  - The reference says to give the mean cost, and what goes wrong when the costs are taken off the outcome before.
 
 ## D044 How often a verdict is wrong where treating a person earns exactly what it costs
 - Date: 2026-12-27, committed with the script before the run of `compare/simulation/equal.py`

@@ -32,8 +32,9 @@ class Placed:
         self.before[order], self.size[order] = (np.repeat(x, ends + 1 - first) for x in (first, ends + 1 - first))
 
     def part(self, share, rows=slice(None)):
-        """The part of each row in the top `share` of the rows, 0 or 1 except in a tie block at the cut."""
-        return np.clip((share * self.rows - self.before[rows]) / self.size[rows], 0, 1)
+        """The part of each row in the top `share` of the rows, 0 or 1 except in a tie block at the cut. 0.07 of 1,700 rows are 119, and
+        without the rounding 119.00000000000001."""
+        return np.clip((round(share * self.rows, 6) - self.before[rows]) / self.size[rows], 0, 1)
 
     def weight(self, form, rows=slice(None)):
         """The weight of each row's outcome in a version, up to a constant: the share of the rows ranked below it, or in V11 the sum

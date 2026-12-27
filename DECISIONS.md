@@ -418,6 +418,7 @@ Decisions about the code outside the registration. Changes to the registered stu
   - The other seven versions, not judged: the largest shares are 7.3% (V10), 6.8% (V9), 6.7% (V4) and 6.5% (V6) in cell 11, 6.4% (V11) and 6.2% (V2*) in cell 26, purchases with 4,000 rows and 95% treated, and 2.6% (V5) in cell 6. With `misses` V11 had 9.3%, and with the count of 20 the seven had 0.9% (V5) to 11.1% (V11).
   - The known weakness, amounts whose shape the treatment changes and whose mean it leaves, half of the rows treated, 1,500 trials each: with a log-SD of 1.5 against 0.5 the table against nobody and everybody is wrong in 23.8% and that of the two models in 8.4%, with 1.25 against 0.5 in 11.2% and 5.9%, and with half the purchases at twice the amount in 6.7% and 5.2%. The last had 5.4% with the count of 20 and 6.0% with `misses`. The cell with 1.5 has 8,000 rows, that with 1.25 20,000 and the last 8,000.
   - After the run the judgement was counted again from the three parts by a second script, with the same result. The record gives 0.3.0 as the version of the package, as the number was changed after the run; the code is that of 89306b9.
+- D046 adds a rule on the treated people who decide a row of the table of the shares. It gives the numbers of this entry that change with it.
 
 ## D030 The table of the shares has a row for everybody against nobody
 - Date: 2026-12-23, committed with the code before the run of `compare/simulation/answers.py`
@@ -675,6 +676,7 @@ Decisions about the code outside the registration. Changes to the registered stu
   - The words are wrong far less often than the table. They named a share or everybody in up to 2.8% of the trials of a cell, and said in the others that no share is shown to pay.
   - The 7.2% of D029 is right for what it measured: in 93 of its 96 cells treating earns nothing on average, and in nearly all of these it changes no outcome, so that those of the new draws are those of the test. Here the treatment raises the rate, and a small part of the treated people can hold none of what it earns.
   - Among the people whom the two sides of a row treat differently, count the treated ones who bought. Without the verdicts behind which there are fewer than 3, no cell is beyond 7.9%. With 2 the largest is 10.2%. This number was picked after the counts were seen.
+- The text registered before the run called the package at d24a011 that of version 0.5.0. As that version then took more changes, the name was taken out after the run, at c1cb8b4. No cell, count or line was changed.
 
 ## D045 A verdict on a share with fewer than three treated buyers behind it
 - Date: 2026-12-27, committed with the script before the run of `compare/simulation/buyers.py`
@@ -683,6 +685,7 @@ Decisions about the code outside the registration. Changes to the registered stu
 - Rule: if that holds in every cell, the limits give the number. If not, they say how often such verdicts were wrong by the number of treated people who bought, and give no number for the people left out.
 - Not measured: how many right verdicts the reader gives up by it.
 - Result (2026-12-27, run from 07:01:55Z to 07:44:12Z with the package of d24a011 and the scripts at 8dfd115, Linux, Python 3.14.6, numpy 2.5.5 and pandas 3.1.2; `compare/simulation/buyers.json`, its records `buyers.jsonl` and log `buyers.log`): the rule is met. With at least 3 treated people who bought behind it, a verdict of the table of the shares was wrong in 1.2% to 7.6% of the trials of a cell, the largest with 20,000 people, revenue and 10% treated. Without this the shares of the 18 cells are 3.0% to 40.8%. The limits of the README give the number.
+- The text registered before the run called the package at d24a011 that of version 0.5.0. As that version then took more changes, the name was taken out after the run, at c1cb8b4. No cell, count or line was changed.
 
 ## D046 A verdict against nobody or everybody needs three treated people who decide it
 - Date: 2026-12-27, committed with the code and the scripts before the runs of `compare/simulation/buyers.py` and `compare/simulation/right.py`
@@ -751,6 +754,7 @@ Decisions about the code outside the registration. Changes to the registered stu
   - D043: the 0.6% and 0.5% with the mean cost stand as the most.
   - D031, D037 and D042: check 2 ran their tests with the rule. The wrong verdicts, the plans named, and what these earn and lose, stay as they were.
   - D032 and the tests on customers in D033: it reaches none.
+- The text registered before the runs named version 0.6.0 for the code and version 0.5.0 for the package at d24a011. The names were changed at c1cb8b4, while check 1 ran and before check 2, when the release was settled. No cell or line was changed.
 
 ## D047 How often a verdict is wrong where the treatment makes many more people buy
 - Date: 2026-12-27, committed with the script before the run of `compare/simulation/rise.py`

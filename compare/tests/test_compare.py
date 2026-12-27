@@ -311,68 +311,11 @@ def test_top_shares_give_each_models_difference_from_treating_nobody_and_everybo
     assert run(data, top=shares, cost=cost, primary="V4")["top"] == top  # whichever version is computed
 
 
-def leaves(x, at=()):
-    """The numbers and words in a result, by their place."""
-    if not isinstance(x, (dict, list)):
-        return {at: x}
-    return {k: v for key, y in (x.items() if isinstance(x, dict) else enumerate(x)) for k, v in leaves(y, (*at, key)).items()}
-
-
-@pytest.mark.parametrize("options", [{}, {"propensity": "p", "mu0": None, "mu1": None}, {"group": "g"}])
-def test_a_column_of_one_cost_gives_the_results_of_that_number(data, options):
-    """In every value, interval and verdict, whatever stands in the rows of the control people."""
-    p = np.where(data["a0"] > 0.1, 0.55, 0.45)
-    d = data.assign(p=p, g=np.arange(len(data)) // 3, own=np.where(data["w"] == 1, 0.07, None))
-    d.loc[d.index[d["w"] == 0][:2], "own"] = ["none", -5]
-    number, column = (leaves(run(d, top=[0.2, 0.7], cost=cost, **options)) for cost in (0.07, "own"))
-    left = {"V2*", "V5", "V2", "V8"}  # the last two come with the `libraries` extra
-    number = {k: v for k, v in number.items() if not left & set(k)}
-    column = {k: v for k, v in column.items() if not left & set(k)}
-    assert column.pop(("top", "cost column")) == "own" and column.keys() == number.keys()
-    for k, x in number.items():
-        assert column[k] == (pytest.approx(x, abs=1e-12) if isinstance(x, float) else x), k
-
-
-@pytest.mark.parametrize("weighted", [False, True])
-def test_a_cost_for_each_person_follows_its_definition(data, weighted):
-    """The value of a share, person by person, with costs that go with the score; and everybody, whose standard error has the costs in it."""
-    treated = data["w"] == 1
-    d = data.assign(own=np.exp(8 * data["a0"]) * data["mu1"] * 0.1, p=np.where(data["mu0"] > 0.3, 0.6, 0.4) if weighted else data["w"].mean())
-    options = {"replicates": 20, "top": [0.4]} | ({"propensity": "p"} if weighted else {})
-    models = {"A": "a0", "B": "b0"}
-    out = compare(d, "w", "y", models, cost="own", **options)
-    weight = np.where(treated, 1 / d["p"], 1 / (1 - d["p"]))
-    mean = lambda x, arm: sum(x[arm] * weight[arm]) / sum(weight[arm])
-    m = mean(d["own"], treated)
-    assert out["top"]["cost"] == pytest.approx(m)
-    for name, column in models.items():
-        first = d[column].rank(ascending=False) <= 600
-        value = mean(first * (d["y"] - d["own"] + m), treated) - mean(first * d["y"], ~treated) - 0.4 * m
-        assert out["top"]["values"][name] == [pytest.approx(value)]
-    everybody = mean(d["y"], treated) - m - mean(d["y"], ~treated)
-    assert out["top"]["everybody"] == pytest.approx(everybody)
-    inside = compare(d.assign(y=d["y"] - d["own"] * d["w"]), "w", "y", models, **options)["top"]["against"]["pairs"][-1]
-    assert (inside["difference"], inside["se"]) == pytest.approx((everybody, out["top"]["against"]["pairs"][-1]["se"]))
-    assert inside["se"] != pytest.approx(compare(d, "w", "y", models, cost=m, **options)["top"]["against"]["pairs"][-1]["se"], rel=0.01)
-    net = compare(d.assign(y=d["y"] - (d["own"] - m) * d["w"]), "w", "y", models, **options)
-    assert out["families"].keys() == net["families"].keys() and len(out["families"]) == 6  # the versions rank people by what they earn less their cost
-    assert leaves(out["families"]) == pytest.approx(leaves(net["families"]))
-
-
 def no_outcome_below_the_cut(rows=2000):
     """A trial whose outcomes of 1 all lie in the top half by the score a, and a second score b that spreads them."""
     r = np.random.default_rng(5)
     a, w = r.normal(size=rows), r.integers(0, 2, rows)
     return pd.DataFrame({"w": w, "y": ((r.random(rows) < 0.04) & (a > 0)).astype(int), "a": a, "b": r.normal(size=rows)})
-
-
-def test_a_difference_that_only_costs_decide_is_few_as_with_a_number():
-    """No purchase lies below a's cuts, where the treated people have costs of their own: the test does not say what they would buy."""
-    d = no_outcome_below_the_cut()
-    d["own"] = 0.01 * np.random.default_rng(1).uniform(0.5, 1.5, len(d))
-    number, column = (compare(d, "w", "y", {"a": "a", "b": "b"}, replicates=50, top=[0.6, 0.9], cost=cost)["top"]["against"]["pairs"] for cost in (0.01, "own"))
-    assert [p["few"] for p in column] == [p["few"] for p in number] == [(p["a"], p["b"]) == ("a", "everybody") for p in number]
-    assert all(p["separated"] == 0 and p["se"] > 0 for p in column if p["few"])
 
 
 def test_a_difference_that_no_outcome_decides_has_se_zero_and_leaves_the_critical_values_as_they_are(monkeypatch):
@@ -1017,15 +960,8 @@ def bad(data, column, value, row=5):
     (lambda d: (d, {"top": [0.1, 0]}), "a top share must be above 0 and at most 1; got 0"),
     (lambda d: (d, {"top": [1.5]}), "a top share must be above 0 and at most 1; got 1.5"),
     (lambda d: (d, {"top": [30]}), "a top share must be above 0 and at most 1; got 30; for 30% give 0.3"),
-    (lambda d: (d, {"top": [0.1], "cost": -0.01}), "cost must be a finite number of at least 0, or the name of a column; got -0.01"),
+    (lambda d: (d, {"top": [0.1], "cost": -0.01}), "cost must be a finite number of at least 0; got -0.01"),
     (lambda d: (d, {"cost": 0.5}), "cost 0.5 needs at least one top share to apply to"),
-    (lambda d: (d, {"cost": "a1"}), "cost 'a1' needs at least one top share to apply to"),
-    (lambda d: (d, {"top": [0.1], "cost": "zz"}), "treated rows' cost: column 'zz' is not in the data"),
-    (lambda d: (bad(d.assign(c=0.1), "c", np.nan, d.index[d["w"] == 1][0]), {"top": [0.1], "cost": "c"}),
-     "treated rows' cost: column 'c' has 1 cell that is empty or marked as missing, such as #N/A, the first in row "),
-    (lambda d: (bad(d.assign(c=0.1), "c", -2.0, d.index[d["w"] == 1][0]), {"top": [0.1], "cost": "c"}),
-     "treated rows' cost: column 'c' has 1 value that is not a finite number of at least 0, the first -2.0 in row "),
-    (lambda d: (d.assign(c=0.1), {"top": [0.1], "cost": "c", "primary": "V5"}), "version V5 is not defined for outcome column 'y', from which the costs in column 'c' are taken: "),
     (lambda d: (d.assign(p=0.5, s=1), {"propensity": "p", "strata": "s"}), "give the propensity or the strata, not both"),
     (lambda d: (d, {"strata": "y"}), "strata column 'y' is the outcome; name a column that was set before anybody was treated, such as the week or the country"),
     (lambda d: (d, {"strata": "w"}), "strata column 'w' is the treatment; name a column"),

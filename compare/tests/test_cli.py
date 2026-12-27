@@ -145,32 +145,11 @@ def test_few_outcomes_print_few_and_a_note_under_the_table(path, tmp_path, capsy
     (["--model", "A=a0", "--model", "B=b0", "--group", "a1", "--group", "b1"],
      "--group is given twice, with 'a1' and 'b1', and takes one column: name the one with the larger groups, such as the household and not the customer\n"),
     (["--model", "A=a0", "--model", "B=b0", "--cost", "0.5"], "cost 0.5 needs at least one top share to apply to"),
-    (["--model", "A=a0", "--model", "B=b0", "--top", "0.5", "--cost", "coupon"], "has no column 'coupon'; it has w, y, "),
 ])
 def test_errors(path, capsys, args, message):
     with pytest.raises(SystemExit) as stop:
         cli.main([str(path), "--treatment", "w", "--outcome", "y", *args])
     assert stop.value.code == 2 and message in capsys.readouterr().err
-
-
-def test_a_cost_for_each_person(path, tmp_path, capsys):
-    """The titles and the first lines say whose cost it is, a number stays a number, and a column of that name stops the command."""
-    data = pd.read_csv(path)
-    data["own"] = np.where(data["w"] == 1, 0.05 + 0.1 * data["y"], np.nan)
-    data.to_csv(file := tmp_path / "costs.csv", index=False)
-    mean = data["own"].mean()
-    printed, out = result(file, capsys, "--top", "0.5", "--cost", "own")
-    assert (printed["top"]["cost column"], printed["top"]["cost"]) == ("own", pytest.approx(mean)) and "first value other than 0 and 1" not in printed
-    assert out.splitlines()[1].startswith("The cost in column 'own' taken off the outcome of each treated row, so left out: V2*; V5")
-    assert f"\nTop shares, per 1,000 people, less what each treated row cost, on average {1000 * mean:.3g} per 1,000 treated: 95% intervals" in out
-    cli.main([str(file), *ARGS, "--top", "0.5", "--cost", "own", "--details"])
-    assert f"less what each treated row cost, on average {mean:g} per treated row\n" in capsys.readouterr().out
-    _, out = result(path, capsys, "--top", "0.5", "--cost", "1e-1")
-    assert "\nTop shares, per 1,000 people, less 100 per 1,000 treated: " in out and "each treated row" not in out
-    data.rename(columns={"own": "0.1"}).to_csv(file, index=False)
-    assert stops(file, capsys, "--top", "0.5", "--cost", "0.1").endswith(
-        f"--cost 0.1 is a number, and {file} has a column of that name: rename the column, and give the new name if you mean the column")
-    assert "less 0 per 1,000 treated" in result(file, capsys, "--top", "0.5")[1]
 
 
 def test_a_file_separated_by_semicolons(path, tmp_path, capsys):

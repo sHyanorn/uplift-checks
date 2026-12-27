@@ -1,6 +1,6 @@
 """The coverage script of D025 sets compare()'s differences beside their own true values. That of D020 passes the true expected margins as the outcome predictions. That of D023, heavy.py, runs
 with the package at 38a6a34, as D023's result removed the Gaussian value it calls, D025's arms.py with that at 0db0e0a, as D028
-removed the count of outcomes, and D028's misses.py with that at e5bd310, as D029 removed `misses`."""
+removed the count of outcomes, and D028's misses.py with that at e5bd310, as D029 removed `misses`. D043's own.py and beside.py run with that at 9d64e8a, as D043 took the column of costs out."""
 
 import importlib.util
 import json
@@ -464,22 +464,6 @@ def test_the_numbers_of_a_size_come_from_cells_with_enough_tests_that_do_not_say
     assert module.numbers(cells, 6000) == {"earned": [0.6, 0.9], "lost": 0.3, "lost by harm": 0.4}
     assert module.numbers(cells[:-1], 6000)["lost by harm"] is None
     assert module.numbers(cells, 3000) is None and module.numbers(cells[:3], 6000) is None
-
-
-@pytest.mark.parametrize("start", [("scored", "visit", "half"), ("scored", "revenue", "lost"), ("coupon", "purchase", "even"), ("coupon", "amount", "even"),
-                                   ("rare", "purchase", "half")])
-def test_the_true_values_with_a_cost_for_each_person(start, monkeypatch):
-    """On 400,000 rows the gain of every plan lies within 5 standard errors of the true one, and no verdict is wrong."""
-    module = script("own", monkeypatch)
-    cell = (*start, 400_000, 0.5)
-    data, models, shares = module.test(cell, 7)
-    out = compare(data, "w", "y", {m: m for m in models}, replicates=20, primary="V3", top=shares, cost="cost")
-    assert module.wrong(out, cell) == [] and data["cost"].isna().equals(data["w"] == 0)
-    for p in out["top"]["against"]["pairs"]:
-        assert p["b"] != "nobody" or abs(p["difference"] - module.value(cell, p["a"], p["share"])) < 5 * p["se"], (p["a"], p["share"])
-    paid = data["cost"][data["w"] == 1]
-    if start[0] == "coupon":  # a tenth of the treated use it, and a hundredth of them hold more than a quarter of the cost
-        assert (paid > 0).mean() == pytest.approx(0.1, abs=0.003) and paid.nlargest(len(paid) // 100).sum() > 0.25 * paid.sum()
 
 
 def test_the_check_of_the_own_costs_counts_a_table_once_and_knows_each_side(monkeypatch):

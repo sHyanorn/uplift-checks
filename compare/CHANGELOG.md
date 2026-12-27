@@ -6,7 +6,6 @@ Notable changes to `uplift-compare`, in the form of [Keep a Changelog](https://k
 
 - **The answer says more on tests of 3,000 to 19,999 people.** If no share is shown to pay, its last line gives what the largest estimate earned and lost in simulated tests of about that size, where version 0.5.0 said that this was not measured (D042). In tests of 3,000 people it earned 63% to 86% of the best plan's gain where the treatment worked, lost up to 38% of the cost of treating everybody where it did nothing, and up to 85% where it did harm. There is nothing to do, unless a program looks for the old sentence.
 - **Go from two models to the file.** The README has 22 lines of Python that train a T-learner and an S-learner, two seeds each, and write the file that the command takes (D041).
-- **Give each person their own cost.** `--cost` takes a number, or a column of what each treated person cost, such as the coupon they used. The shares stay shares of the people, and the cells of the control people are not read (D043). A file with a column whose name is the number after `--cost` stops the command: rename the column.
 
 ## [0.5.0] - 2026-12-30
 

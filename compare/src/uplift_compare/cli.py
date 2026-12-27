@@ -57,9 +57,8 @@ def parser():
     p.add_argument("--top", action="append", type=float, default=[], metavar="SHARE",
                    help="a share of the rows, above 0 and at most 1: the value of treating each model's top SHARE, and its "
                         "difference from treating nobody and from treating everybody; repeatable")
-    p.add_argument("--cost", default=0.0, metavar="C",
-                   help="the cost of treating a row, in units of the outcome, taken off the values of --top: a number (default 0), or a column "
-                        "of what each treated row cost")
+    p.add_argument("--cost", type=float, default=0.0, metavar="C",
+                   help="the cost of treating a row, in units of the outcome, taken off the values of --top (default 0)")
     p.add_argument("--size", action="append", type=int, default=[], metavar="N",
                    help="a planned test size in groups (rows, without --group) for the detectable differences; repeatable")
     p.add_argument("--replicates", type=int, default=REPLICATES, help=f"half-sample replicates (default {REPLICATES})")
@@ -83,9 +82,7 @@ def head(out, index, details):
              + ("AIPW scores" if out["outcome predictions"] else "IPW scores (no mu0, mu1)")
              + ("; rows weighted by their probability of treatment" if out["treatment probabilities"] else "")]
     if "left out" in out:
-        first = out.get("first value other than 0 and 1")
-        lines.append((f"Outcome with values other than 0 and 1 ({_first_other(first, index)})" if first else
-                      f"The cost in column {out['top']['cost column']!r} taken off the outcome of each treated row") + ", so left out: "
+        lines.append(f"Outcome with values other than 0 and 1 ({_first_other(out['first value other than 0 and 1'], index)}), so left out: "
                      + "; ".join(f"{v} ({reason})" if details else v for v, reason in out["left out"].items()))
     return lines
 
@@ -94,10 +91,6 @@ def aligned(rows, left=1):
     """Lines of cells in columns, the first `left` of them flush left."""
     widths = [max(len(r[c]) for r in rows) for c in range(len(rows[0]))]
     return ["  ".join(c.ljust(wd) if k < left else c.rjust(wd) for k, (c, wd) in enumerate(zip(r, widths))).rstrip() for r in rows]
-
-
-def each_cost(t):
-    return "what each treated row cost, on average " if "cost column" in t else ""
 
 
 def mark(p):
@@ -151,7 +144,7 @@ def verdict_rows(out):
                  ["everybody", "1", *cells(everybody, PER), *[""] * len(cells(everybody))],
                  *([p["a"], f"{p['share']:g}", *cells(p, PER), *cells(beside(out, p), PER)] for p in rows if p["b"] == "nobody")]
         unit = "people" if out["groups"] == out["rows"] else "rows"
-        title = f"Top shares, per {PER:,} {unit}, less {each_cost(t)}{short(PER * t['cost'])} per {PER:,} treated: {hold(t['against'])}"
+        title = f"Top shares, per {PER:,} {unit}, less {short(PER * t['cost'])} per {PER:,} treated: {hold(t['against'])}"
         lines += ["", title, *aligned(plans)]
         lines += verdicts(f"Two models at the same share: {hold(t)}", [(f"{p['share']:g}", p) for p in t["pairs"]],
                           [f"{share:g}" for share in t["shares"]])
@@ -174,7 +167,7 @@ def every_row(out):
     if "top" in out:
         t = out["top"]
         lines += ["", (f"Value per row of treating each model's top share of rows, from the scores of V6 and V11, less "
-                       f"{each_cost(t)}{t['cost']:g} per treated row"), ""]
+                       f"{t['cost']:g} per treated row"), ""]
         lines.append(f"{'model':<{width}} " + " ".join(f"{s:>10g}" for s in t["shares"]))
         for m in out["models"]:
             lines.append(f"{m:<{width}} " + " ".join(f"{number(x):>10}" for x in t["values"][m]))
@@ -227,10 +220,6 @@ def main(argv=None):
         p.error("a model name is given twice")
     needed = [args.treatment, args.outcome, *(c for _, cs in args.model for c in cs)]
     needed += [c for c in (args.mu0, args.mu1, args.group, args.strata, args.propensity) if c is not None]
-    try:
-        cost = float(args.cost)
-    except ValueError:
-        needed.append(cost := args.cost)
     if not os.path.isfile(args.data):
         p.error(f"{args.data} is not a file")
     header = read(p, args.data, nrows=0).columns
@@ -239,8 +228,6 @@ def main(argv=None):
         hint = "; its header row looks separated by semicolons, and the command reads columns separated by commas"
         p.error(f"{args.data} has no column {', '.join(map(repr, missing))}"
                 + (hint if any(";" in c for c in header) else f"; it has {_names(header)}"))
-    if isinstance(cost, float) and args.cost in header:
-        p.error(f"--cost {args.cost} is a number, and {args.data} has a column of that name: rename the column, and give the new name if you mean the column")
     data = read(p, args.data, low_memory=False)
     if data.empty:
         p.error(f"{args.data} has a header row and no rows below it")
@@ -251,7 +238,7 @@ def main(argv=None):
     log.setLevel(logging.INFO)
     try:
         out = compare(data, args.treatment, args.outcome, models, args.mu0, args.mu1, args.group, args.size,
-                      args.replicates, args.seed, args.processes, args.propensity, args.primary, args.top, cost, args.strata)
+                      args.replicates, args.seed, args.processes, args.propensity, args.primary, args.top, args.cost, args.strata)
     except ValueError as error:
         p.error(str(error))
     finally:

@@ -111,7 +111,6 @@ A header row and one row per person:
 | `--group` | the customer, when one has several rows. Leaving it out more than doubled the wrong verdicts in simulated tests |
 | `--strata` | the week, campaign or country, set before anybody was treated, when each had a treated share of its own. If both the week and the country had one, join them into one column. Without it, a verdict on a share was wrong in up to 56.3% of such simulated tests |
 | `--propensity` | each person's probability of treatment, when neither of these gives it |
-| `--cost` | a number, or a column of what each treated person cost in units of the outcome, such as the coupon they used or the shipment to their country, and 0 for one who cost nothing. The cells of the others are [not read](https://github.com/sHyanorn/uplift-checks/blob/main/compare/docs/reference.md#a-cost-for-each-person) |
 | `--mu0`, `--mu1` | optional: the outcome predicted without and with treatment by models fitted on other data, which can narrow the intervals of `--top` |
 
 The command stops when rows with the same scores were treated alike, as those of one customer are, and when the treated share follows a score. Chance alone does the second in about 1 of 200 sound files: if you know the probability with which each person was treated, give it in a column as `--propensity`. It then stops when those probabilities do not fit the people who were treated, as they mostly do not when the treatment and the outcome are the wrong way round.

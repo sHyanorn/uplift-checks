@@ -5,7 +5,8 @@ the first cells of right.py were seen, explains them, and judges nothing.
     python simulation/taken.py summary TAKEN.jsonl right.jsonl equal.jsonl RECORD.json
 
 Beside the right verdicts taken in a cell stand the wrong ones that the rule takes in the cell of equal.py with as many people, the same outcome
-and the same treated share, where every true difference is 0. A saying that comes as often there tells little where it is right.
+and the same treated share, where every true difference is 0. A saying that comes as often there tells little where it is right. The classes
+count the right verdicts of all tests of right.py by the treated people who bought.
 """
 
 import collections
@@ -20,7 +21,7 @@ import right
 import runs
 import sizes
 import treat
-from buyers import bought
+from buyers import FROM, bought
 
 from uplift_compare import compare, draws
 
@@ -33,12 +34,17 @@ def saying(a, b, side):
     return f"{first} beats {second}"
 
 
-def trial(job):
-    """The sayings of the right verdicts that the rule takes in a test of right.py."""
-    i, t = job
+def tested(i, t):
+    """A test of right.py, and its seed."""
     rows, name, treated = right.CELLS[i]
     seed = sizes.SEED + 10_000 * i + t if i < right.OWN else answers.SEED + 10_000 * (i - right.OWN) + t
-    data, value = answers.test(name, treated, seed, rows), lambda m, share: sizes.value(name, m, share)
+    return answers.test(name, treated, seed, rows), seed
+
+
+def trial(job):
+    """The sayings of the right verdicts that the rule takes in a test of right.py."""
+    (data, seed), name = tested(*job), right.CELLS[job[0]][1]
+    value = lambda m, share: sizes.value(name, m, share)
     draws.TREATED = 0
     pairs = compare(data, "w", "y", {m: m for m in treat.MODELS}, replicates=sizes.REPLICATES, seed=seed, primary="V3", top=treat.SHARES,
                     cost=treat.WORLDS[name][2])["top"]["against"]["pairs"]
@@ -52,6 +58,11 @@ def wrong(record):
     i, t = record["job"]
     data, _ = equal.test(*equal.CELLS[i], equal.SEED + 10_000 * i + t)
     return equal.CELLS[i], [saying(a, b, side) for a, b, share, side in record["wrong"]["against"] if bought(data, a, b, share) < LEAST]
+
+
+def counted(record):
+    """What the treatment does in a test of right.py, the treated people who bought, and the right verdicts without the rule and with it."""
+    return right.CELLS[record["job"][0]][1].split(", ")[1], bought(tested(*record["job"])[0], "everybody", "nobody", 1), record["right"]
 
 
 def beyond(records):
@@ -76,18 +87,24 @@ def summary(path, of_right, of_equal, out):
         none = collections.defaultdict(collections.Counter)
         for cell, said in pool.imap_unordered(wrong, [r for r in runs.summarised(of_equal, equal.jobs())[1] if "stopped" not in r], chunksize=50):
             none[cell].update(said)
+        ran = [r for r in records if "stopped" not in r]
+        seen = pool.map(counted, ran, chunksize=50)
+    classes = []
+    for world in ("effect", "no effect", "harm"):
+        for low, high in zip(FROM, (*FROM[1:], np.inf)):
+            of = [n for name, buyers, n in seen if name == world and low <= buyers < high]
+            classes.append({"world": world, "treated who bought from": low, "tests": len(of), "right verdicts": [sum(n[k] for n in of) for k in (0, 1)]})
     lines = []
     for i in cells:
         rows, name, treated = right.CELLS[i]
         beside = none.get((rows, name.split(", ")[0], treated))
         lines.append({"cell": i, "rows": rows, "world": name, "treated": treated, "right verdicts taken": taken[i],
                       "wrong ones taken without a true difference": beside and {x: beside[x] for x in taken[i]}})
-    ran = [r for r in records if "stopped" not in r]
     words = {"tests": len(ran), **{f"another {name}": sum(r[key][0] != r[key][1] for r in ran) for name, key in (("saying", "says"), ("plan", "plan"))},
              "by cell": {i: n for i, n in collections.Counter(r["job"][0] for r in ran if r["says"][0] != r["says"][1]).items()}}
-    runs.write(out, {"made": by, "made right": made, "words": words, "cells": lines})
+    runs.write(out, {"made": by, "made right": made, "words": words, "classes": classes, "cells": lines})
     print(json.dumps(words))
-    for line in lines:
+    for line in classes + lines:
         print(json.dumps(line))
 
 

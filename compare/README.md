@@ -122,7 +122,8 @@ The answer begins with `Check first` when some rows repeat others, and when the 
 ## Limits
 
 - The intervals cover the sampling of the test rows and not retraining.
-- In 96 kinds of simulated tests, a table held a wrong verdict in at most 7.2% of the trials.
+- In 96 kinds of simulated tests, in 93 of which treating earned nothing on average, a table held a wrong verdict in at most 7.2% of the trials.
+- When few treated people buy, the table of the shares can say that a large share earns more than everybody when it does not. Where treating a person earned just what it cost, that table was wrong in 49.5% of the simulated tests with fewer than 10 treated people who bought, and in at most 5.6% of those with 100 or more. Before you leave people out, count the treated ones among them who bought: with fewer than 3, give the verdict no weight.
 - When the treatment changes how much the amounts spread but not their mean, verdicts on shares are wrong more often: in 6.7% to 23.8% of the trials.
 - When a few rows hold most of the outcome's total, the values describe those rows. Look at the largest outcomes first.
 - The command does not see a treated share that differs by less than 10 points, or over weeks that the file lacks. If you know of such a difference, name `--strata` or `--propensity`: without it, verdicts on shares can be wrong.

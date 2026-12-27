@@ -566,3 +566,14 @@ def test_the_rule_takes_the_verdicts_that_the_command_takes(monkeypatch):
         assert found["right"][1] + found["wrong"][1] == sum(p["separated"] != 0 for p in out["top"]["against"]["pairs"])
         taken += found["right"][0] + found["wrong"][0] - found["right"][1] - found["wrong"][1]
     assert taken > 3 and module.LEAST == module.draws.TREATED == 3
+
+
+def test_the_taken_verdicts_are_those_of_the_cells_beyond_the_line(monkeypatch):
+    """Of 300 right verdicts one cell loses 30, a tenth, and one 31; a third with 99 is not judged, and a stopped test counts nowhere."""
+    sizes(monkeypatch)
+    module = script("taken", monkeypatch)
+    of = lambda cell, *right: [{"job": [cell, t], "right": list(r)} for t, r in enumerate(right)]
+    records = [*of(0, (200, 170), (100, 100)), *of(1, (200, 170), (99, 98), (1, 1)), *of(2, (99, 0)), {"job": [1, 9], "stopped": 1}]
+    assert module.beyond(records) == {1: (31, [(1, 0), (1, 1)])}
+    said = [module.saying(*row) for row in (("m0", "everybody", 1), ("m0", "everybody", -1), ("m1", "nobody", -1), ("everybody", "nobody", 1))]
+    assert said == ["a share beats everybody", "everybody beats a share", "nobody beats a share", "everybody beats nobody"]

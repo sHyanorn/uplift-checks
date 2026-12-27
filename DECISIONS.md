@@ -694,3 +694,4 @@ Decisions about the code outside the registration. Changes to the registered stu
 - Rule: if both hold, the code goes into the next version. If one cell is beyond a line, the table of the cells goes to the owner's decision, and no other number is tried before it.
 - Then the numbers of D029, D042 and D043 that the rule changes are computed again and named as those of the new rule.
 - Before this entry `right.py` was run on 16 trials to test it, and a scan of 40 tests of each cell of D029, without a verdict, found rows with fewer than three such people in 23 of its 157 cells.
+- After the first 18 cells of check 2 were seen, 12 of the 17 judged ones beyond their line, `compare/simulation/taken.py` was written to say what the rule takes there. It judges nothing, and the rule, the lines and the code stay as they are until the owner has decided.

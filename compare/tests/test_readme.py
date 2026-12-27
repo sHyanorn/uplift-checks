@@ -343,7 +343,7 @@ def test_the_rule_on_treated_buyers_takes_and_leaves_as_many_verdicts_as_in_its_
     part = {(c["world"], c["treated who bought from"]): 100 * (1 - c["right verdicts"][1] / c["right verdicts"][0]) for c in taken["classes"]}
     few = [x for (world, low), x in part.items() if world == "effect" and low < 100]
     said, old = paragraph(LIMITS, "- A verdict on a share needs 3"), max(c["wrong"] for c in record("simulation/older.json")["0.4.0"]["cells"])
-    gives(said.replace("With 10% treated", ""), [min(few), max(few), part["effect", 200], max(wrong), 100 * old], PERCENT)
+    gives(said.replace("With 10% treated", ""), [min(few), max(few), part["effect", 100], part["effect", 200], max(wrong), 100 * old], PERCENT)
     assert "most did in tests of up to 20,000 people" in said and min(lost) > 50
     words = taken["words"]
     assert f"in all {words['tests']:,} simulated tests" in said and words["another plan"] == 0

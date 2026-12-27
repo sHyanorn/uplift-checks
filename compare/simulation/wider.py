@@ -2,6 +2,7 @@
 after the commit that registers it (DECISIONS.md D049).
 
     python simulation/wider.py explore CELLS.jsonl              # before the check: customers, strata and other data that ends.py leaves out, and larger tests
+    python simulation/wider.py second CELLS.jsonl               # the same tests with the second candidate of D048 beside the first
     python simulation/wider.py run CELLS.jsonl [FIRST-LAST]     # the check: a line for each cell not yet in the file, and logs to CELLS.log
     python simulation/wider.py summary CELLS.jsonl RECORD.json
     python simulation/wider.py time RECORD.json                 # 1,000,000 rows, the package and the new draws in turns
@@ -32,7 +33,8 @@ from uplift_compare import draws as package
 from uplift_compare.draws import BLOCK, HELD, alike, treatments, unit_sums
 
 ARM = 20  # the people of the whole arm whose amounts count beside those of the people whom the two sides of a difference treat differently
-SEED, TRIALS, REPLICATES = {"explore": 396_000_000, "run": 400_000_000}, {"explore": 400, "run": 1500}, 200
+SEED, TRIALS, REPLICATES = {"explore": 396_000_000, "second": 396_000_000, "run": 400_000_000}, {"explore": 400, "second": 400, "run": 1500}, 200
+WAYS = {"explore": {"new": False}, "second": {ends.FIRST: False, ends.OTHER: True}, "run": {"new": False}}  # the intervals of a run, and whether they are `across` the arms
 
 
 def squares(x):
@@ -42,14 +44,19 @@ def squares(x):
     return np.concatenate([np.divide(part, whole, out=np.zeros_like(part), where=whole > 0)**2, part**2, whole**2, whole > 0], axis=-1)
 
 
-def more(total, n):
+def more(total, n, other=None):
     """What a squared standard error has beside the variance of the people whom its difference counts, for an arm with the sums `total` of squares()
     and the weight `n`. The people counted are few in the last tenth, and when they happen to hold no large amount the estimate and its standard
     error are both too low. So their mean square is taken as if ARM people more with that of the whole arm were among them, unless this makes it
-    smaller, and as of one person more."""
+    smaller, and as of one person more. With the sums `other` of the other arm that mean square is times what these people have there as a part of all
+    in that arm, as if ARM people with its mean square were among them."""
     count = total.shape[-1] // 2 - 1
     k, square, whole, people = np.split(total, [count, 2 * count, 2 * count + 1], axis=-1)
-    mean = (square + ARM * np.divide(whole, people, out=np.zeros_like(whole), where=people > 0)) / (k + ARM)
+    beside = np.divide(whole, people, out=np.zeros_like(whole), where=people > 0)
+    if other is not None:
+        k_other, square_other, whole_other, people_other = np.split(other, [count, 2 * count, 2 * count + 1], axis=-1)
+        beside = beside * (np.divide(square_other * people_other, whole_other, out=np.zeros_like(square_other), where=whole_other > 0) + ARM) / (k_other + ARM)
+    mean = (square + ARM * beside) / (k + ARM)
     return np.maximum((k + 1) * mean - square, 0) / n**2
 
 
@@ -67,7 +74,7 @@ def drawn_by_group(rng, e, left, draws, parts, rows):
         yield some, sums
 
 
-def draw(weights, count, y, rest, gain, w, e, groups, draws, seed, arm=False, cost=0.0):
+def draw(weights, count, y, rest, gain, w, e, groups, draws, seed, arm=False, cost=0.0, across=False):
     """For `count` differences between two ways to treat the rows: their standard errors, whether the two sides are the same, whether
     an outcome decides them, and for new draws of the treatments, the outcomes as they are, each difference over its own standard
     error, an array (draw, difference).
@@ -78,6 +85,7 @@ def draw(weights, count, y, rest, gain, w, e, groups, draws, seed, arm=False, co
     `rest`: the outcomes `y` less their predictions; `gain`: the predicted effects; `e`: each row's probability of treatment. An
     outcome is a value of `y` other than its arm's median, and decides no difference that every draw leaves without a standard error.
     `arm`: whether the standard errors take the amounts of the whole arm too, as those of the shares against nobody and everybody do (more()).
+    `across`: whether these are scaled by the other arm.
     `cost`: what treating a person costs. In the draws a treatment earns as much, as it does where a verdict is easiest to get wrong: of the treated
     people with an outcome as many as that takes are left out, and people taken at random add, if treated, the amount of another one.
     A group that lies in one arm and has one probability is drawn as a whole,
@@ -122,7 +130,7 @@ def draw(weights, count, y, rest, gain, w, e, groups, draws, seed, arm=False, co
     for _, block in unit_sums(errors, order, starts):
         square = square + np.sum(block[:count]**2, axis=1)
         seen = [total + squares(x).sum(axis=0) for total, x in zip(seen, np.split(block[count:].T, 2, axis=1)) if arm]
-    square = square + sum(more(total, of.sum()) for total, of in zip(seen, arms))
+    square = square + sum(more(total, of.sum(), other if across else None) for total, other, of in zip(seen, seen[::-1], arms) if arm)
     rng = np.random.default_rng([20261115, 5, seed])
     # In each draw a group has, in each arm, x and n: the sums over its rows there of the weighted outcomes, for each difference, and of
     # the weights. sums: by arm, the sums over the groups of x, n, x^2, n^2 and x n, and then of squares(). both: those of x1 x0, n1 n0, x1 n0
@@ -165,7 +173,7 @@ def draw(weights, count, y, rest, gain, w, e, groups, draws, seed, arm=False, co
     variance = sum((x2 - 2 * x / n * xn + (x / n)**2 * n2) / n**2 for x, n, x2, n2, xn, _ in of_arm)
     x1x0, n1n0, x1n0, x0n1 = np.split(both, [count, count + 1, 2 * count + 1], axis=1)
     variance -= 2 * (x1x0 - x0 / n0 * x1n0 - x1 / n1 * x0n1 + x1 / n1 * x0 / n0 * n1n0) / (n1 * n0)
-    variance += sum(more(z, n) for *_, z, n in ((*x, x[1]) for x in of_arm) if arm)
+    variance += sum(more(x[-1], x[1], other[-1] if across else None) for x, other in zip(of_arm, of_arm[::-1]) if arm)
     live = variance > 1e-12 * np.nanmax(variance, axis=0)  # below it the rounding of the sums
     t = np.divide(x1 / n1 - x0 / n0 - centre, np.sqrt(np.where(live, variance, 1)), out=np.zeros_like(variance), where=live)
     return np.sqrt(square), same, decided & live.any(axis=0), t
@@ -246,11 +254,12 @@ def reduced(kind, cell, seed):
     return None
 
 
-def judged(test, seed):
+def judged(test, seed, ways):
     """The record of trial() for a reduced test."""
     d, *data = ends.observed(test)
     treated, against, record = ((test.a != 0) & test.w).sum(axis=1), np.arange(len(test.a)) < test.against, {}
-    for label, draws, error in (("today", ends.permuted, ends.own), ("new", ends.earning_the_cost, ends.of_the_arm(ARM))):
+    for label, draws, error in (("today", ends.permuted, ends.own),
+                                *((label, ends.earning_the_cost, (ends.as_in_the_other_arm if across else ends.of_the_arm)(ARM)) for label, across in ways.items())):
         made, *new = draws(test, np.random.default_rng(seed))
         live = against & (data[0][0] > 0) & np.any(error(*new) > 0, axis=0)
         given = [ends.statistic(x, error(*data), live)[0] for x in (d, d - test.value)]
@@ -261,7 +270,7 @@ def judged(test, seed):
     return record
 
 
-def in_place(cost):
+def in_place(cost, across=False):
     """draw() for the differences from nobody and everybody, which come last in a call of compare() and have there, with a TREATED of -1, a last
     argument below 0; and the package's for the pairs of models before them and for the versions, whose intervals stay."""
     def use(weights, count, *args):
@@ -270,7 +279,7 @@ def in_place(cost):
         made = TODAY(lambda rows: weights(rows)[:cut], cut, *args)
         if cut == count:
             return made
-        return [np.concatenate(x, axis=-1) for x in zip(made, draw(lambda rows: weights(rows)[cut:], count - cut, *args, True, cost))]
+        return [np.concatenate(x, axis=-1) for x in zip(made, draw(lambda rows: weights(rows)[cut:], count - cut, *args, True, cost, across))]
     return use
 
 
@@ -282,10 +291,10 @@ def trial(job):
     seed = SEED[which] + 10_000 * i + t
     test = reduced(kind, cell, seed)
     if test is not None:
-        return judged(test, seed)
+        return judged(test, seed, WAYS[which])
     data, options = special(*cell, seed)
     record, package.TREATED = {}, -1
-    for label, use in (("today", TODAY), ("new", in_place(options["cost"]))):
+    for label, use in (("today", TODAY), *((label, in_place(options["cost"], across)) for label, across in WAYS[which].items())):
         package.draw = use
         try:
             top = compare(data, "w", "y", {m: m for m in treat.MODELS}, replicates=REPLICATES, seed=seed, primary="V3", top=treat.SHARES, **options)["top"]
@@ -381,7 +390,7 @@ def timed(out, rounds=5):
 
 
 def main():
-    if sys.argv[1] in ("explore", "run"):
+    if sys.argv[1] in WAYS:
         first, _, last = (sys.argv[3] if len(sys.argv) > 3 else f"0-{len(CELLS if sys.argv[1] == 'run' else EXPLORED) - 1}").partition("-")
         run(sys.argv[2], sys.argv[1], range(int(first), int(last or first) + 1))
     else:

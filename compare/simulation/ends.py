@@ -4,6 +4,8 @@ nothing.
     python simulation/ends.py cause RECORD.json            # the reader's first two cells, and the second with arms alike
     python simulation/ends.py run CELLS.jsonl [CELL ...]   # a line for each cell not yet in the file, of a set or one, and logs to CELLS.log
     python simulation/ends.py summary CELLS.jsonl RECORD.json
+    python simulation/ends.py second CELLS.jsonl           # one more candidate, "as in the other arm", beside today's and the one chosen before it
+    python simulation/ends.py choice CELLS.jsonl WIDER.jsonl RECORD.json   # which of the two, by the rule of D048 (wider.py second made WIDER.jsonl)
     python simulation/ends.py draws RECORD.json            # four cells with 1,000 draws and with 10,000, the default of the command
 
 A difference of the table is a sum over the people with an outcome other than 0. So a test is kept as these rows, the part of each that a
@@ -247,6 +249,18 @@ def of_the_arm(people):
     return error
 
 
+def as_in_the_other_arm(people):
+    """As of_the_arm(), with the mean square of the arm times what the people whom a difference counts have in the other arm as a part of all there,
+    as if so many people with the mean square of that arm were among them. The luck of the few in one arm does not move it, and where a score
+    finds people who buy for little or for much, the other arm knows."""
+    def error(square, third, arms):
+        for (k, q, m, n), (k_other, q_other, m_other, _) in zip(arms, arms[::-1]):
+            part = (np.divide(q_other, m_other, out=np.zeros_like(q_other), where=m_other > 0) + people) / (k_other + people)
+            square = square + np.maximum((k + 1) * (q + people * part * m) / (k + people) - q, 0) / n**2
+        return square
+    return error
+
+
 def statistic(d, square, live):
     return np.divide(d, np.sqrt(square), out=np.zeros(np.broadcast(d, square).shape), where=live & (square > 0))
 
@@ -265,6 +279,10 @@ CANDIDATES = {"today": (permuted, None, own), "within the arms": (within, None, 
               "by odds": (by_odds, None, own), "two populations": (two_populations, None, own), "earning the cost": (earning_the_cost, None, own),
               "one more": (permuted, None, one_more), "ten of the arm": (permuted, None, of_the_arm(10)), "twenty of the arm": (permuted, None, of_the_arm(20)),
               "the whole arm": (permuted, None, of_the_arm(None)), "twenty, earning the cost": (earning_the_cost, None, of_the_arm(20))}
+
+
+FIRST, OTHER = "twenty, earning the cost", "as in the other arm, earning the cost"
+SECOND = {label: CANDIDATES[label] for label in ("today", FIRST)} | {OTHER: (earning_the_cost, None, as_in_the_other_arm(20))}
 
 
 def beyond(t, true, made, wider, live):
@@ -389,6 +407,25 @@ def summary(path, out):
                 print(f"    {label:32s} wrong {100 * x['wrong']:5.1f}% (low {100 * x['too low, too high there'][0]:5.1f}, high {100 * x['too low, too high there'][1]:4.1f}) {x['in']:9s} above {x['above 8.3%']:2d}  missed {100 * x.get('missed', np.nan):5.1f}%{kept}")
 
 
+def choice(path, special, out):
+    """The three conditions of D048 under which OTHER takes the place of FIRST, on the records of `second` here and in wider.py."""
+    (made, lines), (made_special, others) = read(path), read(special)
+    of = lambda holds: {f"{name} {i}": lines[f"{name} {i}"][COUNTS] for name, i in CELLS if name != "D029" and holds(name, i)}
+    kept = lambda cells, label: sum(x[label][1] for x in cells.values()) / sum(x["today"][1] for x in cells.values())
+    rise = of(lambda name, i: name in ("D047", "D044", "reader") or name == "flat" and 16 <= i < 20)
+    wrong = {label: [[cell, x[label][0] / TRIALS] for cell, x in rise.items()] + [[line["world"][0], line[COUNTS][label][0] / line["trials"]] for line in others.values()
+                     if line["kind"] == "special" and not line["world"][0].startswith("a noise")] for label in (FIRST, OTHER)}
+    score = {label: kept(of(GROUPS["effect, amounts follow a score"]), label) for label in (FIRST, OTHER)}
+    worlds = {world: {label: kept(of(GROUPS[f"{world}, D046"]), label) for label in (FIRST, OTHER)} for world in ("revenue, effect", "revenue, no effect", "revenue, harm")}
+    larger = {name: {label: sum(x[label][1] for x in cells) / sum(x["today"][1] for x in cells) for label in (FIRST, OTHER)} for name in worlds
+              for cells in [[line[COUNTS] for line in others.values() if line["world"][0] == name]]}
+    met = [all(x <= 0.075 for _, x in wrong[OTHER]), score[OTHER] >= 0.65, all(x[OTHER] >= x[FIRST] - 0.02 for x in worlds.values())]
+    result = {"cells with rising purchases": len(rise), "the most wrong": {label: max(x, key=lambda x: x[1]) for label, x in wrong.items()}, "beyond 7.5%": [x for x in wrong[OTHER] if x[1] > 0.075],
+              "kept where the amounts follow a score": score, "kept with revenue": worlds, "with 30,000 people": larger, "conditions met": met, "takes": OTHER if all(met) else FIRST}
+    Path(out).write_text(json.dumps({"made": [made, made_special], **result}) + "\n")
+    print(json.dumps(result, indent=1))
+
+
 def looked_at(job):
     """A test of a cell: its differences less the cost and their standard errors, the critical values of the table and of each difference alone, the
     treated and the control people with an outcome whom each counts, and its verdicts."""
@@ -448,5 +485,10 @@ if __name__ == "__main__":
         {"cause": cause, "draws": more_draws}[sys.argv[1]](sys.argv[2])
     elif sys.argv[1] == "run":
         run(sys.argv[2], sys.argv[3:])
+    elif sys.argv[1] == "second":
+        CANDIDATES = SECOND
+        run(sys.argv[2], [name for name in SETS if name != "D029"])
+    elif sys.argv[1] == "choice":
+        choice(*sys.argv[2:])
     else:
         summary(*sys.argv[2:])

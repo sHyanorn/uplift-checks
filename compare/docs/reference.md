@@ -1,6 +1,6 @@
 # Reference
 
-The options, the output, the definitions, the simulation checks and the run times of `uplift-compare`. The [README](https://github.com/sHyanorn/uplift-checks/blob/main/compare/README.md) says how to use it and lists its limits. "Section" means a section of the study's registration, [`ranking/PREREGISTRATION.md`](https://github.com/sHyanorn/uplift-checks/blob/main/ranking/PREREGISTRATION.md), and D001 to D039 are entries of [`DECISIONS.md`](https://github.com/sHyanorn/uplift-checks/blob/main/DECISIONS.md).
+The options, the output, the definitions, the simulation checks and the run times of `uplift-compare`. The [README](https://github.com/sHyanorn/uplift-checks/blob/main/compare/README.md) says how to use it and lists its limits. "Section" means a section of the study's registration, [`ranking/PREREGISTRATION.md`](https://github.com/sHyanorn/uplift-checks/blob/main/ranking/PREREGISTRATION.md), and D001 to D043 are entries of [`DECISIONS.md`](https://github.com/sHyanorn/uplift-checks/blob/main/DECISIONS.md).
 
 ## Options
 
@@ -156,10 +156,10 @@ The pairs of models form one family over all shares (D017), and the differences 
 
 A coupon costs only those who use it, and a shipment differs by country. `--cost COLUMN` takes what each treated person in fact cost, in units of the outcome, and 0 for one who cost nothing, such as one who left the coupon. The cells of the control people are not read and can be empty, as nobody knows what these would have cost. An empty or negative cost of a treated person stops the command.
 
-With `c_i` the cost of a treated row and `m` the mean of these, each counted `1 / e_i` times, the command takes `c_i - m` off the outcome of each treated row, and then `m` as the cost in the definition above (D043). The value of a share is so what treating its people earns less what they cost, and its interval holds the chance in the costs too. Everybody is worth the difference of the two arms' means less `m`. A column of one number gives the results of that number, without V2* and V5.
+With `c_i` the cost of a treated row and `m` the mean of these, each counted `1 / e_i` times, the command takes `c_i - m` off the outcome of each treated row, and then `m` as the cost in the definition above (D043). The value of a share is so what treating its people earns less what they cost, and its interval holds the chance in the costs too. Everybody is worth the difference of the two arms' means less `m`. A column of one number gives the results of that number, less the versions left out.
 
 - A share stays one of the people: the top 30% are 30 of 100 people, whatever part of the money they take.
-- Every version compares the models by the outcome less the costs. V2* and V5 need an outcome of 0 or 1 and are left out. A score of the gain alone can lose to one of the gain less the cost, which is the better order.
+- Every version compares the models by the outcome less the costs. V2* and V5 are left out, as for a [real-valued outcome](#real-valued-outcomes). A score of the gain alone can lose to one of the gain less the cost, which is the better order.
 - `few` and [the checks of the rows](#the-checks-of-the-rows) go by the outcome column as it is. If no purchase decides a difference, the costs of the people left out give it no verdict, as the test does not say what these would have bought.
 
 If you take the costs off the outcome yourself, every treated person has an outcome of their own, and the command can no longer see that no purchase decides a difference. Give it the column.

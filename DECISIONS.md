@@ -613,3 +613,14 @@ Decisions about the code outside the registration. Changes to the registered stu
   - Rule: if all of this holds, the option goes into the release. If a cell with the coupon is beyond its bound, the rule on `few` has to look at the costs too, and nothing changes before that is decided. Any other miss is reported, and the option waits.
   - Before this entry the script was run on up to two trials of each cell and 60 of the first with rare purchases, t from 9,000, to test and time it. In these 60 V3 was wrong in 8 with the number as well, which is why its line there is that of the number.
 - Amendment (2026-12-27, before any count of this check was read): the first run stopped after 30,948 trials, at a file of 2,300 people with 20 purchases, of which one of the 200 half-samples by chance held none. The command stops on such a file, with a number as the cost too, and says that the test is too small. The script now counts it as a stopped trial, with those that the test of D014 stops, of which a cell may have 5%. The lines, the cells and the seeds stay. The check runs again from its first trial, and the records of the first run are not used.
+- Result (2026-12-27, run from 05:03:23Z to 05:50:06Z with the package and the script at 18a67ce, Linux, Python 3.14.6, numpy 2.5.5 and pandas 3.1.2; `compare/simulation/own.json`, its records `own.jsonl` and log `own.log`): the rule is not met, and the option waits. Five tables in four of the 32 cells lie beyond the bound of 8.6%. The mean gains lie within 2.8 standard errors of the true ones, and at most 13 of the 1,000 trials of a cell stopped.
+
+    | Test, all with a true difference of 0 | People | Treated | Shares against nobody and everybody | Two models at a share |
+    |---|---|---|---|---|
+    | cost by the score, visit | 6,000 | 10% | 8.7% | 5.7% |
+    | cost by the score, revenue | 6,000 | 10% | 15.6% | 17.5% |
+    | cost by the score, revenue | 6,000 | 50% | 9.9% | 4.5% |
+    | coupon, purchase | 2,300 | 90% | 9.4% | 5.0% |
+
+  - In the 11 other cells with a coupon some verdict of a table was wrong in 2.8% to 5.9% of the trials.
+  - With rare purchases the table of the shares was wrong in 0.4% and 0.5% of the trials, and with the mean cost as a number in 0.6% and 0.5%. With the cost taken off the outcome before, the alternative above, it was wrong in 39.3% and 5.4%.

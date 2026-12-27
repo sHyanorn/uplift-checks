@@ -62,6 +62,43 @@ Take more people if the outcome is a skewed amount, such as revenue. Of 12 rows 
 
 If 80% or more are treated, few verdicts are possible: add people to the smaller group.
 
+## From two models to the file
+
+This trains a T-learner and an S-learner on one half of a synthetic test, with two seeds each, and writes the other half with its scores to `scores.csv`. It needs `pip install scikit-learn`.
+
+```python
+import numpy as np
+import pandas as pd
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.model_selection import train_test_split
+from uplift_compare.example import rct
+
+x, w, y, _, _ = rct(40_000, seed=1)  # put your own here: features, treatment and outcome, one row per person
+x, x_test, w, w_test, y, y_test = train_test_split(x, w, y, test_size=0.5, random_state=0)
+
+
+def fit(x, y, seed):
+    model = RandomForestClassifier(min_samples_leaf=100, random_state=seed, n_jobs=-1).fit(x, y)
+    return lambda x: model.predict_proba(x)[:, 1]
+
+
+columns = {"w": w_test, "y": y_test}
+for seed in (0, 1):
+    treated, control = fit(x[w == 1], y[w == 1], seed), fit(x[w == 0], y[w == 0], seed)
+    columns[f"t{seed}"] = treated(x_test) - control(x_test)
+    both = fit(np.c_[x, w], y, seed)
+    columns[f"s{seed}"] = both(np.c_[x_test, w_test * 0 + 1]) - both(np.c_[x_test, w_test * 0])
+pd.DataFrame(columns).to_csv("scores.csv", index=False)
+```
+
+Then compare the two:
+
+```
+uplift-compare scores.csv --treatment w --outcome y --model T=t0,t1 --model S=s0,s1 --primary V3 --top 0.1 --top 0.3 --top 0.5 --top 0.7 --top 0.9 --cost 0.1
+```
+
+The scores must come from people the models have not seen, as a model also learns the chance in the outcomes it was trained on and so looks better on those people than it is. If a customer has several rows, keep all of them in one half.
+
 ## Your file
 
 A header row and one row per person:

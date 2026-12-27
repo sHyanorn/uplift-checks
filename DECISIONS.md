@@ -695,3 +695,29 @@ Decisions about the code outside the registration. Changes to the registered stu
 - Then the numbers of D029, D042 and D043 that the rule changes are computed again and named as those of the new rule.
 - Before this entry `right.py` was run on 16 trials to test it, and a scan of 40 tests of each cell of D029, without a verdict, found rows with fewer than three such people in 23 of its 157 cells.
 - After the first 18 cells of check 2 were seen, 12 of the 17 judged ones beyond their line, `compare/simulation/taken.py` was written to say what the rule takes there. It judges nothing, and the rule, the lines and the code stay as they are until the owner has decided.
+- Result of check 1 (2026-12-27, run from 07:46:45Z to 08:31:50Z at b5fdf45, Linux, Python 3.14.6, numpy 2.5.5 and pandas 3.1.2; `compare/simulation/rule.json`, its records `rule.jsonl` and log `rule.log`): met. Some verdict of the table of the shares was wrong in 0.8% to 7.4% of the trials of a cell. By the treated people who bought it was wrong in 7.2% of the tests with fewer than 10, in 0.5% to 6.5% of those with 10 to 99 and in at most 4.5% of those with 100 or more.
+- Result of check 2 (2026-12-27, run from 08:31:58Z to 11:17:13Z at b5fdf45 with the same software, stopped once by a time limit and resumed from its records; `right.json`, its records `right.jsonl` and log `right.log`): not met. In 30 of the 62 judged cells the rule takes more than a tenth of the right verdicts. The table gives the right verdicts of the 1,000 trials of a cell without the rule and with it, and the part lost. Cells beyond the line are bold, and cells that are not judged are in brackets.
+
+    | World | Treated | 3,000 people | 6,000 | 10,000 | 20,000 |
+    |---|---|---|---|---|---|
+    | visit, effect | 10% | **373 to 1, 99.7%** | **159 to 24, 84.9%** | (70 to 43, 38.6%) | 2,738 to 2,721, 0.6% |
+    | visit, effect | 50% | 2,170 to 2,145, 1.2% | 5,575 to 5,575, 0.0% | 10,077 to 10,077, 0.0% | 16,119 to 16,119, 0.0% |
+    | visit, effect | 90% | 620 to 620, 0.0% | 1,802 to 1,802, 0.0% | 3,674 to 3,674, 0.0% | 8,192 to 8,192, 0.0% |
+    | visit, no effect | 10% | **893 to 288, 67.7%** | **1,503 to 1,269, 15.6%** | 2,590 to 2,501, 3.4% | 11,556 to 11,475, 0.7% |
+    | visit, no effect | 50% | 4,935 to 4,829, 2.1% | 11,500 to 11,488, 0.1% | 17,675 to 17,675, 0.0% | 23,759 to 23,759, 0.0% |
+    | visit, no effect | 90% | (28 to 20, 28.6%) | 644 to 644, 0.0% | 2,712 to 2,712, 0.0% | 11,011 to 11,011, 0.0% |
+    | revenue, effect | 10% | **628 to 6, 99.0%** | **496 to 32, 93.5%** | **407 to 45, 88.9%** | **347 to 94, 72.9%** |
+    | revenue, effect | 50% | **490 to 245, 50.0%** | **526 to 357, 32.1%** | **676 to 574, 15.1%** | 996 to 981, 1.5% |
+    | revenue, effect | 90% | **205 to 101, 50.7%** | **268 to 211, 21.3%** | 279 to 258, 7.5% | 471 to 470, 0.2% |
+    | revenue, no effect | 10% | **1,431 to 138, 90.4%** | **1,244 to 495, 60.2%** | **1,087 to 508, 53.3%** | **956 to 519, 45.7%** |
+    | revenue, no effect | 50% | **845 to 483, 42.8%** | **885 to 635, 28.2%** | **1,118 to 929, 16.9%** | 2,012 to 1,940, 3.6% |
+    | revenue, no effect | 90% | **144 to 13, 91.0%** | **137 to 14, 89.8%** | (92 to 39, 57.6%) | (35 to 32, 8.6%) |
+    | visit, harm | 10% | **10,961 to 9,175, 16.3%** | 19,394 to 18,695, 3.6% | 22,346 to 22,097, 1.1% | - |
+    | visit, harm | 50% | 25,207 to 24,874, 1.3% | 28,137 to 28,041, 0.3% | 29,281 to 29,267, 0.0% | - |
+    | visit, harm | 90% | 406 to 377, 7.1% | 8,660 to 8,659, 0.0% | 21,967 to 21,967, 0.0% | - |
+    | revenue, harm | 10% | **3,884 to 518, 86.7%** | **3,763 to 1,633, 56.6%** | **4,366 to 2,970, 32.0%** | - |
+    | revenue, harm | 50% | **5,099 to 4,276, 16.1%** | 7,748 to 7,233, 6.6% | 11,307 to 10,933, 3.3% | - |
+    | revenue, harm | 90% | **297 to 62, 79.1%** | **237 to 42, 82.3%** | **174 to 39, 77.6%** | - |
+
+  - Beyond the line are 25 of the 31 judged cells with revenue, and 5 of the 31 with visits, all five with 10% treated and 3,000 or 6,000 people.
+  - The numbers of D042 stay to the last digit: what the largest estimate earns or loses where the test does not say is the same with the rule and without it (`sizes` in `right.json`).

@@ -1,0 +1,92 @@
+{
+ "0.3.0": {
+  "software": {
+   "numpy": "2.5.5",
+   "pandas": "3.1.2",
+   "python": "3.14.6"
+  },
+  "cells": [
+   {
+    "cell": 0,
+    "rows": 3000,
+    "outcome": "visit",
+    "treated": 0.1,
+    "trials": 200,
+    "stopped": 2,
+    "wrong": 0.025
+   },
+   {
+    "cell": 3,
+    "rows": 3000,
+    "outcome": "revenue",
+    "treated": 0.1,
+    "trials": 200,
+    "stopped": 3,
+    "wrong": 0.0
+   },
+   {
+    "cell": 4,
+    "rows": 3000,
+    "outcome": "revenue",
+    "treated": 0.5,
+    "trials": 200,
+    "stopped": 0,
+    "wrong": 0.02
+   },
+   {
+    "cell": 9,
+    "rows": 6000,
+    "outcome": "revenue",
+    "treated": 0.1,
+    "trials": 200,
+    "stopped": 1,
+    "wrong": 0.0
+   }
+  ]
+ },
+ "0.4.0": {
+  "software": {
+   "numpy": "2.5.5",
+   "pandas": "3.1.2",
+   "python": "3.14.6"
+  },
+  "cells": [
+   {
+    "cell": 0,
+    "rows": 3000,
+    "outcome": "visit",
+    "treated": 0.1,
+    "trials": 200,
+    "stopped": 2,
+    "wrong": 0.18
+   },
+   {
+    "cell": 3,
+    "rows": 3000,
+    "outcome": "revenue",
+    "treated": 0.1,
+    "trials": 200,
+    "stopped": 3,
+    "wrong": 0.365
+   },
+   {
+    "cell": 4,
+    "rows": 3000,
+    "outcome": "revenue",
+    "treated": 0.5,
+    "trials": 200,
+    "stopped": 0,
+    "wrong": 0.215
+   },
+   {
+    "cell": 9,
+    "rows": 6000,
+    "outcome": "revenue",
+    "treated": 0.1,
+    "trials": 200,
+    "stopped": 1,
+    "wrong": 0.29
+   }
+  ]
+ }
+}

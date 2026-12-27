@@ -721,3 +721,23 @@ Decisions about the code outside the registration. Changes to the registered stu
 
   - Beyond the line are 25 of the 31 judged cells with revenue, and 5 of the 31 with visits, all five with 10% treated and 3,000 or 6,000 people.
   - The numbers of D042 stay to the last digit: what the largest estimate earns or loses where the test does not say is the same with the rule and without it (`sizes` in `right.json`).
+- What the rule takes in the 30 cells beyond the line (2026-12-27, run from 11:17:19Z to 11:36:47Z at 93ee33d with the same software; `taken.json`, its records `taken.jsonl` and log `taken.log`). This was written after part of check 2 was seen, explains it and judges nothing.
+  - Of the 17,903 right verdicts taken 81.0% say that a share beats everybody, 18.3% that nobody beats a share and 0.7% that nobody beats everybody. Where the treatment has an effect all of them say that a share beats everybody.
+  - The table gives, for the verdict that a share beats everybody, the right ones taken in 1,000 trials and, after the stroke, the wrong ones that the rule takes in 1,000 trials of D044 with as many people, the same outcome and the same treated share, where no share beats everybody. D044 has no cells of 10,000 people. A verdict that comes about as often without a difference shows little where it is right. This holds for the effects: there the right ones are 1.1 to 4.4 times as many as the wrong ones. In the other worlds, where to treat nobody is best, they are 1.9 to 15 times as many, so there the rule also takes verdicts that show something.
+
+    | World | Treated | 3,000 people | 6,000 | 10,000 | 20,000 |
+    |---|---|---|---|---|---|
+    | visit, effect | 10% | 372 / 212 | 135 / 37 | - | - |
+    | visit, no effect | 10% | 577 / 212 | 234 / 37 | - | - |
+    | revenue, effect | 10% | 622 / 577 | 464 / 329 | 362 | 253 / 108 |
+    | revenue, effect | 50% | 245 / 157 | 169 / 78 | 102 | - |
+    | revenue, effect | 90% | 104 / 53 | 57 / 13 | - | - |
+    | revenue, no effect | 10% | 1,095 / 577 | 725 / 329 | 557 | 437 / 108 |
+    | revenue, no effect | 50% | 360 / 157 | 250 / 78 | 189 | - |
+    | revenue, no effect | 90% | 131 / 53 | 123 / 13 | - | - |
+    | visit, harm | 10% | 1,058 / 212 | - | - | - |
+    | revenue, harm | 10% | 2,039 / 577 | 1,489 / 329 | 1,071 | - |
+    | revenue, harm | 50% | 726 / 157 | - | - | - |
+    | revenue, harm | 90% | 234 / 53 | 195 / 13 | 135 | - |
+
+  - The words of the command, over the 65,575 trials of all 66 cells that were not stopped: the plan named never changes. In 112 trials the words no longer say that nobody should be treated and say that the test does not show it, all of them in the worlds where the treatment does harm.

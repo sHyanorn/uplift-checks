@@ -67,48 +67,79 @@ def slow_quantile(values):
     return (ranked[int(at) - 1] + (at - int(at)) * (ranked[int(at)] - ranked[int(at) - 1])) * (1 + 1e-5)
 
 
-def slow_draws(sides, rest, gain, w, e, groups, draws, seed):
-    """draws.draw() row by row, from the text of D029: the standard error of each difference, and each difference over its own in each
-    draw. `sides`: for each difference, the part of each row that the first side treats less that of the second."""
-    rows, block, held = range(len(w)), draws_module.BLOCK, draws_module.HELD
-    of_group = [[i for i in rows if groups[i] == g] for g in sorted(set(groups))]
+def slow_more(own, other, size):
+    """What an arm adds to a squared standard error by D049. `own` and `other`: for each group with an outcome in the arm and in the other one the
+    amount that the difference counts, the amount, and how often the group is there."""
+    counted = lambda of: sum(times * (part / amount)**2 for part, amount, times in of)
+    square = lambda of: sum(times * part**2 for part, _, times in of)
+    mean = lambda of: sum(times * amount**2 for _, amount, times in of) / sum(times for *_, times in of) if of else 0
+    scale = ((square(other) / mean(other) if other else 0) + 20) / (counted(other) + 20)
+    return max(0, (counted(own) + 1) * (square(own) + 20 * scale * mean(own)) / (counted(own) + 20) - square(own)) / size**2
+
+
+def slow_draws(sides, y, rest, gain, w, e, groups, draws, seed, cost=None, beside=0):
+    """draws.draw() row by row, from the text of D029, and with a `cost` from that of D049: the standard error of each difference, and each
+    difference over its own in each draw. `sides`: for each difference, the part of each row that the first side treats less that of the second."""
+    n, block, held, chance = len(w), draws_module.BLOCK, draws_module.HELD, {1: e, 0: 1 - e}
+    amount = [y[i] - np.median(y[w == w[i]]) for i in range(n)]
+    bought = [i for i in range(n) if amount[i] != 0]
+    of_group = [[i for i in range(n) if groups[i] == g] for g in sorted(set(groups))]
     whole = [group for group in of_group if len({w[i] for i in group}) == len({e[i] for i in group}) == 1]
     single = [group for group in of_group if group not in whole]
+    added = n * cost / np.average([abs(amount[i]) for i in bought], weights=[1 / chance[w[i]][i] for i in bought]) if cost else 0  # the outcomes that earn the cost
+    left = np.array([min(1, added / sum(1 / e[j] for j in bought if w[j])) if added and w[i] and amount[i] != 0 else 0 for i in range(n)])
+    for group in whole:
+        left[group] = max(left[group])
 
     # The units drawn in turn: as many groups as a whole as a block holds, then the rows of as many of the others, all of one size
     turns = [[whole[at:at + block]] for at in range(0, len(whole), block)]
     for size in sorted({len(group) for group in single}):
-        of_size, step = [group for group in single if len(group) == size], max(1, block // max(size, 2 * len(sides) + 2))
+        of_size, step = [group for group in single if len(group) == size], max(1, block // max(size, 2 * (len(sides) + beside) + 2))
         for some in (of_size[at:at + step] for at in range(0, len(of_size), step)):
             turns.append([[[i] for group in some for i in group[low:low + block]] for low in range(0, size, block)])
-    rng, treated = np.random.default_rng([20261115, 5, seed]), np.empty((draws, len(w)), int)
+    rng, treated = np.random.default_rng([20261115, 5, seed]), np.empty((draws, n), int)  # -1 for a row that is left out
     for turn in turns:
         for at in range(0, draws, held):
             for units in turn:
                 uniform = rng.random((min(held, draws - at), len(units)), dtype=np.float32)
                 for unit, u in zip(units, uniform.T):
                     treated[at:at + held, unit] = (u < e[unit[0]])[:, None]
+                may_leave = [unit for unit in units if left[unit[0]] or left.any() and unit not in whole]
+                for unit, u in zip(may_leave, rng.random((len(uniform), len(may_leave)), dtype=np.float32).T):
+                    treated[at:at + held, unit] = np.where((u >= left[unit[0]])[:, None], treated[at:at + held, unit], -1)
+    who, extra, times = [], [], np.zeros((draws, 0), int)  # people taken at random, who add, if treated, the amount of another one
+    if added:
+        who, extra = rng.integers(0, n, block), rng.choice(np.abs(amount)[bought], block)
+        times = np.vstack([rng.poisson(added / block * e[who], (min(held, draws - at), block)) for at in range(0, draws, held)])
 
-    def one(a, treated):
-        """The difference of the two weighted means and each row's part of its error."""
-        size = {arm: sum(1 / (e[i] if arm else 1 - e[i]) for i in rows if treated[i] == arm) for arm in (0, 1)}
-        mean = {arm: sum(a[i] * rest[i] / (e[i] if arm else 1 - e[i]) for i in rows if treated[i] == arm) / size[arm] for arm in (0, 1)}
-        part = [(a[i] * rest[i] - mean[1]) / e[i] / size[1] if treated[i] else (mean[0] - a[i] * rest[i]) / (1 - e[i]) / size[0]
-                for i in rows]
-        return mean[1] - mean[0], part
+    def one(a, treated, times=(), known=[0] * n):
+        """The difference of the two weighted means and its squared standard error. `known`: what the predictions say of each row."""
+        of = {arm: [[sum(f(i) / chance[arm][i] for i in group if treated[i] == arm) for f in (
+            lambda i: a[i] * rest[i], lambda i: 1, lambda i: a[i] * amount[i], lambda i: abs(amount[i]))] + [1] for group in of_group] for arm in (0, 1)}
+        of[1] += [[a[i] * x / e[i], 1 / e[i], a[i] * x / e[i], x / e[i], c] for i, x, c in zip(who, extra, times)]
+        size = {arm: sum(c * weight for _, weight, *_, c in of[arm]) for arm in (0, 1)}
+        mean = {arm: sum(c * x for x, *_, c in of[arm]) / size[arm] for arm in (0, 1)}
+        error = {arm: [(x - mean[arm] * weight) / size[arm] for x, weight, *_ in of[arm]] for arm in (0, 1)}
+        square = sum((treat - control + sum(known[i] for i in group))**2 for treat, control, group in zip(error[1], error[0], of_group))
+        square += sum(c * x**2 for x, c in zip(error[1][len(of_group):], times))
+        if cost is not None and any(a[i] * amount[i] for i in range(n)):
+            counted = {arm: [row[2:] for row in of[arm] if row[3] and row[4]] for arm in (0, 1)}
+            square += sum(slow_more(counted[arm], counted[1 - arm], size[arm]) for arm in (0, 1))
+        return mean[1] - mean[0], square
 
-    square = lambda part: sum(sum(part[i] for i in group)**2 for group in of_group)
-    se = []
+    se, t = [], []
     for a in sides:
-        level = sum(a[i] * gain[i] for i in rows) / len(w)
-        se.append(math.sqrt(square([own + (a[i] * gain[i] - level) / len(w) for i, own in enumerate(one(a, w)[1])])))
-    t = []
-    for draw in treated.tolist():
-        if len(set(draw)) == 1:  # one of the arms is empty
+        effect = np.multiply(a, gain)
+        se.append(math.sqrt(one(a, w, known=(effect - np.mean(effect)) / n)[1]))
+    stay = sum(1 - left)
+    middle = [(sum(a * rest * (1 - left)) + added * (np.mean([a[i] * x for i, x in zip(who, extra)]) if added else 0)) / (stay + added)
+              - sum(a * rest * (1 - left)) / stay for a in map(np.array, sides)]  # the mean of the draws, 0 without a cost
+    for draw, c in zip(treated.tolist(), times.tolist()):
+        if not {0, 1} <= set(draw):  # one of the arms is empty
             t.append([0.0] * len(sides))
             continue
-        parts = [one(a, draw) for a in sides]
-        t.append([d / math.sqrt(square(part)) if square(part) > 1e-20 else 0.0 for d, part in parts])  # no verdict without a standard error
+        made = [one(a, draw, c) for a in sides]
+        t.append([(d - m) / math.sqrt(square) if square > 1e-20 else 0.0 for (d, square), m in zip(made, middle)])  # no verdict without a standard error
     return se, t
 
 
@@ -117,7 +148,7 @@ def slow_draws(sides, rest, gain, w, e, groups, draws, seed):
 def test_the_critical_values_are_those_of_new_draws_written_out(design, monkeypatch):
     """Skewed amounts, a small control group, three models and two shares, one with a tie at the cut. Each family's two critical
     values, the standard errors at the shares, the intervals and the detectable differences against the draws row by row."""
-    monkeypatch.setattr(draws_module, "BLOCK", 16)
+    monkeypatch.setattr(draws_module, "BLOCK", 48)  # in which the rows of three groups are drawn at a time for one table, and of one for two
     r = np.random.default_rng(8)
     n, person = 80, r.permutation(np.repeat(np.arange(40), r.permutation([1, 2, 2, 3] * 10)))
     e = np.where(r.random(n) < 0.5, 0.6, 0.9) if "propensity" in design else np.full(n, 0.8)
@@ -145,13 +176,14 @@ def test_the_critical_values_are_those_of_new_draws_written_out(design, monkeypa
     mean = {arm: np.average(y[w == arm], weights=1 / (e if arm else 1 - e)[w == arm]) for arm in (0, 1)}
     centred, rest = [v - mean[arm] for v, arm in zip(y, w)], y - np.where(w == 1, mu1, mu0)
     of, apart = lambda family: [(p["a"], p["b"], p.get("share")) for p in family["pairs"]], []
-    for family, side, outcomes in (
-            (out["top"], lambda a, b, k: less(part[a, k], part[b, k]), (rest, mu1 - mu0)),
-            (out["top"]["against"], lambda a, b, k: less(part[a, k], part[b, k]), (rest, mu1 - mu0)),
-            (out["families"]["V3"], lambda a, b, k: less(places[a], places[b], -1), (centred, [0] * n)),
-            (out["families"]["V6"], lambda a, b, k: less(places[a], places[b], -1), (rest, mu1 - mu0)),
-            (out["families"]["V11"], lambda a, b, k: less(sums[a], sums[b]), (rest, mu1 - mu0))):
-        se, t = slow_draws([side(*label) for label in of(family)], *outcomes, w, e, groups, 100, 5)
+    against = len(out["top"]["against"]["pairs"])
+    for family, side, outcomes, options in (
+            (out["top"], lambda a, b, k: less(part[a, k], part[b, k]), (rest, mu1 - mu0), {"beside": against}),
+            (out["top"]["against"], lambda a, b, k: less(part[a, k], part[b, k]), (rest, mu1 - mu0), {"cost": 0.1}),
+            (out["families"]["V3"], lambda a, b, k: less(places[a], places[b], -1), (centred, [0] * n), {}),
+            (out["families"]["V6"], lambda a, b, k: less(places[a], places[b], -1), (rest, mu1 - mu0), {}),
+            (out["families"]["V11"], lambda a, b, k: less(sums[a], sums[b]), (rest, mu1 - mu0), {})):
+        se, t = slow_draws([side(*label) for label in of(family)], y, *outcomes, w, e, groups, 100, 5, **options)
         assert family["c"] == pytest.approx([slow_quantile([max(x) for x in t]), slow_quantile([-min(x) for x in t])], rel=1e-9)
         apart.append(abs(family["c"][0] - family["c"][1]))
         for p, own, each in zip(family["pairs"], se, zip(*t)):
@@ -302,9 +334,9 @@ def test_top_shares_give_each_models_difference_from_treating_nobody_and_everybo
         assert p["seed values"][0] == p["difference"] and len(p["seed values"]) == 3
         assert p["identical"] == (p["b"] == "everybody" and p["share"] == 1), p  # the top 100% are everybody
     # a cost C per treated row takes C x share off the difference from nobody, adds C x (1 - share) to that from
-    # everybody, and leaves the standard errors and the critical values as they are
+    # everybody, and leaves the standard errors as they are; the critical values are those of draws in which a treatment earns it (D049)
     free = run(data, top=shares)["top"]["against"]
-    assert free["c"] == top["against"]["c"]
+    assert free["c"] != top["against"]["c"]
     for p, q in zip(free["pairs"], pairs):
         shift = cost * p["share"] if p["b"] == "nobody" else -cost * (1 - p["share"])
         assert q["difference"] == pytest.approx(p["difference"] - shift, abs=1e-15) and q["se"] == p["se"]
@@ -321,12 +353,12 @@ def no_outcome_below_the_cut(rows=2000):
 def test_a_difference_that_no_outcome_decides_has_se_zero_and_leaves_the_critical_values_as_they_are(monkeypatch):
     """No outcome lies below a's cuts at 0.6 and 0.9, so everybody earns what the top shares do in every draw."""
     kept, draw = [], draws_module.draw
-    monkeypatch.setattr(draws_module, "draw", lambda *args: kept.append(draw(*args)) or kept[-1])
+    monkeypatch.setattr(draws_module, "draw", lambda *args, **options: kept.append(draw(*args, **options)) or kept[-1])
     top = compare(no_outcome_below_the_cut(), "w", "y", {"a": "a", "b": "b"}, replicates=50, top=[0.6, 0.9])["top"]
     against = [(p["a"], p["b"]) for p in top["against"]["pairs"]]
     for key, p in zip(against, top["against"]["pairs"]):
         assert ((p["difference"], p["se"], p["separated"]) == (0, 0, 0)) == (key == ("a", "everybody"))
-    t = kept[-1][-1][:, len(top["pairs"]):][:, [key != ("a", "everybody") for key in against]]
+    t = kept[-1][-1][:, [key != ("a", "everybody") for key in against]]
     assert top["against"]["c"] == draws_module.critical(t, np.full(t.shape[1], True))[0]
 
 
@@ -349,12 +381,16 @@ def known(share):
 
 
 def test_a_difference_that_no_draw_gives_a_standard_error_is_few():
-    """The predictions leave no error in the top half, so every draw gives it the difference 0 from nobody, and its critical values would
-    be 0. The data's standard error is that of the predicted effects."""
-    top = compare(known(0.6), "w", "y", {"a": "a", "b": "b"}, "mu0", "mu1", replicates=50, propensity="e", primary="V3", top=[0.5])["top"]
-    nobody, everybody, *others = top["against"]["pairs"]
-    assert (nobody["b"], nobody["few"], nobody["separated"], nobody["low"]) == ("nobody", True, 0, None) and nobody["se"] > 0.03
-    assert not any(p["few"] for p in (everybody, *others, *top["pairs"]))
+    """The predictions leave no error in the top 60% by a, which c ranks the other way round. So every draw gives the top halves of the two the
+    difference 0, and its critical values would be 0. The data's standard error is that of the predicted effects."""
+    data = known(0.6)
+    first = data["a"].argsort()[::-1][:1200]
+    data["c"] = data["a"]
+    data.loc[first, "c"] = data["a"][first[::-1]].to_numpy()
+    top = compare(data, "w", "y", {"a": "a", "b": "b", "c": "c"}, "mu0", "mu1", replicates=50, propensity="e", primary="V3", top=[0.5])["top"]
+    a_b, a_c, b_c = top["pairs"]
+    assert (a_c["b"], a_c["few"], a_c["separated"], a_c["low"]) == ("c", True, 0, None) and a_c["se"] > 0.02
+    assert not any(p["few"] for p in (a_b, b_c, *top["against"]["pairs"]))
 
 
 def test_a_difference_with_se_zero_is_few_although_an_outcome_decides_it():
@@ -400,14 +436,13 @@ def small_control(seed, rows=12_500):
 
 
 def test_a_control_group_without_a_purchase_in_a_share_gives_no_verdict():
-    """The top tenth holds 27 purchases, all of treated rows, which happens in a quarter of the draws. The difference is five standard
-    errors above 0 and its interval reaches below 0."""
+    """The top tenth holds 27 purchases, all of treated rows, which happens in a quarter of the draws. The interval of the difference reaches below 0."""
     data = small_control(18)
     inside = data[(data["a"] >= data["a"].quantile(0.9)) & (data["y"] == 1)]
     p = compare(data, "w", "y", {"a": "a", "constant": "constant"}, replicates=100, propensity="e", primary="V3",
                 top=[0.1, 0.9])["top"]["against"]["pairs"][0]
     assert (p["a"], p["b"], p["share"], inside["w"].min()) == ("a", "nobody", 0.1, 1)
-    assert p["difference"] > 4 * p["se"] and p["low"] < 0 and (p["separated"], p["few"]) == (0, False)
+    assert p["difference"] > p["se"] and p["low"] < 0 and (p["separated"], p["few"]) == (0, False)
 
 
 def test_a_tie_between_the_data_and_the_draws_is_no_verdict():
@@ -433,7 +468,7 @@ def test_a_few_large_groups_are_drawn_a_block_at_a_time(by_row, monkeypatch):
     parts, y, gain, w, e, groups = inputs(200)
     monkeypatch.setattr(draws_module, "BLOCK", 16)
     se, _, _, t = draws_module.draw(lambda rows: parts[:, rows], 2, y, y, gain, w, e, groups, 100, 1)
-    slow_se, slow_t = slow_draws(parts, y, gain, w, e, groups, 100, 1)
+    slow_se, slow_t = slow_draws(parts, y, y, gain, w, e, groups, 100, 1)
     np.testing.assert_allclose(se, slow_se)
     np.testing.assert_allclose(t, slow_t, rtol=1e-9, atol=1e-12)
     monkeypatch.undo()
@@ -464,12 +499,13 @@ def stores(by_row=False, seed=2):
                          "store": store, "e": 0.5})
 
 
-def values_of(data, **options):
-    """The critical values of the top half against nobody and everybody, from 4,000 draws."""
+def values_of(data, table="against", **options):
+    """The critical values of the top half against nobody and everybody, or with "top" against the other model's, from 4,000 draws."""
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(draws_module, "DRAWS", 200)
-        return compare(data, "w", "y", {"a": "a", "constant": "constant"}, replicates=20, propensity="e", primary="V3", top=[0.5],
-                       **{"group": "store"} | options)["top"]["against"]["c"]
+        top = compare(data, "w", "y", {"a": "a", "constant": "constant"}, replicates=20, propensity="e", primary="V3", top=[0.5],
+                      **{"group": "store"} | options)["top"]
+    return (top["against"] if table == "against" else top)["c"]
 
 
 @pytest.mark.parametrize("by_row", [True, False])
@@ -477,7 +513,7 @@ def test_a_draw_has_the_standard_error_of_its_groups(by_row):
     """Over the standard error of 300 rows a draw is close to normal, and over that of 12 stores it has the tails of a t with 11 degrees
     of freedom, also when one of the stores has a row in the other arm."""
     data = stores(by_row)
-    assert min(values_of(data)) > 1.1 * max(values_of(data, group=None))
+    assert min(values_of(data, "top")) > 1.05 * max(values_of(data, "top", group=None))  # 2.20 and 1.96 are their quantiles
 
 
 @pytest.mark.parametrize("design", ["a whole", "rows", "rows with probabilities of their own"])
@@ -511,7 +547,7 @@ def test_a_draw_that_leaves_an_arm_empty_counts_as_zero():
     w, y, e = np.array([1, 1, 0, 1, 1, 0, 1]), np.array([1.0, 0, 2, 5, 0, 1, 0]), np.full(7, 0.8)
     parts, gain = [[1, 1, 0, 0, 1, 1, 0], [0, 1, 1, 1, 0, 0, 1]], np.zeros(7)
     se, _, _, t = draws_module.draw(lambda rows: np.array(parts, float)[:, rows], 2, y, y, gain, w, e, np.arange(7), 200, 1)
-    slow_se, slow_t = slow_draws(parts, y, gain, w, e, np.arange(7), 200, 1)
+    slow_se, slow_t = slow_draws(parts, y, y, gain, w, e, np.arange(7), 200, 1)
     assert sum(x == [0, 0] for x in slow_t) > 20
     np.testing.assert_allclose(se, slow_se)
     np.testing.assert_allclose(t, slow_t, rtol=1e-9, atol=1e-12)
@@ -544,45 +580,8 @@ def test_leaving_out_rows_without_an_outcome_is_few_and_not_identical():
     a = [p for p in top["against"]["pairs"] if (p["a"], p["b"]) == ("a", "everybody")]
     assert [(p["difference"], p["se"]) for p in a] == [(0, 0)] * 3
     assert [(p["identical"], p["few"]) for p in a] == [(False, True), (False, True), (True, False)]
-    assert top["against"]["note"] == ("few: fewer than 3 treated people decide these differences, or their SE is 0: a - everybody at 0.6, "
-                                      "a - everybody at 0.9, b - everybody at 0.9")
-
-
-@pytest.mark.parametrize("bought, groups, few", [(0, None, True), (2, None, True), (3, None, False), (3, 2, True), (4, 3, False)])
-def test_a_verdict_on_a_share_needs_three_treated_people_who_decide_it(bought, groups, few, monkeypatch):
-    """Ten control people below a's cut at 0.9 buy, and so many treated ones, who can be the rows of fewer customers. Everything else in the
-    result stays, and so do the rows of two models, whichever treated people decide them (D046)."""
-    d = no_outcome_below_the_cut()
-    last = d["a"].argsort()[:200]
-    treated, control = (last[d["w"].to_numpy()[last] == arm] for arm in (1, 0))
-    d.loc[[*treated[:bought], *control[:10]], "y"] = 1
-    d["person"] = d.index
-    if groups:
-        d.loc[treated[:bought], "person"] = treated[:groups].tolist() + [treated[0]] * (bought - groups)
-    call = lambda: compare(d, "w", "y", {"a": "a", "b": "b"}, replicates=50, top=[0.9], group="person" if groups else None)
-    rows = lambda out: {(p["a"], p["b"]): p for p in out["top"]["against"].pop("pairs")}
-    out = call()
-    monkeypatch.setattr(draws_module, "TREATED", 0)
-    without = call()
-    now, before = rows(out), rows(without)
-    assert (now["a", "everybody"]["few"], before["a", "everybody"]["few"]) == (few, False) and not now["a", "nobody"]["few"]
-    for key, p in now.items():
-        assert p == before[key] or p["few"] and p["low"] is None and not p["separated"] and p["difference"] == before[key]["difference"], key
-    for x in (out, without):  # the words follow the rows
-        del x["answer"]
-        x["top"]["against"].pop("note", None)
-    assert out == without
-
-
-@pytest.mark.parametrize("bought, few", [(2, True), (3, False)])
-def test_a_verdict_on_everybody_against_nobody_needs_three_treated_people_too(bought, few):
-    """So many treated people buy in the whole test, and 100 control people do (D046)."""
-    d = no_outcome_below_the_cut()
-    treated, control = (d.index[d["w"] == arm] for arm in (1, 0))
-    d["y"] = 0
-    d.loc[[*treated[:bought], *control[:100]], "y"] = 1
-    row = compare(d, "w", "y", {"a": "a", "b": "b"}, replicates=50, top=[0.9])["top"]["against"]["pairs"][-1]
-    assert (row["a"], row["b"], row["few"], row["separated"]) == ("everybody", "nobody", few, 0 if few else -1)
+    assert top["against"]["note"] == ("few: no outcome decides these differences, or their SE is 0: a - everybody at 0.6, "
+                                      "a - everybody at 0.9")
 
 
 def test_only_equal_rankings_are_identical():

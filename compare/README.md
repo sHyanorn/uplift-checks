@@ -15,8 +15,8 @@ The first command writes a synthetic test of 20,000 people in which A scores the
 ...
 Answer (gains per 1,000 people, treated or not, in units of y, less the cost of treating; 95% intervals)
 Model: A ranks people better than B and C (V3).
-Everybody: the test does not say whether treating everybody pays: -11.1 to 26.3, estimate 7.64.
-Share: treat the top 50% by A. It earns 26.3 to 53.4 more than treating nobody, estimate 39.9, and 19.2 to 45.2 more than treating everybody, estimate 32.3.
+Everybody: the test does not say whether treating everybody pays: -11 to 26.1, estimate 7.64.
+Share: treat the top 50% by A. It earns 26.4 to 53.3 more than treating nobody, estimate 39.9, and 19.3 to 45.1 more than treating everybody, estimate 32.3.
 The top 10%, 30%, 70% and 90% by A pay too, and no row says which share is best.
 ```
 
@@ -37,10 +37,10 @@ B - C     0.00852    0.0053   0.0117      a > b
 
 Top shares, per 1,000 people, less 100 per 1,000 treated: 95% intervals that hold for all 31 differences at once
 plan       share  vs nobody    low  high  separated  vs everybody    low  high  separated
-everybody      1       7.64  -11.1  26.3         no
-A            0.1       11.6   5.33  17.7      a > b          3.91  -13.9  21.5         no
-A            0.3       27.1   16.5  37.6      a > b          19.4   3.84  34.9      a > b
-A            0.5       39.9   26.3  53.4      a > b          32.3   19.2  45.2      a > b
+everybody      1       7.64    -11  26.1         no
+A            0.1       11.6   5.36  17.7      a > b          3.91  -13.7  21.4         no
+A            0.3       27.1   16.6  37.5      a > b          19.4   3.94  34.8      a > b
+A            0.5       39.9   26.4  53.3      a > b          32.3   19.3  45.1      a > b
 ...
 ```
 

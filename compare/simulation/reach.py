@@ -19,8 +19,9 @@ import rows
 import runs
 import strata
 
-from uplift_compare.draws import TREATED, Placed
+from uplift_compare.draws import Placed
 
+TREATED = 3  # the rule
 HARM = [i for i, cell in enumerate(rows.CELLS) if cell[0] == "harm"]
 SIZES = {job: r["size"] for job, r in runs.read(runs.HERE / "detect.jsonl")[1].items()}
 

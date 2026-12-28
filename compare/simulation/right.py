@@ -24,7 +24,7 @@ from uplift_compare.answer import decide
 TRIALS, JUDGED, LOST = 1000, 100, 0.1  # the right verdicts from which on a cell is judged, and the part of them that it may lose
 OWN = len(sizes.CELLS)  # the cells of sizes.py; those of answers.py, of 20,000 people, follow
 sizes.CELLS += [(treat.ROWS, *cell) for cell in answers.CELLS]
-CELLS, LEAST = sizes.CELLS, draws.TREATED
+CELLS, LEAST = sizes.CELLS, 3
 
 
 def words(out):

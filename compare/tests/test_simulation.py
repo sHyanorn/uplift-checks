@@ -1,6 +1,7 @@
 """The coverage script of D025 sets compare()'s differences beside their own true values. That of D020 passes the true expected margins as the outcome predictions. That of D023, heavy.py, runs
 with the package at 38a6a34, as D023's result removed the Gaussian value it calls, D025's arms.py with that at 0db0e0a, as D028
-removed the count of outcomes, and D028's misses.py with that at e5bd310, as D029 removed `misses`. D043's own.py and beside.py run with that at 9d64e8a, as D043 took the column of costs out."""
+removed the count of outcomes, and D028's misses.py with that at e5bd310, as D029 removed `misses`. D043's own.py and beside.py run with that at 9d64e8a, as D043 took the column of costs out.
+D046's right.py, taken.py and reach.py run with that at 34eb5cd, as D050 took the rule of three treated people out, and so does wider.py, whose intervals the package now has."""
 
 import importlib.util
 import json
@@ -523,6 +524,17 @@ def test_a_treatment_that_earns_its_cost_leaves_no_difference(outcome, world, ti
         assert abs(p["difference"]) < 5 * p["se"], (p["a"], p["b"], p.get("share"))
 
 
+@pytest.mark.parametrize("cell", [1, 2])
+def test_people_who_stay_leave_no_difference_either(cell, monkeypatch):
+    module = script("again", monkeypatch)
+    _, treated, rate, more = module.STAY[cell]
+    data, options = module.stay(100_000, treated, rate, more, 7)
+    stays = [data["y"][data["w"] == arm].mean() for arm in (0, 1)]
+    assert stays == [pytest.approx(rate, abs=0.01), pytest.approx(rate + more, abs=0.01)]
+    out = compare(data, "w", "y", {m: m for m in module.treat.MODELS}, replicates=20, primary="V3", top=module.treat.SHARES, **options)
+    assert all(abs(p["difference"]) < 5 * p["se"] for p in out["top"]["against"]["pairs"])
+
+
 def test_the_wrong_verdicts_are_counted_by_table_and_by_side(monkeypatch):
     module = script("equal", monkeypatch)
     of = lambda bought, says="open", **wrong: {"wrong": {name: wrong.get(name, []) for name in module.TABLES}, "bought": bought, "says": says}
@@ -567,24 +579,24 @@ def test_the_verdicts_are_counted_on_the_tests_that_gave_them(monkeypatch):
         assert (int((data["y"][data["w"] == 1] > 0).sum()) == record["bought"]) == (name == "equal")
 
 
-def test_the_rule_takes_the_verdicts_that_the_command_takes(monkeypatch):
-    """right.py takes them from a run without the rule. On tests of 3,000 people with 10% treated, where it takes some, the words and the verdicts
-    are those of a run with it. In the last test three verdicts rest on 3 treated people each, and the rule changes the words."""
-    sizes(monkeypatch)
-    module, taken = script("right"), 0
-    monkeypatch.setattr(module.draws, "TREATED", module.LEAST)  # trial() sets it to 0, and the end of the test back
-    monkeypatch.setattr(module.sizes, "REPLICATES", 20)
-    for name, t in (*(("revenue, effect", t) for t in range(8)), ("visit, harm", 18)):
-        cell = module.CELLS.index((3000, name, 0.1))
-        found, seed = module.trial((cell, t)), module.sizes.SEED + 10_000 * cell + t
-        monkeypatch.setattr(module.draws, "TREATED", module.LEAST)
-        out = compare(module.answers.test(name, 0.1, seed, 3000), "w", "y", {m: m for m in module.treat.MODELS}, replicates=20, seed=seed,
-                      primary="V3", top=module.treat.SHARES, cost=module.treat.WORLDS[name][2])
-        assert (found["says"][1], found["plan"][1]) == module.words(out)
-        assert found["right"][1] + found["wrong"][1] == sum(p["separated"] != 0 for p in out["top"]["against"]["pairs"])
-        taken += found["right"][0] + found["wrong"][0] - found["right"][1] - found["wrong"][1]
-    assert found["says"] == ["nobody", "open"]
-    assert taken > 3 and module.LEAST == module.draws.TREATED == 3
+def test_the_shares_get_the_intervals_of_the_check_of_d049(monkeypatch):
+    """Those of wider.py on tests of its cells that went through compare(), from their seeds: customers treated as one and visit by visit, chances of
+    treatment of their own, returns, predictions, and a gain or loss in every row."""
+    module = script("wider", monkeypatch)
+    of, table = module.package.draw, lambda data, options, seed: compare(
+        data, "w", "y", {m: m for m in module.treat.MODELS}, replicates=module.REPLICATES, seed=seed, primary="V3", top=module.treat.SHARES, **options)["top"]["against"]
+    cells = [i for i, (kind, _, cell) in enumerate(module.CELLS) if kind == "special" and cell[1] == 3000]
+    assert len(cells) == len(module.SPECIAL)
+    for i in cells:
+        seed = module.SEED["run"] + 10_000 * i
+        data, options = module.special(*module.CELLS[i][2], seed)
+        ours = table(data, options, seed)
+        with monkeypatch.context() as patch:
+            patch.setattr(module.package, "draw", lambda *args, cost=None, beside=0: of(*args, beside=beside) if cost is None else module.draw(*args, True, cost, True))
+            theirs = table(data, options, seed)
+        assert [p["separated"] for p in ours["pairs"]] == [p["separated"] for p in theirs["pairs"]]
+        ends = lambda of: [p[end] for p in of["pairs"] for end in ("low", "high")]
+        assert ends(ours) == pytest.approx(ends(theirs), rel=1e-9)
 
 
 def test_the_taken_verdicts_are_those_of_the_cells_beyond_the_line(monkeypatch):

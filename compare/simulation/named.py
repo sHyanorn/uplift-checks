@@ -3,7 +3,8 @@
     python simulation/named.py ANSWERS.jsonl RECORD.json
 
 ANSWERS.jsonl is the record of answers.py, which holds the plan that each trial named and the critical values of its table, and not the
-estimate. That needs no half-samples, so each trial's data are drawn again from its seed and the estimate and its standard error computed.
+estimate. That needs no half-samples, so each trial's data are drawn again from its seed and the estimate and its standard error computed, the
+latter by the package, as that of the intervals of D050 is more than the variance of the two means.
 Two simple corrections stand beside it: the estimate times 1 - (standard error / estimate)^2, and the middle between it and the lower end.
 """
 
@@ -25,10 +26,10 @@ def named(record):
     (i, t), (m, share), (low, high) = record["job"], record["plan"], record["c"]
     name, treated = answers.CELLS[i]
     data = answers.test(name, treated, answers.SEED + 10_000 * i + t)
-    gained = draws.Placed(data[m].to_numpy()).part(share) * data["y"].to_numpy(float)
-    arms = [gained[data["w"].to_numpy() == arm] for arm in (1, 0)]
-    estimate = arms[0].mean() - arms[1].mean() - treat.WORLDS[name][2] * share
-    se, true = np.sqrt(sum(x.var() / len(x) for x in arms)), answers.value(name, m, share)
+    part, w, y, none, cost = draws.Placed(data[m].to_numpy()).part(share), data["w"].to_numpy(), data["y"].to_numpy(float), np.zeros(len(data)), treat.WORLDS[name][2]
+    estimate = np.subtract(*((part * y)[w == arm].mean() for arm in (1, 0))) - cost * share
+    (se,), *_ = draws.draw(lambda rows: part[None, rows], 1, y, y, none, w, np.full(len(w), w.mean()), np.arange(len(w)), 1, 0, cost)
+    true = answers.value(name, m, share)
     return i, estimate, true, estimate - low * se <= true <= estimate + high * se, estimate * (1 - (se / estimate)**2), estimate - low * se / 2
 
 

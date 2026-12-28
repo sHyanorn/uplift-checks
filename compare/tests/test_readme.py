@@ -274,7 +274,7 @@ def test_the_check_of_the_intervals_gives_the_numbers_of_its_record():
 
 def test_the_answer_s_prices_are_those_of_its_record():
     """In the command's last line, the README's sentence on the two ways on and the reference."""
-    of = record("simulation/answers.json")
+    of = record("simulation/0.6.0/answers.json")
     cells, rule, largest, unsaid = of["cells"], *(f"by the {x}" for x in ("rule", "largest estimate", "largest estimate where the test does not say"))
     assert not (of["beyond it"] or of["stopped too often"]) and len(cells) == 12
     enough = [c for c in cells if c["says"]["open"] * c["trials"] >= 100]
@@ -392,6 +392,8 @@ def test_the_verdicts_on_a_share_are_wrong_and_right_as_often_as_in_the_check_of
     gives(paragraph(news, "- **Which verdicts go").replace("20% of them", ""), [small["new"], small[before], found("new")[0], found("today")[0], found("new")[1]], PERCENT)
     harm = [c["right"]["new"] / c["right"][before] for c in cells.values() if c["world"][:2] == ["revenue, harm", 0.8]]
     gives(paragraph(news, "- **Which verdicts come"), [min(harm), max(harm)], r"\d\.\d")
+    named = [100 * record(f"simulation/{name}answers.json")["cells"][0]["says"]["share"] for name in ("0.6.0/", "")]  # visits, 10% treated
+    gives(paragraph(news, "- **Which verdicts come").replace("80% treated", "").replace("10% of them", ""), named, PERCENT)
 
 
 def test_the_earlier_versions_are_wrong_as_often_as_said():
@@ -412,7 +414,7 @@ def test_the_earlier_versions_are_wrong_as_often_as_said():
 
 
 def test_the_estimate_of_a_named_share_runs_as_high_as_in_its_record():
-    cells = record("simulation/named.json")["cells"]
+    cells = record("simulation/0.6.0/named.json")["cells"]
     high, held = ([c[key] for c in cells] for key in ("estimate over true gain", "intervals that hold the true gain"))
     assert [(c["world"], c["treated"]) for c in cells] == [("visit, effect", 0.1), ("visit, effect", 0.5), ("visit, effect", 0.9), ("revenue, effect", 0.5), ("revenue, effect", 0.9)]
     visit, revenue = [100 * (x - 1) for x in high[:3]], high[3:]
@@ -421,7 +423,7 @@ def test_the_estimate_of_a_named_share_runs_as_high_as_in_its_record():
     gives(plan, revenue, r"\d\.\d")
     entry = paragraph(CHECKS, "- The estimate of a named share").replace("10%, 50% and 90% treated", "").replace("50% and 90% treated", "")
     gives(entry, [*visit, *(100 * x for x in held)], PERCENT)
-    gives(entry.split("times it")[0], revenue, r"\d\.\d(?!%)")
+    gives(entry.split("true gain of")[1].split("times it")[0], revenue, r"\d\.\d(?!%)")
 
 
 def test_the_sizes_the_customers_and_the_strata_have_the_numbers_of_their_records():

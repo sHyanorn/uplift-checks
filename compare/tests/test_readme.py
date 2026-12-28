@@ -327,12 +327,14 @@ def test_the_costs_taken_off_the_outcome_are_wrong_as_often_as_in_their_record()
     assert [f"{c['rows']:,}" for c in rare] == re.findall(r"of (?:those of )?(\d,\d+)", said)
 
 
-def test_the_rule_on_treated_buyers_was_wrong_as_often_as_in_its_records():
-    rule, before = (record(f"simulation/{name}.json") for name in ("rule", "buyers"))
-    wrong, without = ([100 * c["wrong with at least"]["0"] for c in x["cells"]] for x in (rule, before))
-    treated = {c["cell"]: c["treated who bought"] for c in rule["cells"]}  # with 90% treated, and beside them the control people who bought
+def test_the_verdicts_with_few_treated_buyers_are_wrong_as_often_as_in_their_record():
+    of = record("simulation/0.6.0/rule.json")
+    wrong, few = [100 * c["wrong with at least"]["0"] for c in of["cells"]], of["classes"][0]
+    treated = {c["cell"]: c["treated who bought"] for c in of["cells"]}  # with 90% treated, and beside them the control people who bought
     rises = [100 * (treated[c["cell"]] / 9 / c["bought in the smaller arm"][1] - 1) for c in record("simulation/equal.json")["cells"] if c["cell"] in (14, 17)]
-    gives(paragraph(CHECKS, "- A verdict on a share with few"), [*rises, min(wrong), max(wrong), min(without), max(without)], PERCENT)
+    said = paragraph(CHECKS, "- A verdict on a share with few")
+    gives(said, [*rises, min(wrong), max(wrong), 100 * of["bound"], 100 * few["wrong"]], PERCENT)
+    assert f"In the {few['trials']} tests" in said and max(wrong) < 100 * of["bound"]
 
 
 def test_the_verdicts_of_0_5_0_where_more_people_buy_were_wrong_as_often_as_in_their_record():
@@ -458,8 +460,8 @@ def test_the_sizes_the_customers_and_the_strata_have_the_numbers_of_their_record
         assert f"{right:,} of 8,000" in paragraph(CHECKS, "- The note on a column")
     assert "8,000 of 8,000" in paragraph(CHANGES, "- **Hear of rows") and "14,000 with one treated share" in paragraph(CHANGES, "- **Hear of rows")
 
-    of = record("simulation/strata.json")
-    way = lambda name, effect: [c for c in of["cells"] if (c["way"], c["effect"]) == (name, effect)]
+    of, then = record("simulation/0.6.0/strata.json"), record("simulation/strata.json")
+    way = lambda name, effect, of=of: [c for c in of["cells"] if (c["way"], c["effect"]) == (name, effect)]
     assert of["beyond it"] == of["stopped too often"] == [] and len(way("strata", False)) == 7
     without, with_it = ([100 * c["wrong"]["against"] for c in way(name, False)] for name in ("nothing", "strata"))
     table = max(100 * x for c in way("strata", False) for x in c["wrong"].values())
@@ -467,7 +469,7 @@ def test_the_sizes_the_customers_and_the_strata_have_the_numbers_of_their_record
     gives(paragraph(CHECKS, "- Parts with").replace("20%, 40%, 60% and 80%", ""),
           [table, 100 * of["bound"], max(with_it), min(without), max(without), 100 * right[0] / right[1]], PERCENT)
     gives(next(line for line in FILE.splitlines() if line.startswith("| `--strata`")), [max(without)], PERCENT)
-    gives(paragraph(CHANGES, "- **Test in weeks"), [max(without), max(with_it)], PERCENT)
+    gives(paragraph(CHANGES, "- **Test in weeks"), [max(100 * c["wrong"]["against"] for c in way(name, False, then)) for name in ("nothing", "strata")], PERCENT)
 
 
 def test_the_run_times_are_those_of_their_records():

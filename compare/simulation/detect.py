@@ -4,11 +4,12 @@
     python simulation/detect.py summary TRIALS.jsonl RECORD.json
 
 A trial draws a first test of 20,000 people from a world of treat.py and asks how many people the next test needs to find a row's true
-difference. It then draws a test of that many people and looks whether the row has the right verdict. The trials need the package at 236f657,
-as --detect did not meet its rule and was taken out.
+difference. It then draws a test of that many people and looks whether the row has the right verdict. The option did not meet its rule and
+was taken out, so the size is computed here from MDD_sim, as the option did.
 """
 
 import json
+import math
 import sys
 
 import answers
@@ -36,14 +37,14 @@ def true(cell):
     return treated * (answers.areas(name)[a] - answers.areas(name)[b])
 
 
-def row(cell, seed, rows, **options):
+def row(cell, seed, rows):
     """The row of a cell in the output of a test of so many people. Each has the treated share as its propensity, which gives the values of
     a test without one and skips the test of D014, as in treat.py."""
     name, treated, a, b, share = cell
     data = answers.test(name, treated, seed, rows)
     shares = {} if share is None else {"top": treat.SHARES, "cost": treat.WORLDS[name][2]}
     out = compare(data.assign(e=data["w"].mean()), "w", "y", {m: m for m in treat.MODELS}, replicates=REPLICATES, seed=seed, primary="V3",
-                  propensity="e", **shares, **options)
+                  propensity="e", **shares)
     pairs = out["families"]["V3"]["pairs"] if share is None else out["top"]["against"]["pairs"]
     return next(p for p in pairs if (p["a"], p["b"], p.get("share")) == (a, b, share))
 
@@ -51,7 +52,7 @@ def row(cell, seed, rows, **options):
 def trial(job):
     i, t = job
     seed = SEED + 10_000 * i + 2 * t
-    size = row(CELLS[i], seed, treat.ROWS, detect=[abs(true(CELLS[i]))])["to detect"][0]["size"]
+    size = math.ceil(treat.ROWS * (row(CELLS[i], seed, treat.ROWS)["MDD_sim"] / true(CELLS[i])) ** 2)
     return {"size": size, "verdict": row(CELLS[i], seed + 1, size)["separated"]}
 
 

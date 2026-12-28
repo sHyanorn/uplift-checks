@@ -1,0 +1,1 @@
+{"made": {"package": "e21c5616bdf317a1d17ed465230c6b9e549ff548", "script": "8f513d0d09ea150f1c908a38bc6f1f9b6b38f2d6", "numpy": "2.5.5", "pandas": "3.1.2", "python": "3.14.6", "uplift-compare": "0.5.0"}, "world": [6000, 0.5, 0.03, 3, 1.5], "trials": 1000, "wrong, by half-samples": {"200": 42, "2000": 43}, "wrong with one of the two alone": {"200": 3, "2000": 4}}

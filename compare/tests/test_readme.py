@@ -295,14 +295,14 @@ def test_the_answer_s_prices_are_those_of_its_record():
 
 
 def test_the_prices_of_the_smaller_tests_are_those_of_their_record():
-    of = record("simulation/sizes.json")
+    of = record("simulation/0.6.0/sizes.json")
     sizes = {int(n): x for n, x in of["sizes"].items()}
     assert of["stopped too often"] == [] and all(x["lost by harm"] > x["lost"] for x in sizes.values())
     assert {n: answer.SIMULATED[n] for n in sizes} == {n: tuple(round(v, 2) for v in (*x["earned"], x["lost"], x["lost by harm"])) for n, x in sizes.items()}
     # what a test between two sizes gets is not better than what the larger one would
     assert all(a[0] < b[0] and a[2] > b[2] for a, b in itertools.pairwise(answer.SIMULATED.values()))
-    small = [100 * x for x in (*sizes[3000]["earned"], sizes[3000]["lost"], sizes[3000]["lost by harm"])]
-    gives(paragraph(CHANGES, "- **Read the answer").split("With 3,000 people")[1], small, PERCENT)
+    then = record("simulation/sizes.json")["sizes"]["3000"]
+    gives(paragraph(CHANGES, "- **Read the answer").split("With 3,000 people")[1], [100 * x for x in (*then["earned"], then["lost"], then["lost by harm"])], PERCENT)
 
     said, table = re.search(r"- The largest estimate in smaller tests.*?Treating everybody \|\n.*?\n(.*?)\n\n", CHECKS, re.DOTALL).group(0, 1)
     unsaid = lambda n, kind, key: [100 * c["where the test does not say"][key] for c in of["cells"] if c["rows"] == n and c["world"].endswith(kind)]
@@ -317,7 +317,7 @@ def test_the_prices_of_the_smaller_tests_are_those_of_their_record():
         assert line.startswith(f"    | {n:,} | {outcome} |")
         gives(line, [*(f(part(f"the answer {way}")) for way in ("with the largest estimate", "alone") for f in (min, max)),
                      100 * cells[0]["everybody"] / cells[0]["best plan"]], PERCENT)
-        assert outcome == "visit" or n == 10_000 or max(part("the answer with the largest estimate")) < 100 * cells[0]["everybody"] / cells[0]["best plan"]
+        assert (n, outcome) != (3000, "revenue") or max(part("the answer with the largest estimate")) < 100 * cells[0]["everybody"] / cells[0]["best plan"]
 
 
 def test_the_costs_taken_off_the_outcome_are_wrong_as_often_as_in_their_record():

@@ -22,7 +22,7 @@ The top 10%, 30%, 70% and 90% by A pay too, and no row says which share is best.
 
 - `Model` compares the models by V3, the area between a model's Qini curve and that of ranking at random: 0 is no better than random, and larger is better.
 - `Everybody` and `Share` say whom it pays to treat and what that earns: the 95% interval, then the estimate. The intervals of a table hold for all its rows at once, so you can pick a row after seeing all of them.
-- Plan with the interval. The named share has the largest estimate, so that estimate is too high on average. In simulated tests of 20,000 people it was 7% to 38% above the true gain when the outcome was a visit, and 2.3 to 3.0 times the true gain when it was revenue ([check](https://github.com/sHyanorn/uplift-checks/blob/main/compare/docs/reference.md#checks)).
+- Plan with the interval. The named share has the largest estimate, so that estimate is too high on average. In simulated tests of 20,000 people it was 7% to 32% above the true gain when the outcome was a visit, and 2.3 to 3.0 times the true gain when it was revenue ([check](https://github.com/sHyanorn/uplift-checks/blob/main/compare/docs/reference.md#checks)).
 - When the test does not tell two things apart, it does not show that they are equal.
 
 Every number in the answer stands in the tables above it, which begin with

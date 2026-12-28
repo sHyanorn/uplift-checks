@@ -156,7 +156,7 @@ The pairs of models form one family over all shares (D017), and the differences 
 
 If some people cost more to treat than others, give the mean cost of the treated people as `--cost`. The value of a share is then too high where its people cost more than the mean, and too low where they cost less.
 
-Do not take a cost that each treated person had, such as a shipment, off their outcome before. Every treated person then has an outcome of their own, and the command no longer sees that no purchase decides a difference ([`few`](#few-outcomes)). In simulated tests with rare purchases the table of the shares was then wrong in 39.3% of those of 2,300 people and in 5.4% of those of 6,900, and with the mean cost in 0.6% and 0.5% (D043, [`own.json`](https://github.com/sHyanorn/uplift-checks/blob/main/compare/simulation/own.json)). A coupon taken off the purchase that it was used for, as in [Real-valued outcomes](#real-valued-outcomes), leaves those who bought nothing at 0.
+Give the mean also where you know what each treated person cost, such as a shipment. With each cost taken off the outcome before, every treated person has an outcome of their own, and the command no longer sees that no purchase decides a difference ([`few`](#few-outcomes)). That way was tested in two kinds of tests alone, both with rare purchases. The table of the shares was wrong in 0.6% of those of 2,300 people and in 0.3% of those of 6,900, and with the mean cost in 0.2% and 0.3% (D043 and D051, [`0.6.0/rare.json`](https://github.com/sHyanorn/uplift-checks/blob/main/compare/simulation/0.6.0/rare.json)). A coupon taken off the purchase that it was used for, as in [Real-valued outcomes](#real-valued-outcomes), leaves those who bought nothing at 0.
 
 ### Few outcomes
 

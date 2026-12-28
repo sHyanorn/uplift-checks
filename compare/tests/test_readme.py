@@ -321,8 +321,8 @@ def test_the_prices_of_the_smaller_tests_are_those_of_their_record():
 
 
 def test_the_costs_taken_off_the_outcome_are_wrong_as_often_as_in_their_record():
-    rare = [c for c in record("simulation/own.json")["cells"] if c["test"] == "rare"]
-    said = paragraph(section(REFERENCE, "Output"), "Do not take a cost")
+    rare = record("simulation/0.6.0/rare.json")["cells"]
+    said = paragraph(section(REFERENCE, "Output"), "Give the mean also")
     gives(said, [100 * c[way]["against"] for way in ("wrong with the cost in the outcome", "wrong with a number") for c in rare], PERCENT)
     assert [f"{c['rows']:,}" for c in rare] == re.findall(r"of (?:those of )?(\d,\d+)", said)
 

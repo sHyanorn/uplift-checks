@@ -3,6 +3,8 @@ registers it.
 
     python simulation/again.py run 0.6.0/again.jsonl   # appends the trials not yet in the file, and logs to 0.6.0/again.log
     python simulation/again.py summary 0.6.0/again.jsonl 0.6.0/again.json
+    python simulation/again.py run 0.6.0/again-2000.jsonl       # the tests of one cell of rise.py with as many half-samples as there
+    python simulation/again.py beside 0.6.0/again.jsonl 0.6.0/again-2000.jsonl 0.6.0/again-2000.json
 
 - "rise": the tests of rise.py, from its seeds, with 200 half-samples in place of 2,000.
 - "special": the tests of wider.py that went through the whole of compare(), from its seeds. The package has to be wrong in as many of a cell.
@@ -13,6 +15,7 @@ Every true difference is 0.
 
 import json
 import sys
+from pathlib import Path
 
 import equal
 import misses
@@ -27,6 +30,7 @@ from uplift_compare import compare
 from uplift_compare.answer import decide
 
 SEED, TRIALS, REPLICATES = 410_000_000, 1000, 200
+BOTH = 8  # the cell of rise.py with 6,000 people, half of them treated, purchases from 3% to 9% and a log-SD of 1.5, where 0.5.0 was wrong most often
 STAY = [(6000, 0.5, 0.9, 0.03), (6000, 0.2, 0.9, 0.03), (6000, 0.5, 0.48, 0.05), (20_000, 0.5, 0.48, 0.05)]  # people, the part treated, rate, more
 CELLS = [*(("rise", i, cell) for i, cell in enumerate(rise.CELLS)), *(("special", i, cell) for i, (kind, _, cell) in enumerate(wider.CELLS)
                                                                          if kind == "special" and cell[0] != wider.SPECIAL[0]), *(("stay", i, cell) for i, cell in enumerate(STAY))]
@@ -50,12 +54,12 @@ def test(kind, i, cell, t):
     return *(wider.special(*cell, seed) if kind == "special" else stay(*cell, seed)), seed
 
 
-def trial(job):
+def trial(job, replicates=REPLICATES):
     """The verdicts against nobody and everybody, all wrong, how many the other two tables have, and what the words say."""
     k, t = job
     data, options, seed = test(*CELLS[k], t)
     try:
-        out = compare(data, "w", "y", {m: m for m in treat.MODELS}, replicates=REPLICATES, seed=seed, primary="V3", top=treat.SHARES, **options)
+        out = compare(data, "w", "y", {m: m for m in treat.MODELS}, replicates=replicates, seed=seed, primary="V3", top=treat.SHARES, **options)
     except ValueError as error:
         if "the treated share differs" not in str(error):  # the test of D014, which stops 0.5% of the trials by chance
             raise
@@ -82,9 +86,25 @@ def summary(path, out):
         print(json.dumps(c))
 
 
+def beside(path, other, out):
+    """Of the cell that has run with 200 and with 2,000 half-samples: the tests with a wrong verdict in each, and those in which one of the two alone has one."""
+    of = {n: [bool(r.get("against")) for job, r in sorted(runs.read(file)[1].items()) if job[0] == BOTH] for n, file in ((200, path), (2000, other))}
+    result = {"made": runs.read(other)[0], "world": CELLS[BOTH][2], "trials": len(of[200]), "wrong, by half-samples": {n: sum(x) for n, x in of.items()},
+              "wrong with one of the two alone": {n: sum(a and not b for a, b in zip(of[n], of[2200 - n], strict=True)) for n in of}}
+    runs.write(out, result)
+    print(json.dumps(result))
+
+
 def jobs():
     return [(k, t) for k, (kind, *_) in enumerate(CELLS) for t in range(wider.TRIALS["run"] if kind == "special" else TRIALS)]
 
 
+def with_all(job):
+    return trial(job, 2000)
+
+
 if __name__ == "__main__":
-    runs.run(sys.argv[2], trial, jobs()) if sys.argv[1] == "run" else summary(*sys.argv[2:])
+    if sys.argv[1] == "run":
+        runs.run(sys.argv[2], *((with_all, [(BOTH, t) for t in range(TRIALS)]) if Path(sys.argv[2]).stem == "again-2000" else (trial, jobs())))
+    else:
+        {"summary": summary, "beside": beside}[sys.argv[1]](*sys.argv[2:])

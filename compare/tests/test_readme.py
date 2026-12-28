@@ -398,8 +398,9 @@ def test_the_verdicts_on_a_share_are_wrong_and_right_as_often_as_in_the_check_of
     assert again["not as in wider.json"] == [] and all(c["world"][0] == "a noise in every row" for c in again["cells"] if c["wrong"]["against"] > again["bound"])
 
     news = section((ROOT / "CHANGELOG.md").read_text("utf-8"), "[Unreleased]")
-    gives(paragraph(news, "- **Run your file again"), [bound, max(older), all_most, noise[0], spread[0]], PERCENT)
-    assert f"In {sum(x > bound for x in older)} of {len(older)} kinds" in news and f"in each of {zero['designs']} kinds" in news
+    old = zero["0.5.0, where the treatment raises a revenue"]
+    gives(paragraph(news, "- **Run your file again"), [100 * old["bound"], 100 * old["most wrong"], all_most, noise[0], spread[0]], PERCENT)
+    assert f"In {old['beyond it']} of {old['designs']} kinds" in news and f"in each of {zero['designs']} kinds" in news
     gives(paragraph(news, "- **Which verdicts go").replace("20% of them", ""), [small["new"], small[before], found("new")[0], found("today")[0], found("new")[1]], PERCENT)
     harm = [c["right"]["new"] / c["right"][before] for c in cells.values() if c["world"][:2] == ["revenue, harm", 0.8]]
     gives(paragraph(news, "- **Which verdicts come"), [min(harm), max(harm)], r"\d\.\d")

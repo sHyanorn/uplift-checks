@@ -133,7 +133,7 @@ The answer begins with `Check first` when some rows repeat others, and when the 
 - In 93 kinds of simulated tests each table that compares models was wrong in at most 6.7% of the tests.
 - When a few rows hold most of the outcome's total, the values describe those rows. Look at the largest outcomes first.
 - The command does not see a treated share that differs by less than 10 points, or over weeks that the file lacks. If you know of one, name `--strata` or `--propensity`.
-- At 1,000,000 rows and two models under V3 it takes about 7 minutes in one process. Before you run several at once, set the environment variable `OPENBLAS_NUM_THREADS` to 1.
+- At 1,000,000 rows, two models and five shares it takes about 9 minutes in one process. Before you run several at once, set the environment variable `OPENBLAS_NUM_THREADS` to 1.
 
 ## More
 

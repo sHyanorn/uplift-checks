@@ -69,22 +69,22 @@ def cell(i, records):
     wrong = [sum(bool(r["against"]) for r in ran), sum(map(bool, left))]
     kind = lambda v: ("everybody" if v[0] == "everybody" else "a share", *v[1:4])
     verdicts = collections.Counter(key for r in ran for key in {kind(v) for v in r["against"]})
+    said = collections.Counter(key for of in left for key in {(kind(v)[0], *v[1:4:2]) for v in of})
     deciding = [v[4] for r in ran for v in r["against"]]
     return {"cell": i, **dict(zip(("rows", "treated", "bought without treatment", "times", "spread"), CELLS[i])), "trials": n, "stopped": n - len(ran),
             "treated who bought": np.percentile([r["bought"] for r in ran], (5, 50, 95)).tolist(),
             "wrong without the rule and with it": [k / n for k in wrong], "95% interval": [interval(k, n) for k in wrong],
             **{f"wrong, {name}": sum(r[name] > 0 for r in ran) / n for name in ("models", "V3")},
             "tests with a wrong verdict, by verdict": [[*key, k / n] for key, k in verdicts.most_common()],
+            "tests with a wrong verdict with the rule, by verdict at any share": [[*key, k / n] for key, k in said.most_common()],
             "treated who bought behind a wrong verdict": np.percentile(deciding, (5, 50, 95)).tolist() if deciding else None,
             "says": [{kind: sum(r["says"][k] == kind for r in ran) / n for kind in ("share", "everybody", "nobody", "open")} for k in (0, 1)]}
 
 
 def summary(out, *paths):
-    """The cells whose trials are all in the files, and the numbers of the others."""
-    made, done = zip(*map(runs.read, paths))
-    records = {i: [r for job, r in of.items() if job[0] == i] for path, of in zip(paths, done) for i in FILES[Path(path).stem]}
-    cells = [cell(i, of) for i, of in records.items() if len(of) == TRIALS]
-    runs.write(out, {"made": made, "cells not run": [i for i, of in records.items() if len(of) < TRIALS], "cells": cells})
+    made, records = zip(*(runs.summarised(path, jobs(path)) for path in paths))
+    cells = [cell(i, [r for of in records for r in of if r["job"][0] == i]) for path in paths for i in FILES[Path(path).stem]]
+    runs.write(out, {"made": made, "cells": cells})
     for c in cells:
         print(json.dumps(c))
 

@@ -64,7 +64,7 @@ Know three things about the table of the shares before you use it ([check](https
 
 Add `--size 100000`. Each row then gets `MDD_sim at 100,000`, the difference that 80% of tests of 100,000 people with the same treated share find. Raise the size until this is no larger than the smallest difference worth acting on. The intervals shrink with the square root of the number of people, so to find half the difference you need four times the people.
 
-Take more people if the outcome is a skewed amount, such as revenue. Of 12 rows in simulated tests planned for 80%, 11 were found in 75% to 88% of the cases, and one, on revenue, in 68% ([check](https://github.com/sHyanorn/uplift-checks/blob/main/compare/docs/reference.md#checks)).
+Take more people if the outcome is a skewed amount, such as revenue. Simulated tests planned for 80% found the difference in 75% to 87% of the cases with visits as the outcome, and in 72% and 74% with revenue ([check](https://github.com/sHyanorn/uplift-checks/blob/main/compare/docs/reference.md#checks)).
 
 If 80% or more are treated, few verdicts are possible: add people to the smaller group.
 

@@ -429,17 +429,19 @@ def test_the_estimate_of_a_named_share_runs_as_high_as_in_its_record():
 
 
 def test_the_sizes_the_customers_and_the_strata_have_the_numbers_of_their_records():
-    of = record("simulation/detect.json")
-    (at, missed), = [(i, c) for i, c in enumerate(of["cells"]) if not c["within"]]  # why --detect was taken out (D032)
-    found = [100 * c["found"] for c in of["cells"] if c["within"]]
-    assert of["outside it"] == [at] and [c["trials"] for c in of["cells"]] == [300] * 11 + [100] and missed["row"][:2] == ["revenue, effect", 0.5]
-    said = [min(found), max(found), 100 * missed["found"]]
-    sizes = [json.loads(line)["size"] for line in (ROOT / "simulation/detect.jsonl").read_text().splitlines()[1:] if json.loads(line)["job"][0] == at]
+    of = record("simulation/0.6.0/detect.json")
+    assert of["outside it"] == [] and [c["trials"] for c in of["cells"]] == [300] * 11 + [100]
+    visits, revenue = ([100 * c["found"] for c in of["cells"] if c["row"][0].startswith(outcome)] for outcome in ("visit", "revenue"))
+    said, half = [min(visits), max(visits), *revenue], next(i for i, c in enumerate(of["cells"]) if c["row"][:2] == ["revenue, effect", 0.5])
+    records = [json.loads(line) for line in (ROOT / "simulation/0.6.0/detect.jsonl").read_text().splitlines()[1:]]
+    sizes = [r["size"] for r in records if r["job"][0] == half]
     checked = paragraph(CHECKS, "- The detectable difference")
-    gives(checked.replace("90% treated", "").replace("top 30%", ""), [*said, 75, 85], PERCENT)
-    assert f"from {min(sizes):,} to {max(sizes):,} people" in checked
+    gives(re.sub("90% treated|top 30%|50% and with", "", checked), said, PERCENT)
+    assert len(visits) == 10 and f"from {min(sizes):,} to {max(sizes):,} people" in checked
     gives(paragraph(SIZE, "Take more people if").replace("planned for 80%", ""), said, PERCENT)
-    gives(paragraph(CHANGES, "- The README says how far").replace("planned for 80%", ""), said, PERCENT)
+    before = record("simulation/detect.json")["cells"]
+    within, (missed,) = ([100 * c["found"] for c in before if c["within"] == kept] for kept in (True, False))
+    gives(paragraph(CHANGES, "- The README says how far").replace("planned for 80%", ""), [min(within), max(within), missed], PERCENT)
 
     of = record("simulation/0.6.0/rows.json")
     cells = {(c["kind"], c["world"], c["treated"]): c for c in of["cells"]}

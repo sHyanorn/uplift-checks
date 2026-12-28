@@ -117,7 +117,9 @@ def test_both_ways_on_when_no_share_is_shown_to_pay():
     assert keep == ("- keep what you do now and run a larger test. This one finds a gain of 38.4 in 80% of cases. Half that gain needs four times the people: "
                     "--size 80000 prints the gain for 80,000;")
     assert treat.startswith("- or treat the top 50% by A. In simulated tests of 20,000 people as undecided as this one ")
-    assert " of the cost of everybody, here " in treat and ", here" not in lines(out(TWO, {("A", 0.5): (0.02, 0, 0.01, 0)}, cost=0))[-1]
+    assert " of the cost of everybody, here " in treat
+    assert lines(out(TWO, {("A", 0.5): (0.02, 0, 0.01, 0)}, cost=0))[-1] == treat.split(", and lost")[0] + (  # no part of a cost of 0
+        ". What it loses where the treatment does harm was not measured without a cost.")
     assert lines(out(TWO, {("A", 0.5): (0.02, 0, 0.01, 0)}, groups=4987))[4].endswith(". Half that gain needs four times the groups: --size 20000 prints the gain for 20,000;")
 
 
@@ -220,8 +222,9 @@ def test_an_estimate_without_an_interval_has_no_detectable_gain():
         p |= few
     said = lines(result)
     assert said[1] == "Model: the test does not tell A and B apart (V3)."
-    assert said[3:5] == ["Share: no share is shown to pay. The largest estimate is that of the top 50% by A: 20. Two ways on:",
-                         "- keep what you do now and run a larger test;"]
+    assert said[3:5] == [
+        "Share: no share is shown to pay. The largest estimate is that of the top 50% by A: 20, with no interval, as too few outcomes decide it. Two ways on:",
+        "- keep what you do now and run a larger test;"]
 
 
 def test_no_estimate_above_nobody():

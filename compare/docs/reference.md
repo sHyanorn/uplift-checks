@@ -1,6 +1,6 @@
 # Reference
 
-The options, the output, the definitions, the simulation checks and the run times of `uplift-compare`. The [README](https://github.com/sHyanorn/uplift-checks/blob/main/compare/README.md) says how to use it and lists its limits. "Section" means a section of the study's registration, [`ranking/PREREGISTRATION.md`](https://github.com/sHyanorn/uplift-checks/blob/main/ranking/PREREGISTRATION.md), and D001 to D046 are entries of [`DECISIONS.md`](https://github.com/sHyanorn/uplift-checks/blob/main/DECISIONS.md).
+The options, the output, the definitions, the simulation checks and the run times of `uplift-compare`. The [README](https://github.com/sHyanorn/uplift-checks/blob/main/compare/README.md) says how to use it and lists its limits. "Section" means a section of the study's registration, [`ranking/PREREGISTRATION.md`](https://github.com/sHyanorn/uplift-checks/blob/main/ranking/PREREGISTRATION.md), and D001 to D047 are entries of [`DECISIONS.md`](https://github.com/sHyanorn/uplift-checks/blob/main/DECISIONS.md).
 
 ## Options
 
@@ -144,7 +144,7 @@ If only a model that another beats has a share that is shown to pay, that share 
 
 The named share has the largest estimate of those shown to pay, so that estimate is too high on average, most of all where a test of this size seldom shows that a share pays ([Checks](#checks)). Plan with the interval.
 
-What the largest estimate earned and lost in tests as undecided comes from simulated ones of 3,000, 6,000, 10,000 and 20,000 people ([Checks](#checks)). A test gets the numbers of the largest of these sizes that is not above its own, one of 8,000 people those of 6,000, as the largest estimate of a smaller test earns less at worst and loses more. Below 3,000 people the answer says that this was not measured. Harm was not simulated with 20,000 people, so the sentence for them does not name it.
+What the largest estimate earned and lost in tests as undecided comes from simulated ones of 3,000, 6,000, 10,000 and 20,000 people ([Checks](#checks)). A test gets the numbers of the largest of these sizes that is not above its own, one of 8,000 people those of 6,000, as the largest estimate of a smaller test earns less at worst and loses more. Below 3,000 people the answer says that this was not measured. Harm was not simulated with 20,000 people, so the sentence for them does not name it. The losses are parts of the cost of treating everybody, so without `--cost` the answer leaves them out. An estimate whose row is [`few`](#few-outcomes) stands without an interval, and the answer says so.
 
 ### Top shares
 
@@ -162,7 +162,7 @@ Do not take a cost that each treated person had, such as a shipment, off their o
 
 An outcome decides a difference when it is not the median of its arm, which is 0 for rare purchases, and the two sides treat its row differently, or in the table of a version give it another place. A difference is `few` when no outcome decides it, as when no purchase lies outside a share, or when its standard error is 0, in the data or in every new draw of the treatments (D029). In the first case the test says nothing on the people left out. Only an `identical` pair is exempt.
 
-A difference from nobody or everybody is also `few` when fewer than 3 treated people decide it, and with `--group` a customer counts once (D046). When only control people buy among those whom a share leaves out, the test takes the treatment to earn nothing with them, and without this rule it says too often that the share earns more than everybody. The [checks](#checks) say how often, and how many right verdicts the rule takes.
+A difference from nobody or everybody is also `few` when fewer than 3 treated people decide it, and with `--group` a customer counts once (D046). Where most people of an arm have an outcome of 1, as with customers who stay, the people who decide are those with a 0. When only control people buy among those whom a share leaves out, the test takes the treatment to earn nothing with them, and without this rule it says too often that the share earns more than everybody. The [checks](#checks) say how often, and how many right verdicts the rule takes.
 
 Every other difference that a few outcomes decide has an interval. In the draws the outcomes of a small control group fall into either arm, so the interval is wider on the side where a few outcomes could have fallen by chance. Read the MDD for how little a small test set can find, and [Checks](#checks) for how often a verdict was wrong.
 
@@ -275,8 +275,27 @@ Each band below was committed before its run, and `DECISIONS.md` reports every r
 
     With revenue everybody was worth nearly as much as the best share, and in tests of 3,000 and 6,000 people the largest estimate earned no more than that on average.
 - The estimate of a named share (D037, [`named.json`](https://github.com/sHyanorn/uplift-checks/blob/main/compare/simulation/named.json)): in the tests of the entry above that said to treat a share, in the five cells with at least 100 of them. For visits with 10%, 50% and 90% treated the mean estimate was 38%, 7% and 20% above the mean true gain of the shares named, and for revenue with 50% and 90% treated 2.3 and 3.0 times it. The interval held the true gain in 99.8%, 99.6% and 99.3% of these tests, and in 98.2% and 91.5%.
-- A verdict on a share with few treated people behind it (D044 to D046, [`rule.json`](https://github.com/sHyanorn/uplift-checks/blob/main/compare/simulation/rule.json)): 1,000 tests in each of 18 cells, the people, outcomes and models of the entries above, in which treating a person earns just what it costs, so that every verdict is wrong. Some verdict of the table of the shares was wrong in 0.8% to 7.4% of the tests of a cell. Without the rule of 3 treated people it was 3.0% to 40.8%, on other tests of the same cells ([`buyers.json`](https://github.com/sHyanorn/uplift-checks/blob/main/compare/simulation/buyers.json)).
-- What that rule takes (D046, [`right.json`](https://github.com/sHyanorn/uplift-checks/blob/main/compare/simulation/right.json), [`taken.json`](https://github.com/sHyanorn/uplift-checks/blob/main/compare/simulation/taken.json)): in the 66 cells of the entries on the answer and on smaller tests it takes more than a tenth of the right verdicts of that table in 30 of the 62 cells that have at least 100 of them, which is beyond the line set before the run. With 10% treated and an effect on revenue it takes 99.0%, 93.5%, 88.9% and 72.9% of them in tests of 3,000, 6,000, 10,000 and 20,000 people, and without an effect 90.4%, 60.2%, 53.3% and 45.7%. The plan that the answer names is the same in all 65,575 tests that did not stop. In 112 of them, all with harm, the answer says that the test does not show it, and no longer that nobody should be treated. The right verdicts taken, over all cells, by the treated people who bought and by what the treatment does:
+- A verdict on a share with few treated people behind it (D044 to D046, [`rule.json`](https://github.com/sHyanorn/uplift-checks/blob/main/compare/simulation/rule.json)): 1,000 tests in each of 18 cells, the people, outcomes and models of the entries above, in which treating a person earns just what it costs and raises the rate of visits by 25% or that of purchases by 28%, so that every verdict is wrong. Some verdict of the table of the shares was wrong in 0.8% to 7.4% of the tests of a cell. Without the rule of 3 treated people it was 3.0% to 40.8%, on other tests of the same cells ([`buyers.json`](https://github.com/sHyanorn/uplift-checks/blob/main/compare/simulation/buyers.json)).
+- Verdicts on a share where the treatment makes many more people buy (D047, [`rise.json`](https://github.com/sHyanorn/uplift-checks/blob/main/compare/simulation/rise.json)): 1,000 tests in each of 13 cells, the people, models and shares of the entry above, with a revenue as the outcome. Treating a person earns just what it costs, so that every verdict is wrong. No line was set. The logarithm of the amounts has a standard deviation of 0.9, 1.1 or 1.5, which makes that of the amounts 1.1, 1.5 or 2.9 times their mean. Some verdict of the table of the shares was wrong in:
+
+    | People | Treated | Purchases raised from, to | Standard deviation of the logarithm | With the rule of 3 | Without it |
+    |---|---|---|---|---|---|
+    | 21,000 | 50% | 0.57% to 1.25% | 0.9 | 15.5% | 16.4% |
+    | 6,000 | 50% | 3% to 6% | 1.1 | 14.5% | 14.5% |
+    | 20,000 | 50% | 3% to 4.5% | 1.1 | 6.6% | 6.6% |
+    | 6,000 | 50% | 3% to 6% | 0.9 | 11.3% | 11.4% |
+    | 6,000 | 50% | 3% to 6% | 1.5 | 24.8% | 25.0% |
+    | 20,000 | 50% | 3% to 6% | 0.9 | 6.8% | 6.8% |
+    | 20,000 | 50% | 3% to 6% | 1.5 | 13.5% | 13.5% |
+    | 6,000 | 50% | 3% to 9% | 0.9 | 10.4% | 10.4% |
+    | 6,000 | 50% | 3% to 9% | 1.5 | 25.8% | 25.8% |
+    | 20,000 | 50% | 3% to 9% | 0.9 | 7.1% | 7.1% |
+    | 20,000 | 50% | 3% to 9% | 1.5 | 14.5% | 14.5% |
+    | 6,000 | 10% | 3% to 6% | 0.9 | 7.2% | 29.3% |
+    | 20,000 | 10% | 0.57% to 1.25% | 0.9 | 8.5% | 42.2% |
+
+    Of the wrong verdicts of a cell, each counted once in a test, 53% to 84% say that a share earns more than everybody and 10% to 27% that a share earns less than nobody. The table of two models was wrong in 4.1% to 6.6% of the tests, that of V3 in 3.5% to 6.3%, and the answer named a share or everybody in at most 1.2%. Another 11 cells are still running and are not in the table: 3 with 2 times as many buying and a tenth treated, and 8 with 1.5 and 1.2 times as many and half of the people treated.
+- What that rule takes (D046, [`right.json`](https://github.com/sHyanorn/uplift-checks/blob/main/compare/simulation/right.json), [`taken.json`](https://github.com/sHyanorn/uplift-checks/blob/main/compare/simulation/taken.json)): in the 66 cells of the entries on the answer and on smaller tests it takes more than a tenth of the right verdicts of that table in 30 of the 62 cells that have at least 100 of them. A line set before the run allowed this in none, so that check is not met. The owner of the project saw this, and how much less often the table is wrong with the rule (the entry above), and decided to add it. With 10% treated and an effect on revenue it takes 99.0%, 93.5%, 88.9% and 72.9% of them in tests of 3,000, 6,000, 10,000 and 20,000 people, and without an effect 90.4%, 60.2%, 53.3% and 45.7%. The plan that the answer names is the same in all 65,575 tests that did not stop. In 112 of them, all with harm, the answer says that the test does not show it, and no longer that nobody should be treated. The right verdicts taken, over all cells, by the treated people who bought and by what the treatment does:
 
     | Treated people who bought | It works | It does nothing | It does harm |
     |---|---|---|---|

@@ -418,6 +418,7 @@ Decisions about the code outside the registration. Changes to the registered stu
   - The other seven versions, not judged: the largest shares are 7.3% (V10), 6.8% (V9), 6.7% (V4) and 6.5% (V6) in cell 11, 6.4% (V11) and 6.2% (V2*) in cell 26, purchases with 4,000 rows and 95% treated, and 2.6% (V5) in cell 6. With `misses` V11 had 9.3%, and with the count of 20 the seven had 0.9% (V5) to 11.1% (V11).
   - The known weakness, amounts whose shape the treatment changes and whose mean it leaves, half of the rows treated, 1,500 trials each: with a log-SD of 1.5 against 0.5 the table against nobody and everybody is wrong in 23.8% and that of the two models in 8.4%, with 1.25 against 0.5 in 11.2% and 5.9%, and with half the purchases at twice the amount in 6.7% and 5.2%. The last had 5.4% with the count of 20 and 6.0% with `misses`. The cell with 1.5 has 8,000 rows, that with 1.25 20,000 and the last 8,000.
   - After the run the judgement was counted again from the three parts by a second script, with the same result. The record gives 0.3.0 as the version of the package, as the number was changed after the run; the code is that of 89306b9.
+- D046 adds a rule on the treated people who decide a row of the table of the shares. It gives the numbers of this entry that change with it.
 
 ## D030 The table of the shares has a row for everybody against nobody
 - Date: 2026-12-23, committed with the code before the run of `compare/simulation/answers.py`
@@ -675,6 +676,7 @@ Decisions about the code outside the registration. Changes to the registered stu
   - The words are wrong far less often than the table. They named a share or everybody in up to 2.8% of the trials of a cell, and said in the others that no share is shown to pay.
   - The 7.2% of D029 is right for what it measured: in 93 of its 96 cells treating earns nothing on average, and in nearly all of these it changes no outcome, so that those of the new draws are those of the test. Here the treatment raises the rate, and a small part of the treated people can hold none of what it earns.
   - Among the people whom the two sides of a row treat differently, count the treated ones who bought. Without the verdicts behind which there are fewer than 3, no cell is beyond 7.9%. With 2 the largest is 10.2%. This number was picked after the counts were seen.
+- The text registered before the run called the package at d24a011 that of version 0.5.0. As that version then took more changes, the name was taken out after the run, at c1cb8b4. No cell, count or line was changed.
 
 ## D045 A verdict on a share with fewer than three treated buyers behind it
 - Date: 2026-12-27, committed with the script before the run of `compare/simulation/buyers.py`
@@ -683,6 +685,7 @@ Decisions about the code outside the registration. Changes to the registered stu
 - Rule: if that holds in every cell, the limits give the number. If not, they say how often such verdicts were wrong by the number of treated people who bought, and give no number for the people left out.
 - Not measured: how many right verdicts the reader gives up by it.
 - Result (2026-12-27, run from 07:01:55Z to 07:44:12Z with the package of d24a011 and the scripts at 8dfd115, Linux, Python 3.14.6, numpy 2.5.5 and pandas 3.1.2; `compare/simulation/buyers.json`, its records `buyers.jsonl` and log `buyers.log`): the rule is met. With at least 3 treated people who bought behind it, a verdict of the table of the shares was wrong in 1.2% to 7.6% of the trials of a cell, the largest with 20,000 people, revenue and 10% treated. Without this the shares of the 18 cells are 3.0% to 40.8%. The limits of the README give the number.
+- The text registered before the run called the package at d24a011 that of version 0.5.0. As that version then took more changes, the name was taken out after the run, at c1cb8b4. No cell, count or line was changed.
 
 ## D046 A verdict against nobody or everybody needs three treated people who decide it
 - Date: 2026-12-27, committed with the code and the scripts before the runs of `compare/simulation/buyers.py` and `compare/simulation/right.py`
@@ -741,7 +744,10 @@ Decisions about the code outside the registration. Changes to the registered stu
     | revenue, harm | 90% | 234 / 53 | 195 / 13 | 135 | - |
 
   - The words of the command, over the 65,575 trials of all 66 cells that were not stopped: the plan named never changes. In 112 trials the words no longer say that nobody should be treated and say that the test does not show it, all of them in the worlds where the treatment does harm.
-- After the check: whether the rule goes into version 0.5.0 although check 2 is not met is the owner's decision, open at this commit, whose code and texts are those with the rule. The line of check 2 stays as it was set, and its cells beyond it are listed above.
+- Decision after the checks (2026-12-27, by the owner of the project): the rule goes into version 0.5.0, with the 3 treated people that were registered. Check 2 is not met and stays so.
+  - The rule of this entry says that one cell beyond a line takes the table to the owner, and that no other number is tried before the decision. 30 of the 62 judged cells are beyond the line of check 2, 25 of the 31 with revenue and 5 of the 31 with visits. No other number was tried.
+  - Seen for the rule: the second reader of the branch drew tests of eight designs with a purchase of 0 or 1 as the outcome, in which every true difference is 0. The table of the shares was wrong in 3.2% to 36.8% of the tests of a design without the rule and in 1.3% to 5.8% with it. The design with 36.8%, 6,000 people, 20% treated and `--propensity`, has 3.4% with it. The reader chose the designs after a coarse look at 118, registered none and set no line. The program, here with a blank line and a comment for the linter, and its table are `compare/simulation/reader.py` and `reader.md`, run at 08c5176 with 1,000 draws of the treatments, and run again for `reader.jsonl` with the same table. Two more designs in it have an amount as the outcome.
+  - Seen against it: it takes more than a tenth of the right verdicts in these 30 cells. The table stays wrong where the treatment makes many more people buy and the outcome is revenue (D047). Counted as in D029, the coverage of one cell with revenue is 78.4%, below its line of 91.4%.
 - By the treated people who bought (`taken.json`, on the tests of check 2): where the treatment works the rule takes 60.2% to 99.5% of the right verdicts in the classes below 100 such people, 26.1% from 100 to 199, 1.0% from 200 to 499 and 0.0% from 500 on.
 - Which numbers of earlier entries change (`compare/simulation/reach.py`, `reach.json`, which draws their tests again): the rule can only take verdicts and intervals, so a share of wrong verdicts stays or falls.
   - D029: it reaches a test in 36 of the 157 cells. These were run again from the same seeds (2026-12-27, run from 11:42:39Z to 13:23:28Z at 93ee33d with the software of check 1; `draws-rule.jsonl` and log `draws-rule.log`), with the row of everybody against nobody that D030 added after D029. The tables of two models have the same counts as before. In the judged cells reached the table of the shares was wrong in at most 5.3% of the trials. The largest share, 7.2% in cell 49, is now 0.2%, and the largest over all 157 tables is the 6.7% of V3 in cell 11, which the rule does not reach. The README gives this number. With half the purchases at twice the amount 6.7% becomes 6.2%, and 23.8% with a log-SD of 1.5 stays.
@@ -751,6 +757,7 @@ Decisions about the code outside the registration. Changes to the registered stu
   - D043: the 0.6% and 0.5% with the mean cost stand as the most.
   - D031, D037 and D042: check 2 ran their tests with the rule. The wrong verdicts, the plans named, and what these earn and lose, stay as they were.
   - D032 and the tests on customers in D033: it reaches none.
+- The text registered before the runs named version 0.6.0 for the code and version 0.5.0 for the package at d24a011. The names were changed at c1cb8b4, while check 1 ran and before check 2, when the release was settled. No cell or line was changed.
 
 ## D047 How often a verdict is wrong where the treatment makes many more people buy
 - Date: 2026-12-27, committed with the script before the run of `compare/simulation/rise.py`
@@ -761,6 +768,29 @@ Decisions about the code outside the registration. Changes to the registered stu
 - No line is set and nothing is judged. The limits of the README, the reference and the changelog then say of which tests the 7.4% is, how often the table is wrong in these, which verdict it is, and what to do with it. The cause and a remedy are for a later version.
 - Order: the cells run as listed in the script, those of the reader first, then 2 and 3 times as many, 10% treated, 1.5 and 1.2 times. If the time runs out, those not run are named.
 - Before this entry the script was run on four trials of four cells, t from 9,000 to 9,003, to time it. No rate was computed.
+- Added at 15:20Z on the same day, while the first cell ran and before any of its trials was read: a 24th cell, of which the reader had reported a count. In 993 tests of 20,000 people with 10% treated, a rate raised from 0.57% to 1.25% and a standard deviation of 0.9, the table of the shares was wrong in 43.9% without the rule of D046, as in version 0.4.0, and in 11.0% with it. It has 1,000 trials with i = 23 and a file of its own, `rise-few.jsonl`, as the script of the run under way stays as registered. It runs before the cells with 2 and 3 times as many. The reader gave no standard deviation for the third cell, and 1.1 is that of the second.
+- Result (2026-12-27, run from 2026-12-27T14:28:40Z to 2026-12-27T22:29:14Z, the 24th cell at e3f28bd and the others at 2385f9e, Linux, Python 3.14.6, numpy 2.5.5 and pandas 3.1.2; `compare/simulation/rise.json`, its records `rise.jsonl` and `rise-few.jsonl` and their logs): some verdict of the table of the shares was wrong in 6.6% to 25.8% of the trials of a cell with the rule of D046, and in 6.6% to 42.2% without it. The cells i = 12 to 22 were not complete then and are not in the record: 3 with 2 times as many buying and a tenth treated, and 8 with 1.5 and 1.2 times as many and half of the people treated. The run was stopped every two hours by the time limit of the machine and went on from the trials written.
+
+    | People | Treated | Purchases raised from, to | Log-SD of the amounts | Treated people who bought, median | Wrong without the rule | Wrong with it | 95% interval |
+    |---|---|---|---|---|---|---|---|
+    | 21,000 | 50% | 0.57% to 1.25% | 0.9 | 131 | 16.4% | 15.5% | 13.4% to 17.9% |
+    | 6,000 | 50% | 3% to 6% | 1.1 | 181 | 14.5% | 14.5% | 12.5% to 16.8% |
+    | 20,000 | 50% | 3% to 4.5% | 1.1 | 451 | 6.6% | 6.6% | 5.2% to 8.3% |
+    | 6,000 | 50% | 3% to 6% | 0.9 | 179 | 11.4% | 11.3% | 9.5% to 13.4% |
+    | 6,000 | 50% | 3% to 6% | 1.5 | 179 | 25.0% | 24.8% | 22.2% to 27.6% |
+    | 20,000 | 50% | 3% to 6% | 0.9 | 600 | 6.8% | 6.8% | 5.4% to 8.5% |
+    | 20,000 | 50% | 3% to 6% | 1.5 | 600 | 13.5% | 13.5% | 11.5% to 15.8% |
+    | 6,000 | 50% | 3% to 9% | 0.9 | 269 | 10.4% | 10.4% | 8.7% to 12.4% |
+    | 6,000 | 50% | 3% to 9% | 1.5 | 270 | 25.8% | 25.8% | 23.2% to 28.6% |
+    | 20,000 | 50% | 3% to 9% | 0.9 | 899 | 7.1% | 7.1% | 5.7% to 8.9% |
+    | 20,000 | 50% | 3% to 9% | 1.5 | 899 | 14.5% | 14.5% | 12.5% to 16.8% |
+    | 6,000 | 10% | 3% to 6% | 0.9 | 36 | 29.3% | 7.2% | 5.8% to 9.0% |
+    | 20,000 | 10% | 0.57% to 1.25% | 0.9 | 25 | 42.2% | 8.5% | 6.9% to 10.4% |
+
+  - The rule helps where few treated people buy: in the cells with 10% treated it takes the wrong trials from 29.3% and 42.2% to 7.2% and 8.5%. In the cells with half of the people treated it takes at most 0.9 points off. There the median wrong verdict rests on 23 to 311 treated people who bought.
+  - Which verdict: counted once in a test, 53% to 84% of the wrong ones of a cell say that a share earns more than everybody, the top 90% most often in every cell, and 10% to 27% that a share earns less than nobody.
+  - The table of two models was wrong in 4.1% to 6.6% of the trials and that of V3 in 3.5% to 6.3%. The words named a share or everybody in at most 1.2%.
+  - Version 0.4.0 on the first 200 tests of the cell of 6,000 people whose purchases rise from 3% to 9% with a log-SD of 1.5 (`compare/simulation/older.py`, `older-rise.json`): some verdict of that table was wrong in 25.0% of them, as with this package on the same tests, with the rule and without it. So running such a file again changes nothing.
 
 ## D048 Why the table of the shares is wrong where the treatment makes many more people buy, and what mends it
 - Date: 2026-12-27, a study; it chooses a candidate for the check of D049 and judges nothing

@@ -1,8 +1,9 @@
 """How often a verdict is wrong where the treatment makes many more people buy and earns exactly what it costs (DECISIONS.md D047). It judges
 nothing.
 
-    python simulation/rise.py run TRIALS.jsonl   # appends the trials not yet in the file, and logs to TRIALS.log
-    python simulation/rise.py summary TRIALS.jsonl RECORD.json
+    python simulation/rise.py run rise.jsonl       # appends the trials not yet in the file, and logs to rise.log
+    python simulation/rise.py run rise-few.jsonl   # the cell that was added during the run
+    python simulation/rise.py summary RECORD.json rise.jsonl rise-few.jsonl
 
 The people, the models and the shares are those of equal.py, and the outcome is a revenue. A cell sets how many people buy without treatment, how
 many times as many with it, and the spread of the amounts. The replicates are the default of the command, and compare() runs without the rule of
@@ -12,6 +13,7 @@ D046, which is then put on its rows as in right.py, so each trial has both. Ever
 import collections
 import json
 import sys
+from pathlib import Path
 
 import equal
 import numpy as np
@@ -26,7 +28,8 @@ TRIALS, SEED, LEAST = 1000, 250_000_000, 3
 # people, the part treated, the part of the control people who buy, times as many treated ones, the SD of the logarithm of the amounts
 CELLS = [(21_000, 0.5, 0.0057, 1.25 / 0.57, 0.9), (6000, 0.5, 0.03, 2, 1.1), (20_000, 0.5, 0.03, 1.5, 1.1),
          *((rows, treated, 0.03, times, spread) for times, treated in ((2, 0.5), (3, 0.5), (2, 0.1), (1.5, 0.5), (1.2, 0.5))
-           for rows in (6000, 20_000) for spread in (0.9, 1.5))]
+           for rows in (6000, 20_000) for spread in (0.9, 1.5)), (20_000, 0.1, 0.0057, 1.25 / 0.57, 0.9)]
+FILES = {"rise": range(23), "rise-few": range(23, 24)}  # the cells of each file
 
 
 def trial(job):
@@ -76,17 +79,19 @@ def cell(i, records):
             "says": [{kind: sum(r["says"][k] == kind for r in ran) / n for kind in ("share", "everybody", "nobody", "open")} for k in (0, 1)]}
 
 
-def summary(path, out):
-    made, records = runs.summarised(path, jobs())
-    cells = [cell(i, records[TRIALS * i:TRIALS * (i + 1)]) for i in range(len(CELLS))]
-    runs.write(out, {"made": made, "cells": cells})
+def summary(out, *paths):
+    """The cells whose trials are all in the files, and the numbers of the others."""
+    made, done = zip(*map(runs.read, paths))
+    records = {i: [r for job, r in of.items() if job[0] == i] for path, of in zip(paths, done) for i in FILES[Path(path).stem]}
+    cells = [cell(i, of) for i, of in records.items() if len(of) == TRIALS]
+    runs.write(out, {"made": made, "cells not run": [i for i, of in records.items() if len(of) < TRIALS], "cells": cells})
     for c in cells:
         print(json.dumps(c))
 
 
-def jobs():
-    return [(i, t) for i in range(len(CELLS)) for t in range(TRIALS)]
+def jobs(path):
+    return [(i, t) for i in FILES[Path(path).stem] for t in range(TRIALS)]
 
 
 if __name__ == "__main__":
-    runs.run(sys.argv[2], trial, jobs()) if sys.argv[1] == "run" else summary(*sys.argv[2:])
+    runs.run(sys.argv[2], trial, jobs(sys.argv[2])) if sys.argv[1] == "run" else summary(*sys.argv[2:])

@@ -115,7 +115,7 @@ A header row and one row per person:
 | `--outcome` | 0 or 1, or [any number](https://github.com/sHyanorn/uplift-checks/blob/main/compare/docs/reference.md#real-valued-outcomes), such as spend, in every row |
 | `--model NAME=COL[,COL...]` | the model's scores, larger for those to treat first, in one column per training seed. A verdict needs the same sign in all of them |
 | `--group` | the customer, when one has several rows. Leaving it out more than doubled the wrong verdicts in simulated tests |
-| `--strata` | the week, campaign or country, set before anybody was treated, when each had a treated share of its own. Without it, a verdict on a share was wrong in up to 56.3% of such simulated tests |
+| `--strata` | the week, campaign or country, set before anybody was treated, when each had a treated share of its own. Without it, a verdict on a share was wrong in up to 56.7% of such simulated tests |
 | `--propensity` | each person's probability of treatment, when neither of these gives it |
 | `--mu0`, `--mu1` | optional: the outcome predicted without and with treatment by models fitted on other data, which can narrow the intervals of `--top` |
 

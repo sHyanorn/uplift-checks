@@ -836,3 +836,50 @@ Decisions about the code outside the registration. Changes to the registered stu
 - Stopping: a run that is stopped goes on from its records. Cells that have not run are named, and then nothing is decided.
 - The package has one more thing to keep, which the draft does not: where the rows of a customer are treated one by one, the number of differences sets the blocks in which the random numbers are drawn, so there the intervals of two models move a little when the two tables are drawn apart.
 - Before this entry `run` was tried on at most 8 tests of 22 of its cells, on seeds from 380,500,000 on, to see that each path works, and their counts were printed. In one cell, 40,000 people with half treated, revenue and an effect, the new intervals had 38 right verdicts and a rule of 20 buyers 40. So the worlds with revenue were explored with 30,000 people before line 2 was set. Lines 1 and 2 rest on the study: at most 7.0% wrong in the cells with rising purchases, and of today's right verdicts 70%, 57% and 86% kept with revenue, against 48%, 32% and 42% with a rule of 20 buyers, and 104%, 107% and 116% with visits. Line 3 was set with the knowledge that a rule of 3 keeps 58%, 59% and 76%, so the world without an effect is the nearest to it.
+- Result (run from 2026-12-27 20:49:53Z to 2026-12-28 01:40:14Z with the package and the script at 74577d4, Linux, Python 3.14.6, numpy 2.5.5 and pandas 3.1.2, stopped twice by a time limit and resumed from its records; `compare/simulation/wider.json`, its records `wider.jsonl` and log `wider.log`): the three lines hold, so by the rule the intervals are for 0.6.0 and the rule of D046 goes out. The sums and means below are over the cells of `wider.json`. The change of the package gets its own entry.
+- Line 1: met. The new intervals are wrong in at most 5.9% of the tests of a cell. Today's are beyond 8.3% in 24 of the 45 cells. In the 35 cells where the rules were counted, today's with a rule of 3 treated buyers are beyond it in 17 and with 20 or 30 in 2. The table gives the largest share of a cell in each kind. Ten of the 12 cells in its fifth row went through the whole `compare()`, which has no count of the rules. The two with the chances given by `--propensity` were counted in the reduced form of the study, while this entry said before the run that all 12 go through `compare()`.
+
+    | Cells | Today | 3 buyers | 20 buyers | 30 buyers | New |
+    |---|---|---|---|---|---|
+    | the purchases rise (14) | 24.3% | 21.1% | 9.3% | 8.7% | 5.3% |
+    | visits (3) | 5.7% | 4.3% | 4.3% | 4.3% | 5.3% |
+    | the amounts rise (8) | 21.2% | 21.2% | 10.7% | 9.5% | 5.9% |
+    | nothing changes (6) | 5.3% | 5.3% | 5.3% | 5.3% | 4.7% |
+    | chances, weeks, customers, returns, predictions (12) | 26.1% | | | | 5.5% |
+    | the amounts follow a score (2) | 4.5% | 4.5% | 4.2% | 4.0% | 1.3% |
+
+- Lines 2 and 3: met. The table gives the right verdicts of a world as a part of today's without a rule.
+
+    | World | 3 buyers | 20 buyers | 30 buyers | New | New and 3 buyers |
+    |---|---|---|---|---|---|
+    | revenue, effect | 86% | 78% | 76% | 89% | 89% |
+    | revenue, no effect | 84% | 65% | 61% | 81% | 80% |
+    | revenue, harm | 95% | 81% | 72% | 106% | 105% |
+    | visit, effect | 100% | 100% | 99% | 101% | 101% |
+    | visit, no effect | 100% | 98% | 97% | 101% | 101% |
+    | visit, harm | 100% | 95% | 92% | 100% | 100% |
+
+  Of those with a rule of 3, line 3, the new intervals give 104%, 96% and 111% with revenue.
+- What users of 0.5.0 lose: the sums rest on the large tests. In 16 of the 27 cells with revenue the new intervals give fewer right verdicts than a rule of 3, and in 20 fewer tests have any. The loss is largest in small tests with few people treated: with 4,500 people, 20% treated and an effect 0.6% of the tests have a right verdict in place of 5.6%, and with 12,000 people 2.3% in place of 9.8%. The table gives the part of the tests with any right verdict, and after the comma of those in which everybody against nobody has one, as means over the nine cells of a world.
+
+    | World | Today | 3 buyers | 20 buyers | New |
+    |---|---|---|---|---|
+    | revenue, effect | 29.0%, 2.2% | 20.2%, 2.2% | 15.7%, 2.2% | 15.8%, 2.9% |
+    | revenue, no effect | 39.9%, 4.6% | 28.6%, 4.6% | 19.3%, 4.4% | 21.7%, 6.1% |
+    | revenue, harm | 78.1%, 50.4% | 70.5%, 50.4% | 58.0%, 47.8% | 70.9%, 59.3% |
+    | visit, effect | 79.8%, 41.0% | 79.2%, 41.0% | 78.6%, 41.0% | 80.8%, 41.2% |
+    | visit, no effect | 88.7%, 73.0% | 88.2%, 73.0% | 87.2%, 73.0% | 89.1%, 74.9% |
+    | visit, harm | 100%, 100% | 100%, 100% | 100%, 100% | 100%, 100% |
+
+- What they gain: with 80% treated and harm the new intervals give 2.2, 5.3 and 1.4 times today's right verdicts with 4,500, 12,000 and 40,000 people.
+- The rule of D046 beside the new intervals: it lowers the largest share of wrong verdicts of a kind by at most 0.2 points with revenue and from 5.3% to 4.5% with visits, and takes 0.1% to 0.7% of the right verdicts with revenue. Every cell passes without it, so it is needless.
+- Directions: over the 45 cells a wrong verdict takes the gain of the people whom its two sides treat differently as too low in 2,108 tests, and as too high in 732. With today's intervals these are 6,412 and 696.
+- Wrong verdicts in the 54 cells of lines 2 and 3: in at most 1.3% of the tests of a cell, and in at most 2.8% today.
+- Stopped tests: 83 tests in the 12 cells that went through `compare()`, at most 10 in a cell, all by the test of the treated share of D014. Counted as wrong they would move no cell beyond the line.
+- Reported and not judged:
+  - A gain or loss in every row: wrong in 12.9% of the tests with 3,000 people and 8.6% with 8,000. Today's are wrong in 21.6% and 11.9%.
+  - Amounts that rise 2.2 times: 6.8% with half treated and 6.5% with 20%, today 23.9% and 37.8%.
+  - Amounts with another spread among the treated: 8.2% with twice the purchases and standard deviations of the logarithm of 1.3 for the treated and 0.9 for the others, and 13.5% with 1.4 and 0.7. Today 22.1% and 21.4%.
+  - Amounts that follow a score where the treatment earns twice its cost: 52% and 44% of today's right verdicts, and 58.7% and 38.6% of the tests with any, in place of 88.0% and 72.6%. A rule of 3 to 30 buyers takes none of them.
+  - 90% treated, right verdicts in 1,500 tests with a rule of 3 and new: with 12,000 people 453 and 725 with an effect, 65 and 0 without, 87 and 172 with harm; with 40,000 people 1,276 and 1,824, 13 and 25, 313 and 7,861. Wrong verdicts in at most 1.2% of the tests.
+- Costs (`compare/simulation/wider.py time`, `wider-time-again.json`; 1,000,000 rows, two models, five shares, 10,000 draws, five rounds in turns on an idle machine): with r the draws for the table of the shares take 255 seconds in the median in place of 133, a ratio of 1.93 with a range over the rounds of 1.92 to 1.95, and the process holds 341 MiB in place of 340.

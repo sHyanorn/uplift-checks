@@ -117,6 +117,85 @@ def more(own, other, n):
     return np.maximum((k + 1) * (square + ARM * beside) / (k + ARM) - square, 0) / n**2
 
 
+def columns(block, count):
+    """What a draw sums over the units of an arm, in three pieces, from an array (value, unit) of the weighted outcomes x for `count` differences, the
+    weights n and what squares() takes: x, x^2 and x n; squares(); n and n^2."""
+    x, n, z = np.split(block.T, [count, count + 1], axis=1)
+    return [np.hstack([x, x**2, x * n]), squares(z), np.hstack([n, n**2])]
+
+
+def add_groups(sums, rng, parts, e, left, order, starts, count, draws):
+    """Adds to `sums`, by arm an array (draw, columns()), what new draws of the treatments give for groups that are each drawn as a whole, whose rows
+    are those of unit_sums()."""
+    def busy(x):
+        """The rows of `x` that are not all 0, and which these are: with a rare purchase as the outcome most people have a weight alone."""
+        rows = np.flatnonzero(x.any(axis=1))
+        return (slice(None), x) if len(rows) > len(x) / 2 else (rows, x[rows])
+
+    for first, block in unit_sums(lambda rows: np.vstack(parts(rows)), order, starts):
+        pieces = [list(map(busy, columns(x, count))) for x in np.split(block, 2)]
+        out = np.flatnonzero(left[first])
+        for some, drawn in treatments(rng, e[first], draws):
+            stay = rng.random((len(drawn), len(out)), dtype=np.float32) >= left[first[out]]
+            for total, piece in zip(sums, pieces):
+                drawn[:, out] *= stay
+                total[some] += np.hstack([drawn[:, rows] @ x for rows, x in piece])
+                np.subtract(1, drawn, out=drawn)  # the control rows after the treated ones
+
+
+def add_rows(sums, both, rng, parts, e, left, rows, count, draws):
+    """add_groups() for groups of one size whose rows are drawn one by one, an array (group, row). `both`: the sums over the groups of the products of
+    the two arms, x1 x0, n1 n0, x1 n0 and x0 n1."""
+    products = lambda a, b: [np.einsum("gdk,gdk->dk", a, b), np.einsum("gdk,gd->dk", a[..., :-1], b[..., -1])]
+    for some, of_arm in treatments_by_group(rng, e, left, draws, parts, rows):
+        x = [a[..., :count + 1] for a in of_arm]  # and the weights last
+        for total, a, z in zip(sums, x, of_arm):
+            once, (twice, xn) = a.sum(axis=0), products(a, a)
+            total[some] += np.hstack([once[:, :-1], twice[:, :-1], xn, squares(z[..., count + 1:]).sum(axis=0), once[:, -1:], twice[:, -1:]])
+        both[some] += np.hstack([*products(*x), products(*x[::-1])[1]])
+
+
+def leave_out(cost, amount, w, arms, groups, whole):
+    """For draws in which treating a person earns `cost` (DECISIONS.md D049): how many outcomes add_people() adds for each treated person, and the
+    chance of each row to be left out of a draw, by which as many of the treated people with an outcome go. A group drawn as a whole has one chance."""
+    outcome = amount != 0
+    if not cost or not outcome.any():
+        return 0.0, np.zeros(len(w))
+    rate = cost / np.average(np.abs(amount[outcome]), weights=(arms[0] + arms[1])[outcome])
+    left, most = outcome * w * min(1, rate * len(w) / max(1, (outcome * arms[0]).sum())), np.zeros(len(whole))
+    np.maximum.at(most, groups, left)
+    return rate, np.where(whole[groups], most[groups], left)
+
+
+def add_people(sums, rng, weights, rest, amount, e, rate, left, order, count, draws):
+    """Adds to the `sums` of the treated people those who earn the cost: BLOCK people taken at random, each with the amount of another one who has an
+    outcome, as often as a Poisson number says. Returns the mean of each difference over the draws, 0 but for them and for the rows left out."""
+    rows, bought = rng.integers(0, len(e), BLOCK), rng.choice(np.abs(amount[amount != 0]), BLOCK)
+    a = weights(rows)
+    each = np.hstack(columns(np.vstack([a * bought, np.ones(BLOCK), a * bought, bought]) * (1 / e)[rows], count))
+    for at in range(0, draws, HELD):
+        some = slice(at, min(at + HELD, draws))
+        sums[0][some] += rng.poisson(rate * len(e) / BLOCK * e[rows], (some.stop - at, BLOCK)) @ each
+    stays = sum(weights(of) @ (rest * (1 - left))[of] for of in (order[at:at + BLOCK] for at in range(0, len(e), BLOCK)))
+    n0 = (1 - left).sum()
+    n1 = n0 + rate * len(e)
+    return stays * (1 / n1 - 1 / n0) + a @ bought * rate * len(e) / BLOCK / n1
+
+
+def studentised(sums, both, centre, count):
+    """Each difference of the draws less its mean `centre` over its own standard error, an array (draw, difference), and where it has one."""
+    (x1, *_, n1, _), (x0, *_, n0, _) = of_arm = [np.split(total, [count, 2 * count, 3 * count, total.shape[1] - 2, total.shape[1] - 1], axis=1) for total in sums]
+    for n in n1, n0:
+        n[n == 0] = np.nan  # a draw that leaves an arm empty has no difference and counts as 0
+    variance = sum((x2 - 2 * x / n * xn + (x / n)**2 * n2) / n**2 for x, x2, xn, _, n, n2 in of_arm)
+    x1x0, n1n0, x1n0, x0n1 = np.split(both, [count, count + 1, 2 * count + 1], axis=1)
+    variance -= 2 * (x1x0 - x0 / n0 * x1n0 - x1 / n1 * x0n1 + x1 / n1 * x0 / n0 * n1n0) / (n1 * n0)
+    if of_arm[0][3].size:
+        variance += sum(more(own, other, n) for (*_, own, n, _), (*_, other, _, _) in zip(of_arm, of_arm[::-1]))
+    live = variance > 1e-12 * np.nanmax(variance, axis=0)  # below it the rounding of the sums
+    return np.divide(x1 / n1 - x0 / n0 - centre, np.sqrt(np.where(live, variance, 1)), out=np.zeros_like(variance), where=live), live
+
+
 def draw(weights, count, y, rest, gain, w, e, groups, draws, seed, cost=None, beside=0):
     """For `count` differences between two ways to treat the rows: their standard errors, whether the two sides are the same, whether
     an outcome decides them, and for new draws of the treatments, the outcomes as they are, each difference over its own standard
@@ -134,7 +213,7 @@ def draw(weights, count, y, rest, gain, w, e, groups, draws, seed, cost=None, be
     their draws treating a person earns as much (D049): of the treated people with an outcome so many are left out, by chance, and people taken at
     random add, if treated, the amount of another one. Without it a difference has neither.
     `beside`: the differences of other tables that set, with these, how many groups are drawn at a time, and with it which random numbers each gets."""
-    against, price = cost is not None, cost or 0.0
+    against = cost is not None
     order = np.argsort(groups, kind="stable")
     size = np.bincount(groups)
     starts = np.r_[0, np.cumsum(size)]
@@ -142,23 +221,17 @@ def draw(weights, count, y, rest, gain, w, e, groups, draws, seed, cost=None, be
     times = 1 / e, 1 / (1 - e)
     arms = w * times[0], (1 - w) * times[1]
     amount = y - np.where(w == 1, np.median(y[w == 1]), np.median(y[w == 0]))
-    outcome, sizes = amount != 0, np.abs(amount)
-    # the outcomes that make up the cost, for each treated person, and each row's chance to be left out, which a group drawn as a whole shares
-    rate = price / np.average(sizes[outcome], weights=(arms[0] + arms[1])[outcome]) if price and outcome.any() else 0.0
-    left, most = outcome * w * min(1, rate * len(w) / max(1, (outcome * arms[0]).sum())), np.zeros(len(size))
-    np.maximum.at(most, groups, left)
-    left = np.where(whole[groups], most[groups], left)
-    same, decided, level, mean, square, stays = True, False, 0.0, [0.0, 0.0], 0.0, 0.0
+    same, decided, level, mean, square, seen = True, False, 0.0, [0.0, 0.0], 0.0, [0.0, 0.0]
     for at in range(0, len(w), BLOCK):
         rows = order[at:at + BLOCK]
         a = weights(rows)
-        same, decided = same & np.all(a == 0, axis=1), decided | np.any((a != 0) & outcome[rows], axis=1)
-        level, stays = level + a @ gain[rows] / len(w), stays + a @ (rest * (1 - left))[rows]
+        same, decided = same & np.all(a == 0, axis=1), decided | np.any((a != 0) & (amount[rows] != 0), axis=1)
+        level = level + a @ gain[rows] / len(w)
         mean = [m + a @ (rest * arm)[rows] / arm.sum() for m, arm in zip(mean, arms)]
 
     def counted(a, rows):
         """The part of each row's amount that a difference counts, and the amount."""
-        return [a * amount[rows], sizes[rows]] if against else []
+        return [a * amount[rows], np.abs(amount[rows])] if against else []
 
     def errors(rows):
         a = weights(rows)
@@ -171,71 +244,22 @@ def draw(weights, count, y, rest, gain, w, e, groups, draws, seed, cost=None, be
         x = np.vstack([a * rest[rows], np.ones(len(rows)), *counted(a, rows)])
         return x * times[0][rows], x * times[1][rows]
 
-    seen = [0.0, 0.0]
     for _, block in unit_sums(errors, order, starts):
         square = square + np.sum(block[:count]**2, axis=1)
-        if against:
-            seen = [total + squares(x.T).sum(axis=0) for total, x in zip(seen, np.split(block[count:], 2))]
+        seen = [total + squares(x.T).sum(axis=0) for total, x in zip(seen, np.split(block[count:], 2))]
     if against:  # a difference that no outcome decides keeps its standard error, 0 without predictions
         square = square + decided * sum(more(own, other, arm.sum()) for own, other, arm in zip(seen, seen[::-1], arms))
+
     rng = np.random.default_rng([20261115, 5, seed])
-    # In each draw a group has, in each arm, x and n: the sums over its rows there of the weighted outcomes, for each difference, and of
-    # the weights. sums: by arm, the sums over the groups of x, x^2, x n, squares(), n and n^2. both: those of x1 x0, n1 n0, x1 n0 and x0 n1.
-    cuts = np.cumsum([count, count, count, against * 2 * (count + 1), 1])
-    sums, both = [np.zeros((draws, cuts[-1] + 1)) for _ in arms], np.zeros((draws, 3 * count + 1))
-    stacked = lambda rows: np.vstack(parts(rows))
-
-    def summed(block):
-        """The columns of `sums` for the units of an arm, from their parts(), an array (value, unit), in three pieces."""
-        x, n, z = np.split(block.T, [count, count + 1], axis=1)
-        return [np.hstack([x, x**2, x * n]), *([squares(z)] * against), np.hstack([n, n**2])]
-
-    def busy(x):
-        """The rows of `x` that are not all 0, and which these are: with a rare purchase as the outcome most people have a weight alone."""
-        rows = np.flatnonzero(x.any(axis=1))
-        return (slice(None), x) if len(rows) > len(x) / 2 else (rows, x[rows])
-
-    for first, block in unit_sums(stacked, order[np.repeat(whole, size)], np.r_[0, np.cumsum(size[whole])]):
-        pieces = [list(map(busy, summed(x))) for x in np.split(block, 2)]
-        out = np.flatnonzero(left[first])
-        for some, drawn in treatments(rng, e[first], draws):
-            stay = rng.random((len(drawn), len(out)), dtype=np.float32) >= left[first[out]]
-            for total, piece in zip(sums, pieces):
-                drawn[:, out] *= stay
-                total[some] += np.hstack([drawn[:, rows] @ x for rows, x in piece])
-                np.subtract(1, drawn, out=drawn)  # the control rows after the treated ones
-    products = lambda a, b: [np.einsum("gdk,gdk->dk", a, b), np.einsum("gdk,gd->dk", a[..., :-1], b[..., -1])]
+    rate, left = leave_out(cost, amount, w, arms, groups, whole)
+    sums, both = [np.zeros((draws, 3 * count + against * 2 * (count + 1) + 2)) for _ in arms], np.zeros((draws, 3 * count + 1))
+    add_groups(sums, rng, parts, e, left, order[np.repeat(whole, size)], np.r_[0, np.cumsum(size[whole])], count, draws)
     for length in np.unique(size[~whole]):  # the groups of one size together, as many as have rows and sums for a block
         first, step = starts[:-1][~whole & (size == length)], max(1, BLOCK // max(length, 2 * (count + beside) + 2))
         for at in range(0, len(first), step):
-            rows = order[first[at:at + step, None] + np.arange(length)]
-            for some, x in treatments_by_group(rng, e, left, draws, parts, rows):
-                z, x = [a[..., count + 1:] for a in x], [a[..., :count + 1] for a in x]
-                for total, a, b in zip(sums, x, z):
-                    once, (twice, xn) = a.sum(axis=0), products(a, a)
-                    total[some] += np.hstack([once[:, :-1], twice[:, :-1], xn, *([squares(b).sum(axis=0)] * against), once[:, -1:], twice[:, -1:]])
-                both[some] += np.hstack([*products(*x), products(*x[::-1])[1]])
-    centre = 0.0
-    if rate:
-        rows, bought = rng.integers(0, len(w), BLOCK), rng.choice(sizes[outcome], BLOCK)
-        a = weights(rows)
-        extra = np.hstack(summed(np.vstack([a * bought, np.ones(BLOCK), a * bought, bought]) * times[0][rows]))
-        for at in range(0, draws, HELD):
-            some = slice(at, min(at + HELD, draws))
-            sums[0][some] += rng.poisson(rate * len(w) / BLOCK * e[rows], (some.stop - at, BLOCK)) @ extra
-        n0 = (1 - left).sum()
-        n1 = n0 + rate * len(w)
-        centre = stays * (1 / n1 - 1 / n0) + a @ bought * rate * len(w) / BLOCK / n1
-    (x1, *_, n1, _), (x0, *_, n0, _) = of_arm = [np.split(total, cuts, axis=1) for total in sums]
-    for n in n1, n0:
-        n[n == 0] = np.nan  # a draw that leaves an arm empty has no difference and counts as 0
-    variance = sum((x2 - 2 * x / n * xn + (x / n)**2 * n2) / n**2 for x, x2, xn, _, n, n2 in of_arm)
-    x1x0, n1n0, x1n0, x0n1 = np.split(both, [count, count + 1, 2 * count + 1], axis=1)
-    variance -= 2 * (x1x0 - x0 / n0 * x1n0 - x1 / n1 * x0n1 + x1 / n1 * x0 / n0 * n1n0) / (n1 * n0)
-    if against:
-        variance += sum(more(own, other, n) for (*_, own, n, _), (*_, other, _, _) in zip(of_arm, of_arm[::-1]))
-    live = variance > 1e-12 * np.nanmax(variance, axis=0)  # below it the rounding of the sums
-    t = np.divide(x1 / n1 - x0 / n0 - centre, np.sqrt(np.where(live, variance, 1)), out=np.zeros_like(variance), where=live)
+            add_rows(sums, both, rng, parts, e, left, order[first[at:at + step, None] + np.arange(length)], count, draws)
+    centre = add_people(sums, rng, weights, rest, amount, e, rate, left, order, count, draws) if rate else 0.0
+    t, live = studentised(sums, both, centre, count)
     return np.sqrt(square), same, decided & live.any(axis=0), t
 
 

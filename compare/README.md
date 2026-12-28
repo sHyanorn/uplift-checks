@@ -22,7 +22,7 @@ The top 10%, 30%, 70% and 90% by A pay too, and no row says which share is best.
 
 - `Model` compares the models by V3, the area between a model's Qini curve and that of ranking at random: 0 is no better than random, and larger is better.
 - `Everybody` and `Share` say whom it pays to treat and what that earns: the 95% interval, then the estimate. The intervals of a table hold for all its rows at once, so you can pick a row after seeing all of them.
-- Plan with the interval. The named share has the largest estimate, so that estimate is too high on average. In simulated tests of 20,000 people it was 7% to 32% above the true gain when the outcome was a visit, and 2.3 to 3.0 times the true gain when it was revenue ([check](https://github.com/sHyanorn/uplift-checks/blob/main/compare/docs/reference.md#checks)).
+- Plan with the interval. The named share has the largest estimate, so that estimate is too high on average. In simulated tests of 20,000 people it was 7% to 32% above the true gain for visits, and 2.3 to 3.0 times it for revenue ([check](https://github.com/sHyanorn/uplift-checks/blob/main/compare/docs/reference.md#checks)).
 - When the test does not tell two things apart, it does not show that they are equal.
 
 Every number in the answer stands in the tables above it, which begin with
@@ -50,13 +50,15 @@ A            0.5       39.9   26.4  53.3      a > b          32.3   19.3  45.1  
 
 Treat the share that the answer names: of those that are `a > b` against nobody, the one with the largest estimate. If the rows show that everybody earns more, it says to treat everybody ([every case](https://github.com/sHyanorn/uplift-checks/blob/main/compare/docs/reference.md#the-answer)).
 
-Often no share is shown to pay. Then run a larger test, or take the share with the largest estimate. From 3,000 people on, the answer says what that came to in simulated tests, and how large they were.
+Often no share is shown to pay. Then run a larger test, or take the share with the largest estimate. From 3,000 people on, the answer says what that earned in simulated tests.
 
 ## With a revenue as the outcome
 
 Know three things about the table of the shares before you use it ([check](https://github.com/sHyanorn/uplift-checks/blob/main/compare/docs/reference.md#checks)):
 
-- **It is seldom wrong, with two exceptions.** In 42 kinds of simulated tests in which no share earned more or less than another, some verdict in it was wrong in at most 5.9% of the tests. They had 3,000 to 100,000 people and 5% to 95% of them treated, and the treatment raised purchases up to 3 times or amounts up to 1.6 times. It was wrong in 12.9% of tests of 3,000 people in which every person had a gain or loss, and in 13.5% where the treatment changed how much the amounts spread and not their mean.
+- **It is seldom wrong, with two exceptions.** In 176 kinds of simulated tests in which no share earned more or less than another, some verdict in it was wrong in at most 6.8% of the tests. They had 1,000 to 100,000 people, 5% to 95% of them treated, and the treatment raised purchases up to 3 times or amounts up to 2.2 times. It was wrong more often in two others:
+  - In 12.9% of tests of 3,000 people in which purchases rose and every person also had a small gain or loss.
+  - In 15.7% of tests of 8,000 people in which the treatment spread the amounts much more and left their mean. To look for this, compare the standard deviation of the logarithm of the buyers' amounts in the two groups: it was 1.5 with treatment and 0.5 without. With 1.3 and 0.9 the table was wrong in 8.2%.
 - **A small test often gives no answer.** With a treatment that works and 20% treated, 0.6% of the tests of 4,500 people had a right verdict in it. With half of 40,000 people treated 44.3% had one. If yours has none, run a larger test or take the share with the largest estimate, as said above.
 - **Take twice as many people if a model scores how much a person spends.** Where the amounts rose with the score and the treatment earned twice its cost, 53.2% of the tests of 10,000 people had a right verdict, and 93.8% of those of 20,000.
 
@@ -64,7 +66,7 @@ Know three things about the table of the shares before you use it ([check](https
 
 Add `--size 100000`. Each row then gets `MDD_sim at 100,000`, the difference that 80% of tests of 100,000 people with the same treated share find. Raise the size until this is no larger than the smallest difference worth acting on. To find half the difference you need four times the people.
 
-Take more people if the outcome is a skewed amount, such as revenue. Simulated tests planned for 80% found the difference in 75% to 87% of the cases with visits as the outcome, and in 72% and 74% with revenue ([check](https://github.com/sHyanorn/uplift-checks/blob/main/compare/docs/reference.md#checks)).
+Take more people if the outcome is a skewed amount, such as revenue. Simulated tests planned for 80% found the difference in 75% to 87% of the cases with visits, and in 72% and 74% with revenue ([check](https://github.com/sHyanorn/uplift-checks/blob/main/compare/docs/reference.md#checks)).
 
 If 80% or more are treated, few verdicts are possible: add people to the smaller group.
 
@@ -119,7 +121,7 @@ A header row and one row per person:
 | `--propensity` | each person's probability of treatment, when neither of these gives it |
 | `--mu0`, `--mu1` | optional: the outcome predicted without and with treatment by models fitted on other data, which can narrow the intervals of `--top` |
 
-The command stops when rows with the same scores were treated alike, as those of one customer are, and when the treated share follows a score. Chance alone does the second in about 1 of 200 sound files: if you know the probability with which each person was treated, give it in a column as `--propensity`. It then stops when those probabilities do not fit the people who were treated.
+The command stops when rows with the same scores were treated alike, as those of one customer are, and when the treated share follows a score. Chance alone does the second in about 1 of 200 sound files: if you know the probability with which each person was treated, give it in a column as `--propensity`.
 
 The answer begins with `Check first` when some rows repeat others, and when the treated share differs by 10 points or more between the values of a column, such as the week. Do this before you act on the rest. If that column was set before anybody was treated, name it as `--strata`. If it was filled in later, such as the number of orders, ignore the line: as `--strata` it can make the verdicts wrong.
 
@@ -128,7 +130,7 @@ The answer begins with `Check first` when some rows repeat others, and when the 
 ## Limits
 
 - The intervals cover the sampling of the test rows and not retraining.
-- In 96 kinds of simulated tests, in 93 of which treating earned nothing on average, the tables of the shares and that of V3 each held a wrong verdict in at most 6.7% of the trials.
+- In 93 kinds of simulated tests each table that compares models was wrong in at most 6.7% of the tests.
 - When a few rows hold most of the outcome's total, the values describe those rows. Look at the largest outcomes first.
 - The command does not see a treated share that differs by less than 10 points, or over weeks that the file lacks. If you know of one, name `--strata` or `--propensity`.
 - At 1,000,000 rows and two models under V3 it takes about 7 minutes in one process. Before you run several at once, set the environment variable `OPENBLAS_NUM_THREADS` to 1.

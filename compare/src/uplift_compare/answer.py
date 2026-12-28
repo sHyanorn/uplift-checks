@@ -9,7 +9,7 @@ PER = 1000  # people, in the words and in the command's table of the shares
 # What the largest estimate came to in simulated tests that did not say which share to treat, by their number of people (DECISIONS.md D031 and
 # D042): the part of the best plan's gain where the treatment had an effect, in the cell with the least and in that with the most; and the most
 # lost where it had none and, if that is more, where it did harm, as parts of the cost of treating everybody. Harm was not simulated in the last.
-SIMULATED = {3000: (0.63, 0.86, 0.38, 0.85), 6000: (0.69, 0.90, 0.33, 0.64), 10_000: (0.73, 0.88, 0.29, 0.44), 20_000: (0.77, 0.91, 0.23, None)}
+SIMULATED = {3000: (0.63, 0.86, 0.37, 0.85), 6000: (0.69, 0.91, 0.33, 0.64), 10_000: (0.73, 0.87, 0.29, 0.44), 20_000: (0.77, 0.91, 0.23, None)}
 
 
 def number(x, digits=3):

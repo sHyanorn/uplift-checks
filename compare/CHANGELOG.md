@@ -18,6 +18,10 @@ Notable changes to `uplift-compare`, in the form of [Keep a Changelog](https://k
 1. `few` in the rows against nobody and everybody again means that no outcome decides the difference or that its standard error is 0. The rule of 0.5.0, by which fewer than 3 treated people who bought gave `few`, is out: such a row now has an interval, which is wide where few people decide it (D050).
 2. The intervals of that table now depend on `--cost`, as its critical values come from draws in which treating a person earns what it costs. Up to 0.5.0 a cost moved an interval and kept its width. If you try several costs, run the command for each.
 
+### Changed
+
+- The answer's numbers for what the largest estimate earned and lost in simulated tests of 3,000, 6,000 and 10,000 people change by at most 1 point (D051).
+
 ## [0.5.0] - 2026-12-30
 
 Version 0.5.0 ends its output with the answer in words: which model, whether treating everybody pays, which share to treat, and, if the test does not say, what each way on costs. The printed tables are half as long, and the command stops on files that gave wrong verdicts without a word. Some scripts need a change; follow the steps below.

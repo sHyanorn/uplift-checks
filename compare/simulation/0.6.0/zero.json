@@ -1,4 +1,4 @@
-{"designs": 176, "most wrong": 0.068, "people, least and most": [1000, 100000], "treated, least and most": [0.05, 0.95], "times the purchases, least and most": [0.5, 3], "times the amounts, least and most": [1, 2.2], "cells": [
+{"designs": 176, "most wrong": 0.068, "people, least and most": [1000, 100000], "treated, least and most": [0.05, 0.95], "times the purchases, least and most": [0.5, 3], "times the amounts, least and most": [1, 2.2], "0.5.0, where the treatment raises a revenue": {"designs": 68, "bound": 0.08317573527360049, "beyond it": 38, "most wrong": 0.331}, "cells": [
 {"cell": 0, "record": "wider", "of": 0, "wrong": 0.034666666666666665, "exception": null, "people": 4000, "treated": 0.5, "times the purchases": 2, "times the amounts": 1}, 
 {"cell": 1, "record": "wider", "of": 1, "wrong": 0.03866666666666667, "exception": null, "people": 4000, "treated": 0.3, "times the purchases": 1.75, "times the amounts": 1}, 
 {"cell": 2, "record": "wider", "of": 2, "wrong": 0.048, "exception": null, "people": 8000, "treated": 0.5, "times the purchases": 1.5, "times the amounts": 1}, 

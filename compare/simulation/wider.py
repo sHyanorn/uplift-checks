@@ -13,7 +13,6 @@ standard errors are the same; those with customers, strata, returns, predictions
 
 import json
 import multiprocessing
-import resource
 import sys
 import time
 from pathlib import Path
@@ -361,6 +360,8 @@ class Reached(Exception):
 def timed(out, rounds=5):
     """The draws for the table of the shares of two models at 1,000,000 rows, 10,000 of them, the package's and the new ones in turns, each in a process
     of its own: the seconds, and the most memory of the process, which holds the data."""
+    import resource  # which Windows does not have
+
     data, cost = equal.test(1_000_000, "revenue", 0.5, SEED["explore"] - 1, 0.03, 2, 1.1)
 
     def stop(*args):

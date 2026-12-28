@@ -50,7 +50,7 @@ A            0.5       39.9   26.3  53.4      a > b          32.3   19.2  45.2  
 
 Treat the share that the answer names: of those that are `a > b` against nobody, the one with the largest estimate. If the rows show that everybody earns more, it says to treat everybody ([every case](https://github.com/sHyanorn/uplift-checks/blob/main/compare/docs/reference.md#the-answer)).
 
-Often no share is shown to pay. Then run a larger test, or take the share with the largest estimate. From 3,000 people on, the answer says what that came to in simulated tests of about your size and as undecided. With 3,000 people it earned 63% to 86% of the best plan's gain where the treatment worked, and lost up to 38% of the cost of treating everybody where it did nothing and up to 85% where it did harm.
+Often no share is shown to pay. Then run a larger test, or take the share with the largest estimate. From 3,000 people on, the answer says what that came to in simulated tests of about your size and as undecided.
 
 ## How large the next test must be
 
@@ -120,9 +120,9 @@ The answer begins with `Check first`, to be done before you act on the rest, whe
 ## Limits
 
 - The intervals cover the sampling of the test rows and not retraining.
-- In 96 kinds of simulated tests, in 93 of which treating earned nothing on average, a table held a wrong verdict in at most 6.7% of the trials.
-- A verdict on a share needs 3 treated people who bought among those whom the share and nobody or everybody treat differently. With fewer the row says `few`. The plan that the answer names stayed the same in all 65,575 simulated tests. Where the treatment worked, 60% to 99% of the right verdicts became `few` with fewer than 100 treated people who bought, and 1% with 200 to 499. With 10% treated and an effect on revenue, most did in tests of up to 20,000 people. Where treating a person earned just what it cost, the table of the shares was wrong in at most 7.4% of the tests, and in version 0.4.0, without this rule, in up to 36.5%.
-- When the treatment changes how much the amounts spread but not their mean, verdicts on shares are wrong more often: in 6.2% to 23.8% of the trials.
+- In 96 kinds of simulated tests, in 93 of which treating earned nothing on average, the tables of the shares and that of V3 each held a wrong verdict in at most 6.7% of the trials.
+- A verdict on a share needs 3 treated people who bought among those whom the share and nobody or everybody treat differently. With fewer the row says `few`. The plan that the answer names stayed the same in all 65,575 simulated tests. Where the treatment worked, 60% to 99% of the right verdicts became `few` with fewer than 100 treated people who bought, 26% with 100 to 199 and 1% with 200 to 499. With 10% treated and an effect on revenue, most did in tests of up to 20,000 people. In 18 kinds of tests in which treating a person earned just what it cost, and raised visits by 25% or purchases by 28%, the table of the shares was wrong in at most 7.4%.
+- **With a revenue as the outcome, take a verdict on a share as not shown if many more of the treated people bought than of the others.** In simulated tests in which treating half of the people raised purchases from 3% to 6% or 9% and earned just what it cost, the table of the shares was wrong in 10.4% to 25.8% with 6,000 people and in 6.8% to 14.5% with 20,000, more often where the amounts spread widely. Most wrong rows say that a share earns more than everybody, and others that a share earns less than nobody. The answer named a share or everybody in at most 1.2%. Where the treatment changes how much the amounts spread but not their mean, that table was wrong in 6.2% to 23.8%.
 - When a few rows hold most of the outcome's total, the values describe those rows. Look at the largest outcomes first.
 - The command does not see a treated share that differs by less than 10 points, or over weeks that the file lacks. If you know of one, name `--strata` or `--propensity`.
 - At 1,000,000 rows and two models under V3 it takes about 7 minutes in one process. Before you run several at once, set the environment variable `OPENBLAS_NUM_THREADS` to 1.

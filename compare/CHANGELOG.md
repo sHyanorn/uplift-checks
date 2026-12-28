@@ -10,7 +10,9 @@ Version 0.5.0 ends its output with the answer in words: which model, whether tre
 
 ### If you used 0.4.0
 
-- **Run your file again if version 0.4.0 told you that a large share earns more than everybody.** When few treated people buy, 0.4.0 can say this when it is not so: in four kinds of simulated tests in which no share earns more, its table of the shares was wrong in 18.0% to 36.5% of the tests. Version 0.3.0 was wrong in at most 2.5% of them. Version 0.5.0 gives `few` in place of a verdict on a share that fewer than 3 treated people who bought decide (D046). Where a verdict of 0.4.0 is now `few`, the test did not show it, and a larger treated group can.
+- **Run your file again if few treated people bought in it.** Version 0.4.0 can then say that a large share earns more than everybody when it does not: in four kinds of simulated tests in which no share earns more, its table of the shares was wrong in 18.0% to 36.5% of the tests. Version 0.3.0 was wrong in at most 2.5% of them. Version 0.5.0 gives `few` in place of a verdict on a share that fewer than 3 treated people who bought decide (D046).
+- **Running it again does not help where the outcome is a revenue and the treatment makes many more people buy.** Version 0.5.0 then gives the wrong verdicts of 0.4.0 again. In simulated tests of 6,000 people, half of them treated, in which 3% bought without treatment and 9% with it, the amounts spread widely and no share earned more, its table of the shares was wrong in 25.8% with the rule and without it. Take a verdict on a share in such a test as not shown, in both versions. Most often it says that a share earns more than everybody, and next that a share earns less than nobody (D047).
+- **This rule takes right verdicts too, and one of the two lines set for it before the runs is not met.** In no kind of test was it to take more than a tenth of the right verdicts of that table. It does in 30 of 62, most of them with revenue. The owner of the project saw this, and how much less often the table is wrong with the rule when few treated people buy, and decided to add it. So a verdict of 0.4.0 that is now `few` can have been right, and a test with more treated people can show it.
 - A row that is `few` has no interval. The check of the intervals in 0.4.0 (D029) counts such a row as one that misses its true difference. Counted so, the table of the shares now covers every true difference in 78.4% of the simulated tests of one kind, revenue without an effect and half of the people treated, below the line of 91.4%. In those without a `few` row it is 94.8% (D046).
 
 ### What you can do now
@@ -23,11 +25,12 @@ Version 0.5.0 ends its output with the answer in words: which model, whether tre
 
 ### Upgrade from 0.4.0
 
-1. If a program reads the printed tables, add `--details`: it prints those of 0.4.0, with a last row for everybody against nobody and the answer below them. Better, read `--json`.
+1. If a program reads the printed tables, add `--details`: it prints those of 0.4.0, with a last row for everybody against nobody, `few` in the rows against nobody and everybody that fewer than 3 treated people who bought decide, and the answer below them. Better, read `--json`.
 2. If code picks the largest row of `top.against` with `b` equal to `nobody`, leave out the row whose `a` is `everybody`. Rows picked by position or by the name of a model are as before.
-3. If the command now stops because rows with the same scores were treated alike, name the column that holds the customer with `--group`, or delete the copies. If each row was treated on its own, name a column with another label in every row.
-4. With `--top`, rename a model called `nobody` or `everybody`; the call stops otherwise.
-5. Where code matches the text of an error, match the new one: it counts the bad cells, says "empty or marked as missing, such as #N/A" of those that pandas reads as missing, and in the command it gives the row of the file, the header being row 1. `row` in the JSON still counts from 0.
+3. If code reads the interval of a row of `top.against`, read `few` first. Where it is true, `low`, `high`, `MDD` and `MDD_sim` are `null`. In 0.4.0 this was rare in these rows, and with few treated people who bought it is now common.
+4. If the command now stops because rows with the same scores were treated alike, name the column that holds the customer with `--group`, or delete the copies. If each row was treated on its own, name a column with another label in every row.
+5. With `--top`, rename a model called `nobody` or `everybody`; the call stops otherwise.
+6. Where code matches the text of an error, match the new one: it counts the bad cells, says "empty or marked as missing, such as #N/A" of those that pandas reads as missing, and in the command it gives the row of the file, the header being row 1. `row` in the JSON still counts from 0.
 
 ### Changed
 
@@ -39,6 +42,7 @@ Version 0.5.0 ends its output with the answer in words: which model, whether tre
 - The message on a treated share that follows a score asks whether the treatment and the outcome are the wrong way round, then whether customers have several rows, then for `--strata`, and only then for `--propensity`, and says that chance stops about 1 in 200 sound files.
 - `--group` given twice stops the command, where the last one had been taken without a word.
 - For those who parse the output: the line on standard error begins `2,000 half-samples: about` in place of `2,000 replicates: about` and names the draws that follow (D039), and the lines of the answer are for people, so take its numbers from `--json`.
+- At some shares, such as 7% of 1,700 people, the first person past the cut counted as treated differently, by a rounding error. A purchase of theirs could keep a row from being `few`, and no longer does.
 - The message on a missing column lists those of the file, that on a treatment with more than two groups says to compare them two by two, that on an outcome such as `$0.00` asks for a number, and that on `--top 30` gives 0.3 for 30%.
 
 ## [0.4.0] - 2026-12-23

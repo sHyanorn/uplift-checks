@@ -68,7 +68,7 @@ def gain(row, than=""):
     """A difference per 1,000 people, the interval before the estimate, which runs high where it was picked as the largest (DECISIONS.md D037)."""
     text = number(PER * row["difference"])
     if row["few"]:
-        return text
+        return f"{text}, with no interval, as too few outcomes decide it"
     text = f"{number(PER * row['low'])} to {number(PER * row['high'])}{than}, estimate {text}"
     outside = not row["low"] <= 0 <= row["high"]
     return text + (", but the training seeds differ in its sign" if outside and not row["separated"] else "")
@@ -132,9 +132,11 @@ def price(out):
     if size is None:
         return f"What that earns or loses was not measured for tests of fewer than {min(SIMULATED):,} people."
     (least, most, lost, harm), cost = SIMULATED[size], out["top"]["cost"]
-    here = f", here {number(PER * lost * cost, 2)}," if cost else ""
-    return (f"In simulated tests of {size:,} people as undecided as this one the largest estimate earned {100 * least:.0f}% to {100 * most:.0f}% "
-            f"of the best plan's gain where the treatment had an effect, and lost up to {100 * lost:.0f}% of the cost of everybody{here} where it had none"
+    earned = (f"In simulated tests of {size:,} people as undecided as this one the largest estimate earned {100 * least:.0f}% to {100 * most:.0f}% "
+              "of the best plan's gain where the treatment had an effect")
+    if not cost:
+        return f"{earned}. What it loses where the treatment does harm was not measured without a cost."
+    return (f"{earned}, and lost up to {100 * lost:.0f}% of the cost of everybody, here {number(PER * lost * cost, 2)}, where it had none"
             + (f", and up to {100 * harm:.0f}% where it did harm." if harm else "."))
 
 

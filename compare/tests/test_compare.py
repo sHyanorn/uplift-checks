@@ -388,6 +388,8 @@ def test_a_share_treats_the_first_rows_and_a_place_is_the_average_over_the_share
             np.testing.assert_allclose(model.part(share), part(score, share), atol=1e-12)
         average = np.mean([part(score, share) for share in (np.arange(600) + 0.5) / 600], axis=0)
         np.testing.assert_allclose(1 + model.weight("places"), average, atol=1e-3)
+    part = draws_module.Placed(-np.arange(1700.0)).part(0.07)  # 0.07 * 1700 is 119.00000000000001
+    assert (part[118], part[119]) == (1, 0)
 
 
 def small_control(seed, rows=12_500):
@@ -570,6 +572,17 @@ def test_a_verdict_on_a_share_needs_three_treated_people_who_decide_it(bought, g
         del x["answer"]
         x["top"]["against"].pop("note", None)
     assert out == without
+
+
+@pytest.mark.parametrize("bought, few", [(2, True), (3, False)])
+def test_a_verdict_on_everybody_against_nobody_needs_three_treated_people_too(bought, few):
+    """So many treated people buy in the whole test, and 100 control people do (D046)."""
+    d = no_outcome_below_the_cut()
+    treated, control = (d.index[d["w"] == arm] for arm in (1, 0))
+    d["y"] = 0
+    d.loc[[*treated[:bought], *control[:100]], "y"] = 1
+    row = compare(d, "w", "y", {"a": "a", "b": "b"}, replicates=50, top=[0.9])["top"]["against"]["pairs"][-1]
+    assert (row["a"], row["b"], row["few"], row["separated"]) == ("everybody", "nobody", few, 0 if few else -1)
 
 
 def test_only_equal_rankings_are_identical():

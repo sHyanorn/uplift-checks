@@ -52,6 +52,14 @@ Treat the share that the answer names: of those that are `a > b` against nobody,
 
 Often no share is shown to pay. Then run a larger test, or take the share with the largest estimate. From 3,000 people on, the answer says what that came to in simulated tests as undecided as yours and of about its size, or of 20,000 people if yours is larger.
 
+## With a revenue as the outcome
+
+Know three things about the table of the shares before you use it ([check](https://github.com/sHyanorn/uplift-checks/blob/main/compare/docs/reference.md#checks)):
+
+- **It is seldom wrong, with two exceptions.** In 42 kinds of simulated tests in which no share earned more or less than another, some verdict in it was wrong in at most 5.9% of the tests. They had 3,000 to 100,000 people and 5% to 95% of them treated, and the treatment raised purchases up to 3 times or amounts up to 1.6 times. It was wrong in 12.9% of tests of 3,000 people in which every person had a gain or loss, and in 13.5% where the treatment changed how much the amounts spread and not their mean.
+- **A small test often gives no answer.** With a treatment that works and 20% treated, 0.6% of the tests of 4,500 people had a right verdict in it. With half of 40,000 people treated 44.3% had one.
+- **Take twice as many people if a model scores how much a person spends.** Where the amounts rose with the score and the treatment earned twice its cost, 53.2% of the tests of 10,000 people had a right verdict, and 93.8% of those of 20,000.
+
 ## How large the next test must be
 
 Add `--size 100000`. Each row then gets `MDD_sim at 100,000`, the difference that 80% of tests of 100,000 people with the same treated share find. Raise the size until this is no larger than the smallest difference worth acting on. The intervals shrink with the square root of the number of people, so to find half the difference you need four times the people.
@@ -121,8 +129,6 @@ The answer begins with `Check first`, to be done before you act on the rest, whe
 
 - The intervals cover the sampling of the test rows and not retraining.
 - In 96 kinds of simulated tests, in 93 of which treating earned nothing on average, the tables of the shares and that of V3 each held a wrong verdict in at most 6.7% of the trials.
-- A verdict on a share needs 3 treated people who bought among those whom the share and nobody or everybody treat differently. With fewer the row says `few`. The plan that the answer names stayed the same in all 65,575 simulated tests. Where the treatment worked, 60% to 99% of the right verdicts became `few` with fewer than 100 treated people who bought, 26% with 100 to 199 and 1% with 200 to 499. With 10% treated and an effect on revenue, most did in tests of up to 20,000 people. In 18 kinds of tests in which treating a person earned just what it cost, and raised visits by 25% or purchases by 28%, the table of the shares was wrong in at most 7.4%.
-- **With a revenue as the outcome, if the treated people bought clearly more often than the others, take a row as not shown that says that a share earns more than everybody or less than nobody.** In simulated tests in which treating half of the people raised purchases from 3% to between 3.6% and 9% and earned just what it cost, the table of the shares was wrong in 4.4% to 25.8% with 6,000 people and in 5.2% to 14.5% with 20,000, more often where the amounts spread widely. With wide amounts a rise from 3% to 4.5% was enough: 19.2% with 6,000 people. With a tenth of the people treated it was wrong in 5.6% to 27.5%. A row that says that a share earns more than nobody was wrong in at most 1.2%. The answer named a share or everybody in at most 1.2%. Where the treatment changes how much the amounts spread but not their mean, that table was wrong in 6.2% to 23.8%.
 - When a few rows hold most of the outcome's total, the values describe those rows. Look at the largest outcomes first.
 - The command does not see a treated share that differs by less than 10 points, or over weeks that the file lacks. If you know of one, name `--strata` or `--propensity`.
 - At 1,000,000 rows and two models under V3 it takes about 7 minutes in one process. Before you run several at once, set the environment variable `OPENBLAS_NUM_THREADS` to 1.

@@ -1,6 +1,6 @@
 # Reference
 
-The options, the output, the definitions, the simulation checks and the run times of `uplift-compare`. The [README](https://github.com/sHyanorn/uplift-checks/blob/main/compare/README.md) says how to use it and lists its limits. "Section" means a section of the study's registration, [`ranking/PREREGISTRATION.md`](https://github.com/sHyanorn/uplift-checks/blob/main/ranking/PREREGISTRATION.md), and D001 to D047 are entries of [`DECISIONS.md`](https://github.com/sHyanorn/uplift-checks/blob/main/DECISIONS.md).
+The options, the output, the definitions, the simulation checks and the run times of `uplift-compare`. The [README](https://github.com/sHyanorn/uplift-checks/blob/main/compare/README.md) says how to use it and lists its limits. "Section" means a section of the study's registration, [`ranking/PREREGISTRATION.md`](https://github.com/sHyanorn/uplift-checks/blob/main/ranking/PREREGISTRATION.md), and D001 to D051 are entries of [`DECISIONS.md`](https://github.com/sHyanorn/uplift-checks/blob/main/DECISIONS.md).
 
 ## Options
 
@@ -15,7 +15,7 @@ The options, the output, the definitions, the simulation checks and the run time
 | `--strata` | a column of the parts of the test that had treated shares of their own, such as the week, the campaign or the country, set before anybody was treated: the outcome, the treatment and the scores are refused, and a column that the treatment changed under another name gives wrong verdicts. The probability of treatment of a row is then the treated share of its part, and all else is as with `--propensity`, which it excludes. A part with rows of one arm only stops the command, and so does a group that was treated as a whole and has rows in several parts (D034). It takes one column: if both the week and the country had shares of their own, join them into one |
 | `--primary` | the one version to compute and report, chosen before the results are seen (D016); the top shares and the test of the treated share stay |
 | `--top` | a share of the rows, above 0 and at most 1; repeatable |
-| `--cost` | the cost of treating one row in units of the outcome, taken off the values of `--top`; default 0. It moves every model's value at a share alike, so the differences between models do not depend on it |
+| `--cost` | the cost of treating one row in units of the outcome, taken off the values of `--top`; default 0. It moves every model's value at a share alike, so the differences between models do not depend on it. The width of the intervals against nobody and everybody does (D050) |
 | `--size` | a planned test size, counted in groups, which are rows without `--group`; repeatable. The tables print `MDD_sim` at this size, in the units of the row, and with `--details` `MDD` |
 | `--replicates`, `--seed` | the number of half-samples, default 2,000, each with five new draws of the treatments, and the place in the random keys, default 0 |
 | `--processes` | worker processes, default 1; more than 1 on Linux and macOS only, since Windows has no fork server |
@@ -113,12 +113,12 @@ A record holds:
 |---|---|
 | `a`, `b`, `share` | what is compared, `a` minus `b`; the share only in `top` |
 | `difference` | value of `a` minus value of `b` |
-| `se` | standard deviation (ddof 1) of the difference over the replicates. Replicate `r` keeps half of the `G` groups, `default_rng([20261115, 1, seed, r]).choice(G, G // 2, replace=False)`, and recomputes every statistic on them, the treated share included, with the scores and row weights fixed (half-sample bootstrap, Section 5.5). In `top` it is that of two weighted means, by group (D029) |
-| `c` | the two critical values of the family, for the lower and for the upper ends of its intervals. The treatments are drawn again, five times for each replicate, and the outcomes stay. The first is the 97.5th percentile over the draws of the largest difference over its SE, and the second that of the largest of the negatives (D029) |
+| `se` | standard deviation (ddof 1) of the difference over the replicates. Replicate `r` keeps half of the `G` groups, `default_rng([20261115, 1, seed, r]).choice(G, G // 2, replace=False)`, and recomputes every statistic on them, the treated share included, with the scores and row weights fixed (half-sample bootstrap, Section 5.5). In `top` it is that of two weighted means, by group (D029), and against nobody and everybody it grows where few people with an outcome decide the difference (D050) |
+| `c` | the two critical values of the family, for the lower and for the upper ends of its intervals. The treatments are drawn again, five times for each replicate, and the outcomes stay. The first is the 97.5th percentile over the draws of the largest difference over its SE, and the second that of the largest of the negatives (D029). Against nobody and everybody the draws come from a test in which treating a person earns what it costs, so there the two depend on `--cost` (D050) |
 | `low`, `high` | `d - c[0] SE` and `d + c[1] SE`: 95% intervals that hold for all differences of the family at once |
 | `seed values`, `seed rule` | the difference on each score column; the rule holds when every value has the sign of the first. With one column per model it is `null` and not applied |
 | `separated` | 1 or -1 (the sign of the difference) when the interval excludes 0, the seed rule holds, the SE is above 0 and `few` is false, otherwise 0; the command prints `a > b`, `a < b` and `no`, or `no (seeds)` when only the seed rule stands against a verdict |
-| `few` | [no outcome decides](#few-outcomes) the difference, against nobody or everybody fewer than 3 treated people do, or its SE is 0. It gets no verdict, and `low`, `high`, `MDD` and `MDD_sim` are `null`; the command prints `few` and leaves them blank |
+| `few` | [no outcome decides](#few-outcomes) the difference, or its SE is 0. It gets no verdict, and `low`, `high`, `MDD` and `MDD_sim` are `null`; the command prints `few` and leaves them blank |
 | `identical` | the two sides treat the same part of every row, or in the table of a version the two models rank the rows alike with the same ties, so that the difference is 0 with SE 0 |
 | `MDD` | `(c' + 0.84) SE`, `c'` the larger critical value of this difference alone, near 1.96: the difference that a two-sided 5% test of this difference alone detects with 80% power |
 | `MDD_sim` | `(c + 0.84) SE`, `c` the larger of the family's two: the same within its simultaneous intervals |
@@ -162,9 +162,11 @@ Do not take a cost that each treated person had, such as a shipment, off their o
 
 An outcome decides a difference when it is not the median of its arm, which is 0 for rare purchases, and the two sides treat its row differently, or in the table of a version give it another place. A difference is `few` when no outcome decides it, as when no purchase lies outside a share, or when its standard error is 0, in the data or in every new draw of the treatments (D029). In the first case the test says nothing on the people left out. Only an `identical` pair is exempt.
 
-A difference from nobody or everybody is also `few` when fewer than 3 treated people decide it, and with `--group` a customer counts once (D046). Where most people of an arm have an outcome of 1, as with customers who stay, the people who decide are those with a 0. When only control people buy among those whom a share leaves out, the test takes the treatment to earn nothing with them, and without this rule it says too often that the share earns more than everybody. The [checks](#checks) say how often, and how many right verdicts the rule takes.
+A difference that a few outcomes decide has an interval. In the draws the outcomes of a small control group fall into either arm, so the interval is wider on the side where a few outcomes could have fallen by chance.
 
-Every other difference that a few outcomes decide has an interval. In the draws the outcomes of a small control group fall into either arm, so the interval is wider on the side where a few outcomes could have fallen by chance. Read the MDD for how little a small test set can find, and [Checks](#checks) for how often a verdict was wrong.
+Against nobody and everybody it is wider still (D050). A share of 90% is compared with everybody through the last tenth of the people, and if these happen to hold no large amount, their mean and its standard error both come out too low. So the standard error takes their mean square as if 20 more people of the arm with an outcome were among them. If in the other arm the same people have smaller amounts than the rest, so have the 20.
+
+Read the MDD for how little a small test set can find, and [Checks](#checks) for how often a verdict was wrong.
 
 ## Versions
 
@@ -276,50 +278,23 @@ Each band below was committed before its run, and `DECISIONS.md` reports every r
     With revenue everybody was worth nearly as much as the best share, and in tests of 3,000 and 6,000 people the largest estimate earned no more than that on average.
 - The estimate of a named share (D037, [`named.json`](https://github.com/sHyanorn/uplift-checks/blob/main/compare/simulation/named.json)): in the tests of the entry above that said to treat a share, in the five cells with at least 100 of them. For visits with 10%, 50% and 90% treated the mean estimate was 38%, 7% and 20% above the mean true gain of the shares named, and for revenue with 50% and 90% treated 2.3 and 3.0 times it. The interval held the true gain in 99.8%, 99.6% and 99.3% of these tests, and in 98.2% and 91.5%.
 - A verdict on a share with few treated people behind it (D044 to D046, [`rule.json`](https://github.com/sHyanorn/uplift-checks/blob/main/compare/simulation/rule.json)): 1,000 tests in each of 18 cells, the people, outcomes and models of the entries above, in which treating a person earns just what it costs and raises the rate of visits by 25% or that of purchases by 28%, so that every verdict is wrong. Some verdict of the table of the shares was wrong in 0.8% to 7.4% of the tests of a cell. Without the rule of 3 treated people it was 3.0% to 40.8%, on other tests of the same cells ([`buyers.json`](https://github.com/sHyanorn/uplift-checks/blob/main/compare/simulation/buyers.json)).
-- Verdicts on a share where the treatment makes more people buy (D047, [`rise.json`](https://github.com/sHyanorn/uplift-checks/blob/main/compare/simulation/rise.json)): 1,000 tests in each of 24 cells, the people, models and shares of the entry above, with a revenue as the outcome. Treating a person earns just what it costs, so that every verdict is wrong. No line was set. The logarithm of the amounts has a standard deviation of 0.9, 1.1 or 1.5, which makes that of the amounts 1.1, 1.5 or 2.9 times their mean. Some verdict of the table of the shares was wrong in:
+- Verdicts on a share (D048 to D050, [`wider.json`](https://github.com/sHyanorn/uplift-checks/blob/main/compare/simulation/wider.json)): 1,500 tests in each of 113 cells, with three models at five shares. Three lines were set before the run, and all are met. In 45 cells every true difference is 0, so that every verdict is wrong. The treatment raises purchases 1.35 to 3 times or amounts 1.2 to 1.6 times and earns just what it costs, or it changes nothing, or the outcome is a visit. In 12 of these cells the rows have probabilities of their own, strata, customers with several rows, returns or predictions. Some verdict of the table of the shares was wrong in at most 5.9% of the tests of a cell, within the bound of 8.3%. With the intervals of version 0.5.0, counted in 35 of these cells, it was up to 21.2%.
+- Where verdicts on a share are wrong more often (same record, not judged): with a gain or loss in every row in 12.9% of the tests of 3,000 people and 8.6% of those of 8,000. With other amounts among the treated, 10,000 people and half of them treated, it was 13.5% where the logarithm of the amounts has a standard deviation of 1.4 for them and 0.7 for the others, 8.2% with 1.3 and 0.9 and twice the purchases, and 6.8% where the amounts are 2.2 times as large.
+- How often a test shows something on a share (same record): the part of the tests with some right verdict in that table, with a revenue as the outcome, in the worlds of the entry on smaller tests above. For a visit that the treatment makes more likely it was 26.9% to 100.0%.
 
-    | People | Treated | Purchases raised from, to | Standard deviation of the logarithm | With the rule of 3 | Without it |
-    |---|---|---|---|---|---|
-    | 21,000 | 50% | 0.57% to 1.25% | 0.9 | 15.5% | 16.4% |
-    | 6,000 | 50% | 3% to 6% | 1.1 | 14.5% | 14.5% |
-    | 20,000 | 50% | 3% to 4.5% | 1.1 | 6.6% | 6.6% |
-    | 6,000 | 50% | 3% to 6% | 0.9 | 11.3% | 11.4% |
-    | 6,000 | 50% | 3% to 6% | 1.5 | 24.8% | 25.0% |
-    | 20,000 | 50% | 3% to 6% | 0.9 | 6.8% | 6.8% |
-    | 20,000 | 50% | 3% to 6% | 1.5 | 13.5% | 13.5% |
-    | 6,000 | 50% | 3% to 9% | 0.9 | 10.4% | 10.4% |
-    | 6,000 | 50% | 3% to 9% | 1.5 | 25.8% | 25.8% |
-    | 20,000 | 50% | 3% to 9% | 0.9 | 7.1% | 7.1% |
-    | 20,000 | 50% | 3% to 9% | 1.5 | 14.5% | 14.5% |
-    | 6,000 | 10% | 3% to 6% | 0.9 | 7.2% | 29.3% |
-    | 6,000 | 10% | 3% to 6% | 1.5 | 27.5% | 50.3% |
-    | 20,000 | 10% | 3% to 6% | 0.9 | 5.6% | 6.6% |
-    | 20,000 | 10% | 3% to 6% | 1.5 | 20.6% | 22.1% |
-    | 6,000 | 50% | 3% to 4.5% | 0.9 | 9.0% | 10.9% |
-    | 6,000 | 50% | 3% to 4.5% | 1.5 | 19.2% | 20.1% |
-    | 20,000 | 50% | 3% to 4.5% | 0.9 | 5.2% | 5.2% |
-    | 20,000 | 50% | 3% to 4.5% | 1.5 | 10.6% | 10.6% |
-    | 6,000 | 50% | 3% to 3.6% | 0.9 | 4.4% | 6.7% |
-    | 6,000 | 50% | 3% to 3.6% | 1.5 | 8.2% | 16.6% |
-    | 20,000 | 50% | 3% to 3.6% | 0.9 | 5.5% | 5.5% |
-    | 20,000 | 50% | 3% to 3.6% | 1.5 | 7.9% | 7.9% |
-    | 20,000 | 10% | 0.57% to 1.25% | 0.9 | 8.5% | 42.2% |
+    | People | Treated | It works | It does nothing | It does harm |
+    |---|---|---|---|---|
+    | 4,500 | 20% | 0.6% | 10.9% | 43.7% |
+    | 4,500 | 50% | 8.8% | 12.3% | 63.1% |
+    | 4,500 | 80% | 9.1% | 0.1% | 12.9% |
+    | 12,000 | 20% | 2.3% | 21.1% | 75.8% |
+    | 12,000 | 50% | 15.9% | 25.2% | 93.6% |
+    | 12,000 | 80% | 16.3% | 1.2% | 51.1% |
+    | 40,000 | 20% | 8.7% | 46.8% | 98.9% |
+    | 40,000 | 50% | 44.3% | 63.7% | 100.0% |
+    | 40,000 | 80% | 36.1% | 14.1% | 99.5% |
 
-    With the rule, a verdict that a share earns more than everybody was wrong in 2.3% to 23.4% of the tests of a cell and one that a share earns less than nobody in 0.9% to 7.2%. One that a share earns more than nobody was wrong in at most 1.2%, and one that a share earns less than everybody in at most 1.3%. The table of two models was wrong in 4.1% to 7.3%, that of V3 in 3.5% to 6.7%, and the answer named a share or everybody in at most 1.2%.
-- What that rule takes (D046, [`right.json`](https://github.com/sHyanorn/uplift-checks/blob/main/compare/simulation/right.json), [`taken.json`](https://github.com/sHyanorn/uplift-checks/blob/main/compare/simulation/taken.json)): in the 66 cells of the entries on the answer and on smaller tests it takes more than a tenth of the right verdicts of that table in 30 of the 62 cells that have at least 100 of them. A line set before the run allowed this in none, so that check is not met. The rule was added all the same, since without it the table is wrong far more often when few treated people buy (the entry on few treated people above). With 10% treated and an effect on revenue it takes 99.0%, 93.5%, 88.9% and 72.9% of them in tests of 3,000, 6,000, 10,000 and 20,000 people, and without an effect 90.4%, 60.2%, 53.3% and 45.7%. The plan that the answer names is the same in all 65,575 tests that did not stop. In 112 of them, all with harm, the answer says that the test does not show it, and no longer that nobody should be treated. The right verdicts taken, over all cells, by the treated people who bought and by what the treatment does:
-
-    | Treated people who bought | It works | It does nothing | It does harm |
-    |---|---|---|---|
-    | 0 to 9 | 99.5% | 81.3% | 68.1% |
-    | 10 to 19 | 93.9% | 55.2% | 21.8% |
-    | 20 to 29 | 93.1% | 48.5% | 16.7% |
-    | 30 to 49 | 88.7% | 59.4% | 5.4% |
-    | 50 to 74 | 64.8% | 23.7% | 2.6% |
-    | 75 to 99 | 60.2% | 29.0% | 2.4% |
-    | 100 to 199 | 26.1% | 5.9% | 1.8% |
-    | 200 to 499 | 1.0% | 0.9% | 0.2% |
-    | 500 or more | 0.0% | 0.0% | 0.0% |
-- The cells of the entry on wrong verdicts that the rule reaches (D046, [`reach.json`](https://github.com/sHyanorn/uplift-checks/blob/main/compare/simulation/reach.json), [`draws-rule.jsonl`](https://github.com/sHyanorn/uplift-checks/blob/main/compare/simulation/draws-rule.jsonl)): in 36 of the 157 cells of D029 some test has a row that the rule makes `few`. They were run again from the same seeds, now with the row of everybody against nobody. In the judged ones the table of the shares was wrong in at most 5.3% of the trials, and in the cell that had 7.2% in 0.2%, so the most over all tables is the 6.7% of V3. With half the purchases at twice the amount it was wrong in 6.2%. A `few` row has no interval and counts as one that misses its true difference. So in the three coverage cells reached, revenue with an effect, without one, and without one at 90% treated, that table covered every true difference in 92.1%, 78.4% and 93.2% of the trials, the second below the bound of 91.4%. In the trials without a `few` row it was 94.7%, 94.8% and 94.1%.
+- How many people it takes where the amounts follow a score (D051, [`0.6.0/twice.json`](https://github.com/sHyanorn/uplift-checks/blob/main/compare/simulation/0.6.0/twice.json)): 500 tests in each of six cells, in which the treatment earns twice its cost. With half treated some right verdict stood in that table in 53.2%, 93.8% and 99.6% of the tests of 10,000, 20,000 and 40,000 people, and with 30% treated in 38.6%, 89.4% and 99.2% of those of 15,000, 30,000 and 60,000. In the smallest it was 82.8% and 74.6% with the intervals of version 0.5.0.
 - The detectable difference (D032, [`detect.json`](https://github.com/sHyanorn/uplift-checks/blob/main/compare/simulation/detect.json)): in twelve rows of these worlds a first test of 20,000 people gave the number of people at which `MDD_sim` is the row's true difference, and a new test of that size was drawn, 300 times each and 100 times for revenue with 90% treated. In eleven rows it found the difference in 75.3% to 88.0% of the tests, and in the twelfth, the top 30% against nobody for revenue with half of the people treated, in 68.0%, below its band around 75% to 85%. A few large amounts carry most of that variance, and the first test measured it badly: the sizes ran from 46,499 to 513,738 people. An option `--detect` that printed the size was therefore left out of version 0.5.0. `MDD_sim` and `--size` rest on the same arithmetic.
 - Customers and copies (D033, [`rows.json`](https://github.com/sHyanorn/uplift-checks/blob/main/compare/simulation/rows.json)): 2,000 files of 3,000 to 20,000 rows of each kind. Nothing was said in any of the 22,000 files whose rows were treated one by one, among them files with scores of few values, with several rows a customer, with pairs of which one is treated and with 5% or 95% treated. The command would have stopped on all 18,000 files with customers treated as a whole, and printed a note for all 2,000 files with 2% of second rows. In 1,000 tests of customers with four rows, 90% of them treated and no effect, some verdict of the shares or of V3 was wrong in 24.2% with a label for each row and in 10.1% with the customer as `--group`; three tables of 5% each give up to 15%.
 - The note on a column in which the treated share differs (D036, [`drift.json`](https://github.com/sHyanorn/uplift-checks/blob/main/compare/simulation/drift.json)): 2,000 files of 3,000 to 20,000 rows of each kind. No column was named in the 6,000 files with one treated share, nor in 4,000 with 200 parts of about 20 rows, nor in 4,000 with 90 parts of about 100 rows. In the files in which a column set the share, by 20 points over four weeks or 40 points over 30 countries, that column alone was named in 8,000 of 8,000. This was the third check, with a rule of 99% of the files of each kind. The first, of a form with another variance, failed because a column was named in 1 of 6,000 files with one treated share (D034, [`rows.json`](https://github.com/sHyanorn/uplift-checks/blob/main/compare/simulation/rows.json)). The second, of the form in use, named the column in 7,999 of 8,000 files and failed, as its rule asked for all (D035, [`columns.json`](https://github.com/sHyanorn/uplift-checks/blob/main/compare/simulation/columns.json)).

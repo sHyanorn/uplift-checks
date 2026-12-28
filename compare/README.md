@@ -57,7 +57,7 @@ Often no share is shown to pay. Then run a larger test, or take the share with t
 Know three things about the table of the shares before you use it ([check](https://github.com/sHyanorn/uplift-checks/blob/main/compare/docs/reference.md#checks)):
 
 - **It is seldom wrong, with two exceptions.** In 42 kinds of simulated tests in which no share earned more or less than another, some verdict in it was wrong in at most 5.9% of the tests. They had 3,000 to 100,000 people and 5% to 95% of them treated, and the treatment raised purchases up to 3 times or amounts up to 1.6 times. It was wrong in 12.9% of tests of 3,000 people in which every person had a gain or loss, and in 13.5% where the treatment changed how much the amounts spread and not their mean.
-- **A small test often gives no answer.** With a treatment that works and 20% treated, 0.6% of the tests of 4,500 people had a right verdict in it. With half of 40,000 people treated 44.3% had one.
+- **A small test often gives no answer.** With a treatment that works and 20% treated, 0.6% of the tests of 4,500 people had a right verdict in it. With half of 40,000 people treated 44.3% had one. If yours has none, run a larger test or take the share with the largest estimate, as said above.
 - **Take twice as many people if a model scores how much a person spends.** Where the amounts rose with the score and the treatment earned twice its cost, 53.2% of the tests of 10,000 people had a right verdict, and 93.8% of those of 20,000.
 
 ## How large the next test must be

@@ -20,6 +20,7 @@ Notable changes to `uplift-compare`, in the form of [Keep a Changelog](https://k
 
 ### Changed
 
+- A run with `--top` takes longer. With 1,000,000 rows, two models and five shares the median of three rounds went from 480 to 546 seconds, 1.11 to 1.22 times as long, and with `--mu0` and `--mu1` from 483 to 625 seconds, 1.27 to 1.33 times as long (D051).
 - The answer's numbers for what the largest estimate earned and lost in simulated tests of 3,000, 6,000 and 10,000 people change by at most 1 point (D051).
 
 ## [0.5.0] - 2026-12-30

@@ -1,0 +1,85 @@
+{
+ "machine": {
+  "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+  "logical cpus": 4,
+  "memory kB": 16473212,
+  "kernel": "6.18.44-fc-v5796",
+  "python": "3.14.6",
+  "uplift-compare": "0.5.0",
+  "numpy": "2.5.5",
+  "pandas": "3.1.2",
+  "threads per process": {
+   "OMP_NUM_THREADS": "1",
+   "MKL_NUM_THREADS": "1",
+   "OPENBLAS_NUM_THREADS": "1"
+  }
+ },
+ "runs": {
+  "without predictions": {
+   "before": {
+    "compare seconds": [
+     479.3,
+     503.2,
+     480.5
+    ],
+    "draw seconds": [
+     184.9,
+     188.9,
+     182.6
+    ]
+   },
+   "after": {
+    "compare seconds": [
+     546.4,
+     614.0,
+     534.7
+    ],
+    "draw seconds": [
+     255.3,
+     305.0,
+     252.4
+    ]
+   },
+   "after over before": {
+    "median": 1.1398617190032756,
+    "range": [
+     1.112657471200617,
+     1.2202401259140327
+    ]
+   }
+  },
+  "with predictions": {
+   "before": {
+    "compare seconds": [
+     488.7,
+     483.3,
+     477.8
+    ],
+    "draw seconds": [
+     185.0,
+     185.1,
+     183.0
+    ]
+   },
+   "after": {
+    "compare seconds": [
+     622.1,
+     625.4,
+     634.8
+    ],
+    "draw seconds": [
+     322.9,
+     324.1,
+     321.9
+    ]
+   },
+   "after over before": {
+    "median": 1.2940527688407841,
+    "range": [
+     1.2729840883225987,
+     1.3286997000229
+    ]
+   }
+  }
+ }
+}

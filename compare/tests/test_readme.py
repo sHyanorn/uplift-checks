@@ -503,7 +503,16 @@ def test_the_run_times_are_those_of_their_records():
     gives(paragraph(TIME, "The half-samples of the first row"),
           [*(v3[v]["half-sample seconds"] for v in ("0.3.0", "0.4.0")), *((9 * x + r["wall seconds"]) / 60 for x, r in zip(repeated, large))],
           r"\b(\d+)(?= and \d+ seconds| seconds| minutes| in four)")
-    assert f"takes about {v3['0.4.0']['wall seconds'] / 60:.0f} minutes in one process" in README
+
+
+def test_the_run_times_with_the_shares_are_those_of_their_record():
+    runs = record("timing/turns.json")["runs"].values()
+    median = lambda run, src: np.median(run[src]["compare seconds"])
+    times = [x for run in runs for x in (median(run, "before"), median(run, "after"), *run["after over before"]["range"])]
+    news = section((ROOT / "CHANGELOG.md").read_text("utf-8"), "[Unreleased]")
+    for text in paragraph(TIME, "The intervals of the shares").split("json)). ")[1], paragraph(news, "- A run with `--top` takes longer").split("five shares")[1]:
+        gives(text, times, r"\b\d\d\d\b|\d\.\d\d")
+    assert f"five shares it takes about {times[1] / 60:.0f} minutes in one process" in README
 
 
 def test_the_times_of_two_runs_at_once_are_those_of_their_record():

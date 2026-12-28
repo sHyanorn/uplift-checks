@@ -74,9 +74,15 @@ def trial(job):
     seed = SEED + 10_000 * i + t
     if kind == "harm":  # the persons of misses.py, each with four rows, 90% treated and no effect; `named` or with a label for each row
         d = misses.data(("purchase", False, "by person", "shares", 10_000), SEED + t)
-        out = compare(d.assign(row=np.arange(len(d))), "w", "y", {"x": "x", "random": "random"}, replicates=REPLICATES, seed=t, primary="V3",
-                      top=(0.2, 0.8), propensity="e", group="person" if world == "named" else "row")
-        return {"said": int(any(p["separated"] for f in (out["top"]["against"], out["top"], out["families"]["V3"]) for p in f["pairs"]))}
+        try:
+            out = compare(d.assign(row=np.arange(len(d))), "w", "y", {"x": "x", "random": "random"}, replicates=REPLICATES, seed=t, primary="V3",
+                          top=(0.2, 0.8), propensity="e", group="person" if world == "named" else "row")
+        except ValueError as error:
+            if "further apart than chance" not in str(error):  # D040, which came after D033
+                raise
+            return {"said": 0, "stop": 1, "against": 0}
+        wrong = [any(p["separated"] for p in f["pairs"]) for f in (out["top"]["against"], out["top"], out["families"]["V3"])]
+        return {"said": int(any(wrong)), "stop": 0, "against": int(wrong[0])}
     w, a, b, d, customer = data(world, treated, np.random.default_rng(seed))
     e = np.full(len(w), w.mean())
     if kind in ("even", "drift"):
@@ -97,7 +103,7 @@ def summary(path, out):
     for i, cell in enumerate(CELLS):
         of = [r for r in records if r["job"][0] == i]
         cells.append({"cell": i, "kind": cell[0], "world": cell[1], "treated": cell[2], "trials": len(of),
-                      **{key: float(np.mean([r[key] > 0 for r in of])) for key in ("said", "stop", "right") if key in of[0]}})
+                      **{key: float(np.mean([r[key] > 0 for r in of])) for key in ("said", "stop", "right", "against") if key in of[0]}})
     # judged: nothing said in any trial where there is nothing, and the right thing in 99% where there is
     failed = [c["cell"] for c in cells if (c["kind"] in ("one by one", "even") and c["said"] > 0) or (c["kind"] == "as a whole" and c["stop"] < 0.99)
               or (c["kind"] == "a part of the rows" and (c["stop"] > 0 or c["said"] < 0.99)) or (c["kind"] == "drift" and c["right"] < 0.99)]

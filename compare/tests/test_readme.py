@@ -360,26 +360,31 @@ def test_the_rule_on_treated_buyers_takes_and_leaves_as_many_verdicts_as_in_its_
     gives(" ".join(x for row in rows for x in row[2:]), [part[world, low] for low in lows for world in ("effect", "no effect", "harm")], PERCENT)
 
 
-def test_the_verdicts_where_many_more_people_buy_are_wrong_as_often_as_in_their_record():
+def test_the_verdicts_where_more_people_buy_are_wrong_as_often_as_in_their_record():
     cells = record("simulation/rise.json")["cells"]
     wrong = lambda c: [100 * x for x in reversed(c["wrong without the rule and with it"])]  # with it and without
-    said, entry = paragraph(LIMITS, "- **With a revenue").split("Where the treatment changes")[0], CHECKS.split("- Verdicts on a share where")[1].split("\n- ")[0]
-    many = {rows: [wrong(c)[0] for c in cells if (c["rows"], c["treated"], c["bought without treatment"]) == (rows, 0.5, 0.03) and c["times"] >= 2] for rows in (6000, 20_000)}
+    ends = lambda of: [min(of), max(of)]
+    known, wide = {c["cell"]: c for c in cells}, 16
+    half = [ends([wrong(c)[0] for c in cells if (c["rows"], c["treated"]) == (rows, 0.5)]) for rows in (6000, 20_000)]
+    tenth = [ends(of) for of in zip(*(wrong(c) for c in cells if c["treated"] == 0.1))]
+    # the wrong verdicts on a share with the rule, by what they say
+    over, under, gain, less = ([100 * sum(v[3] for v in c["tests with a wrong verdict with the rule, by verdict at any share"] if v[:3] == ["a share", *kind])
+                                for c in cells] for kind in (("everybody", 1), ("nobody", -1), ("nobody", 1), ("everybody", -1)))
     plans = max(100 * (c["says"][1]["share"] + c["says"][1]["everybody"]) for c in cells)
-    numbers = [x for of in many.values() for x in (min(of), max(of))]
-    gives(said.split("the table of the shares")[1], [*numbers, plans], PERCENT)
-    most = max(cells, key=wrong)
-    assert (most["rows"], most["treated"], 3 * most["times"], most["spread"]) == (6000, 0.5, 9, 1.5) and len({f"{x:.1f}" for x in wrong(most)}) == 1
-    gives(paragraph(CHANGES, "- **Running it again").split("its table")[1], wrong(most)[:1], PERCENT)
+    said = paragraph(LIMITS, "- **With a revenue").split("Where the treatment changes")[0]
+    gives(said.split("the table of the shares")[1].replace("from 3% to 4.5%", ""), [*half[0], *half[1], wrong(known[wide])[0], *tenth[0], max(gain), plans], PERCENT)
+    assert [known[wide][k] for k in ("rows", "treated", "times", "spread")] == [6000, 0.5, 1.5, 1.5]
 
-    def side(c, against, sign):
-        """The part of the wrong verdicts of a cell that say so of a share, each counted once in a test."""
-        of = c["tests with a wrong verdict, by verdict"]
-        return 100 * sum(v[4] for v in of if v[0] == "a share" and (v[1], v[3]) == (against, sign)) / sum(v[4] for v in of)
+    again, most = paragraph(CHANGES, "- **Running it again").split("its table")[1], known[8]
+    gives(again.replace("from 3% to 6%", ""), [wrong(most)[0], *tenth[1], *tenth[0]], PERCENT)
+    gone = [w[1] - w[0] for w in (wrong(c) for c in cells if (c["rows"], c["treated"], c["times"]) == (20_000, 0.1, 2))]
+    gives(again.split("it took only")[1], ends(gone), r"(\d\.\d)(?= to| points)")
+    assert [most[k] for k in ("rows", "treated", "times", "spread")] == [6000, 0.5, 3, 1.5] and len({f"{x:.1f}" for x in wrong(most)}) == 1
+    assert f"in {sum(c['treated'] == 0.1 for c in cells)} kinds" in again
 
-    sides = [[side(c, *kind) for c in cells] for kind in (("everybody", 1), ("nobody", -1))]
-    tables = [[100 * c[f"wrong, {name}"] for c in cells] for name in ("models", "V3")]
-    gives(entry.split("Of the wrong verdicts")[1], [f(of) for of in (*sides, *tables) for f in (min, max)] + [plans], PERCENT)
+    entry = CHECKS.split("- Verdicts on a share where")[1].split("\n- ")[0]
+    tables = [ends([100 * c[f"wrong, {name}"] for c in cells]) for name in ("models", "V3")]
+    gives(entry.split("With the rule, ")[1], [*ends(over), *ends(under), max(gain), max(less), *tables[0], *tables[1], plans], PERCENT)
     rows = [[x.strip() for x in line.split("|")[1:-1]] for line in entry.splitlines() if "%" in line and "|" in line]
     rate = lambda c, times: f"{100 * c['bought without treatment'] * times:.4g}%"
     assert rows == [[f"{c['rows']:,}", f"{c['treated']:.0%}", f"{rate(c, 1)} to {rate(c, c['times'])}", str(c["spread"]), *(f"{x:.1f}%" for x in wrong(c))] for c in cells]

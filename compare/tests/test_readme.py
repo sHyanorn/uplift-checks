@@ -441,13 +441,13 @@ def test_the_sizes_the_customers_and_the_strata_have_the_numbers_of_their_record
     gives(paragraph(SIZE, "Take more people if").replace("planned for 80%", ""), said, PERCENT)
     gives(paragraph(CHANGES, "- The README says how far").replace("planned for 80%", ""), said, PERCENT)
 
-    of = record("simulation/rows.json")
+    of = record("simulation/0.6.0/rows.json")
     cells = {(c["kind"], c["world"], c["treated"]): c for c in of["cells"]}
-    assert of["failed"] == [of["cells"].index(cells["even", "parts", 0.1])]  # the note that was taken out (D034)
-    harm = [100 * cells["harm", world, 0.5]["said"] for world in ("not named", "named")]
+    harm, shares = ([100 * cells["harm", world, 0.5][key] for world in ("not named", "named")] for key in ("said", "against"))
+    assert of["failed"] == []
     files = {kind: sum(c["trials"] for c in of["cells"] if c["kind"] == kind) for kind in ("one by one", "as a whole", "a part of the rows")}
     assert [f"{n:,}" for n in files.values()] == re.findall(r"[\d,]+(?= files (?:whose rows|with customers|with 2%))", paragraph(CHECKS, "- Customers and copies"))
-    gives(paragraph(CHECKS, "- Customers and copies"), [5, 95, 2, 90, *harm, 5, 15], PERCENT)
+    gives(paragraph(CHECKS, "- Customers and copies"), [5, 95, 2, 90, *harm, 5, 15, *shares], PERCENT)
     line = next(line for line in FILE.splitlines() if line.startswith("| `--group`"))
     assert "more than doubled the wrong verdicts" in line and harm[0] > 2 * harm[1]
 

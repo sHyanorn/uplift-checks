@@ -625,3 +625,22 @@ def test_the_table_of_the_second_reader_is_that_of_the_records_and_of_d046(monke
     (without, ruled), worst = zip(*bought), max(bought)
     entry = (here.parents[1] / "DECISIONS.md").read_text("utf-8").split("- Seen for the rule: ")[1].split("\n")[0]
     assert len(bought) == 8 and re.findall(r"\d+\.\d", entry) == [f"{x:.1f}" for x in (min(without), max(without), min(ruled), max(ruled), *worst)]
+
+
+def test_the_table_of_the_readers_four_designs_is_that_of_their_records_and_of_d047(monkeypatch, capsys):
+    module = script("reader_rise", monkeypatch)
+    here = Path(module.__file__).parent
+    monkeypatch.setattr(module, "FILE", here / "reader-rise.jsonl")
+    monkeypatch.setattr("sys.argv", ["reader_rise.py", "table"])
+    module.main()
+    table = capsys.readouterr().out
+    assert table == (here / "reader-rise.md").read_text()
+    rows = [[x.strip() for x in line.split("|")[1:-1]] for line in table.splitlines()[2:]]
+    entry = (here.parents[1] / "DECISIONS.md").read_text("utf-8").split("- These shares are no upper limits.")[1].split("\n")[0]
+    cells = {c["cell"]: c for c in json.loads((here / "rise.json").read_text())["cells"]}
+    ours = [cells[i] for i in (8, 11, 16, 20)]  # the same designs
+    assert [(x[1], x[2], x[4]) for x in rows] == [(f"{c['rows']:,}", f"{c['treated']:.0%}", str(c["spread"])) for c in ours] and [c["times"] for c in ours] == [x[3] for x in module.CELLS]
+    here_wrong = [f"{100 * c['wrong without the rule and with it'][1]:.1f}" for c in ours]
+    interval = [f"{100 * x:.1f}" for x in ours[0]["95% interval"][1]]
+    theirs = [re.findall(r"[\d.]+(?=%)", x[8] + x[9]) for x in rows]
+    assert re.findall(r"\d+\.\d(?=%)", entry) == [*theirs[0], here_wrong[0], *interval, *(x[0] for x in theirs[1:]), *here_wrong[1:]]

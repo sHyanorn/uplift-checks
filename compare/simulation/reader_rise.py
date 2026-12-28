@@ -6,7 +6,8 @@ an amount and every true difference is 0, with the rule of three treated people 
 
 The people, the models and the shares are those of test() in reader.py. Trial t of design i has the seed 940,000,000 + 100,000 i + t, for its data and
 for compare(). compare() runs with its rule and draws the treatments 10,000 times, the default of the command (20 half-samples x 500; the table of the
-shares uses the half-samples for nothing else). Without the rule a verdict is a difference beyond the critical values of the result."""
+shares uses the half-samples for nothing else). Without the rule a verdict is a difference beyond the critical values of the result. The package had the
+rule up to 34eb5cd and has the intervals of D049 since 0bd95f2: run in 0.6.0/ the records are those of D051, whose verdicts are the ones without it."""
 import json
 import multiprocessing
 import os
@@ -37,7 +38,7 @@ def trial(job):
         part = np.ones(len(data)) if p["a"] == "everybody" else draws.Placed(data[p["a"]].to_numpy()).part(p["share"])
         buyers = int((bought & ((1 - part if p["b"] == "everybody" else part) != 0)).sum())
         side = int(p["difference"] > table["c"][0] * p["se"]) - int(p["difference"] < -table["c"][1] * p["se"])
-        assert p["separated"] == (side if buyers >= 3 else 0)  # the rule of the command is this count
+        assert p["separated"] in (side, side if buyers >= 3 else 0)  # the rule of the command was this count in 0.5.0, and there is none since D050
         if side:
             verdicts.append([p["a"], p["b"], p["share"], side, buyers])
     return {"job": job, "against": verdicts, "say": out["answer"].split("Share: ")[1][:28]}

@@ -4,6 +4,20 @@ Notable changes to `uplift-compare`, in the form of [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+**The verdicts on a share can change on the same file.** The table of the shares against nobody and everybody has new intervals. They are wrong much less often with a revenue as the outcome, and a small test gives an answer less often. The estimates stay, and so do the tables of two models and of the versions.
+
+### If you used 0.5.0
+
+- **Run your file again if you acted on a verdict on a share and the outcome is a revenue.** Where the treatment makes more people buy, or buy for more, and earns no more than it costs, 0.5.0 says too often that a share earns more than everybody or less than nobody. In 17 of 35 kinds of such simulated tests its table was wrong in more than 8.3% of the tests, and in up to 21.2%. The new one is wrong in at most 5.9% in each of 45 kinds (D049). With visits as the outcome little changes.
+- **A verdict that is now gone was not shown by the test.** It can still be true, and a larger test can show it. There is no need to undo what you did, and a reason to test again before you spend more on it. A verdict that stands needs nothing.
+- **Which verdicts go.** Most of all those of small tests in which few people are treated. With 4,500 people, 20% of them treated, and a revenue that the treatment raises, 0.6% of the simulated tests have a right verdict in that table, and 5.6% with 0.5.0. Where the amounts follow a score and the treatment earns twice its cost, it is 53.2% in tests of 10,000 people in place of 82.8%. Twice as many people bring it to 93.8% (D051).
+- **Which verdicts come.** With a revenue, 80% treated and a treatment that does harm the new table gives 1.4 to 8.8 times as many right ones.
+
+### Upgrade from 0.5.0
+
+1. `few` in the rows against nobody and everybody again means that no outcome decides the difference or that its standard error is 0. The rule of 0.5.0, by which fewer than 3 treated people who bought gave `few`, is out: such a row now has an interval, which is wide where few people decide it (D050).
+2. The intervals of that table now depend on `--cost`, as its critical values come from draws in which treating a person earns what it costs. Up to 0.5.0 a cost moved an interval and kept its width. If you try several costs, run the command for each.
+
 ## [0.5.0] - 2026-12-30
 
 Version 0.5.0 ends its output with the answer in words: which model, whether treating everybody pays, which share to treat, and, if the test does not say, what each way on costs. The printed tables are half as long, and the command stops on files that gave wrong verdicts without a word. Some scripts need a change; follow the steps below.

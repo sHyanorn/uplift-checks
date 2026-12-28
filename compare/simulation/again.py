@@ -30,7 +30,7 @@ from uplift_compare import compare
 from uplift_compare.answer import decide
 
 SEED, TRIALS, REPLICATES = 410_000_000, 1000, 200
-BOTH = 8  # the cell of rise.py with 6,000 people, half of them treated, purchases from 3% to 9% and a log-SD of 1.5, where 0.5.0 was wrong most often
+BOTH = 8  # the cell of rise.py with 6,000 people, half of them treated, purchases from 3% to 9% and a log-SD of 1.5, where 0.5.0 was wrong in 25.8%
 STAY = [(6000, 0.5, 0.9, 0.03), (6000, 0.2, 0.9, 0.03), (6000, 0.5, 0.48, 0.05), (20_000, 0.5, 0.48, 0.05)]  # people, the part treated, rate, more
 CELLS = [*(("rise", i, cell) for i, cell in enumerate(rise.CELLS)), *(("special", i, cell) for i, (kind, _, cell) in enumerate(wider.CELLS)
                                                                          if kind == "special" and cell[0] != wider.SPECIAL[0]), *(("stay", i, cell) for i, cell in enumerate(STAY))]

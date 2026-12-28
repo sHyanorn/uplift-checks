@@ -377,6 +377,15 @@ def test_the_verdicts_on_a_share_are_wrong_and_right_as_often_as_in_the_check_of
                     for n in (4500, 12_000, 40_000) for e in (0.2, 0.5, 0.8)]
     gives(paragraph(CHECKS, "- How many people it takes").replace("30% treated", ""), [*found("new"), found("today")[0], found("today")[3]], PERCENT)
 
+    again, both, rise = (record(f"simulation/{name}.json") for name in ("0.6.0/again", "0.6.0/again-2000", "rise"))
+    shares = lambda kind: [100 * c["wrong"]["against"] for c in again["cells"] if c["kind"] == kind]
+    was = {tuple(c[k] for k in ("rows", "treated", "bought without treatment", "times", "spread")): 100 * c["wrong without the rule and with it"][1] for c in rise["cells"]}
+    entry = paragraph(CHECKS, "- Verdicts on a share where more people buy")
+    gives(entry, [max(shares("rise")), max(shares("stay")), 100 * again["bound"], min(was.values()), max(was.values()), was[tuple(both["world"])],
+                  *(100 * n / both["trials"] for n in both["wrong, by half-samples"].values())], PERCENT)
+    assert f"in each of {len(was)} cells" in entry and (len(shares("rise")), len(shares("stay"))) == (len(was), 4)
+    assert again["not as in wider.json"] == [] and all(c["world"][0] == "a noise in every row" for c in again["cells"] if c["wrong"]["against"] > again["bound"])
+
     news = section((ROOT / "CHANGELOG.md").read_text("utf-8"), "[Unreleased]")
     gives(paragraph(news, "- **Run your file again"), [bound, max(older), most], PERCENT)
     assert f"In {sum(x > bound for x in older)} of {len(older)} kinds" in news and f"in each of {len(judged)} kinds" in news

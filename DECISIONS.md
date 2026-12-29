@@ -1032,3 +1032,22 @@ Decisions about the code outside the registration. Changes to the registered stu
 - Rule: if "carriers" holds all three, it goes into the package. If it does not hold the first line, it is not changed and tried again, and the work stops there for a decision, with what "by amounts" gives. If neither holds the first line, the package stays as it is and the README names a third exception.
 - Reported apart, for the first two cells of `large.py`: how often the table is wrong in the tests in which no treated person buys for much.
 - Most tests run in the reduced form of `ends.py`, whose standard errors are those of the package for all three forms to 1e-14 on tests of five kinds. Those with groups, strata, predictions or a median other than 0 run through `compare()` with the form in the place of the package's, with 1,000 draws too.
+- Result (2026-12-29, run from 04:01Z to 12:04Z at 61f4a1a, with four restarts, on 4 processors with Python 3.14.6, numpy 2.5.5 and pandas 3.1.2; `compare/simulation/carry.json`, its counts `carry.jsonl`, its log `carry.log`, and `carry-same.json`): "carriers" holds all three lines, so it goes into the package.
+
+  | | today | carriers | by amounts |
+  |---|---|---|---|
+  | line 1: most wrong in one of the 143 cells judged | 46.4% | 7.2% | 7.4% |
+  | cells beyond 8.3% | 11 | 0 | 0 |
+  | line 2: tests with a right verdict, of today's: effect, no effect, harm | | 101.2%, 98.8%, 100.6% | 95.1%, 83.0%, 97.8% |
+  | the cell that keeps the least | | 89.6% | 61.6% |
+  | line 3: 20,000 people, 50% treated | 94.1% | 78.3% | 31.5% |
+  | 30,000 people, 30% treated | 88.1% | 81.9% | 32.2% |
+
+  - With "carriers" the 12 cells of `large.py` are wrong in 3.4% to 7.2%, the three with many small buyers in 3.7% to 6.4%, those of `each.py` in 4.5% to 6.3% and the two with a gain or loss in every row in 5.5% and 5.1%. With today's these last two are wrong in 14.3% and 8.9%.
+  - "By amounts" does not hold the third line.
+  - The four cells in which the treatment changes how much the amounts spread stay an exception: 9.0%, 8.5%, 12.3% and 7.5% with "carriers", 10.0%, 11.2%, 14.4% and 8.3% with today's.
+  - The price: where the amounts follow a score and the treatment earns twice its cost, 30.1% of the tests of 10,000 people, 50% of them treated, have a right verdict, and 56.9% with today's. Of 15,000, 30% of them treated, they are 25.6% and 38.5%. With four times as many people both forms find one in at least 99%.
+  - Amounts that spread widely, tests with a right verdict in the order above: 59.8%, 32.7% and 42.1% with "carriers", 62.2%, 34.1% and 44.6% with today's.
+  - No treated person buys for much in 13 tests of the first cell of `large.py` and in none of the second. The table was wrong in all 13 with "carriers" and with "by amounts", and in 11 with today's. A large f does not mend such a test, and the line holds because they are few.
+  - The command stops 134 of the 283,500 tests, at most 13 of a cell. They count as tests without a verdict.
+  - Outcomes of 0 and 1: 1,196 of the 1,200 tests give the same table to the last bit, and the command stops the other 4.

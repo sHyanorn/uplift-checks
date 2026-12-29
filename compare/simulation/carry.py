@@ -4,7 +4,9 @@ check, run after the commit that registers it (DECISIONS.md D053).
     python simulation/carry.py run CELLS.jsonl [FIRST-LAST]     # a line for each third of a cell not yet in the file, and logs to CELLS.log
     python simulation/carry.py summary CELLS.jsonl RECORD.json
     python simulation/carry.py same RECORD.json                 # outcomes of 0 and 1: the table with "carriers" is that of today to the last bit
+    python simulation/carry.py confirm CELLS.jsonl RECORD.json  # some cells with the package that has "carriers" (D055)
 
+The first three need the package before D055, at 61f4a1a.
 Three forms see the same tests: "today", the intervals of D049; "carriers", in which the 20 people are 20 times carriers(); and "by amounts", the second
 candidate, which weights the people whom a difference counts, and the mean square of the arm, by the squares of the amounts. A test that has a reduced form
 in ends.py runs in it, and each other one through compare().
@@ -57,6 +59,7 @@ CELLS = [*(("wrong", *cell) for cell in WRONG), *(("right", *cell) for cell in R
 # people, half of them treated, who gains, and the SD of the logarithm of the amounts. 5% buy, and 5 in a hundred more of those who gain.
 BROAD = [(10_000, "all", 1.5), (20_000, "half", 1.5), (20_000, "all", 2.0)]
 CELLS += [("reported", "broad", i) for i in range(len(BROAD))]
+CONFIRM = (30, 32, 38, 40, 87, 111, 120, 134, 145)  # strata, customers, predictions, a gain or loss in every row, weeks, 95% treated, stores, 60% buy for little, costs taken off
 # the designs of zero.py with an outcome of 0 or 1
 BINARY = [*(("wider", i) for i, (kind, *_) in enumerate(wider.CELLS) if kind == "visit"), *(("stay", i) for i in range(len(again.STAY))),
           *(("equal", i) for i, cell in enumerate(equal.CELLS) if cell[1] == "visit"), *(("reader", i) for i, cell in reader.CELLS.items() if not cell[4]),
@@ -297,10 +300,35 @@ def same(out):
     print(result)
 
 
+def mistaken(job):
+    """Whether the package gives a wrong verdict in the table of the shares; None for a test that the command stops."""
+    k, t = job
+    seed = SEED + 10_000 * k + t
+    data, options, sign = test(*CELLS[k][1:], seed)
+    package.DRAWS = DRAWS
+    try:
+        out = compare(data, "w", "y", replicates=REPLICATES, seed=seed, primary="V3", **{key: x for key, x in options.items() if x is not None})
+    except ValueError:
+        return None
+    side = np.array([p["separated"] for p in out["top"]["against"]["pairs"]])
+    return bool(np.any((side != 0) & (side != (0 if sign is None else sign))))
+
+
+def confirm(path, out):
+    """The first third of some cells that ran through compare(), beside the counts of "carriers"."""
+    made, (_, lines), jobs = runs.made(), ends.read(path), range(0, TRIALS, PARTS)
+    with multiprocessing.get_context("fork").Pool(4) as pool:
+        found = {k: pool.map(mistaken, [(k, t) for t in jobs], chunksize=5) for k in CONFIRM}
+    cells = [{"cell": k, **dict(zip(("of", "record", "its cell"), CELLS[k])), "trials": len(jobs), "stopped": x.count(None), "wrong": x.count(True),
+              "wrong with carriers": lines[f"{k} 0"]["wrong, any right, right"]["carriers"][0]} for k, x in found.items()]
+    runs.write(out, {"made": made, "another count": [c["cell"] for c in cells if c["wrong"] != c["wrong with carriers"]], "cells": cells})
+    print(*cells, sep="\n")
+
+
 if __name__ == "__main__":
     command, path, *rest = sys.argv[1:]
     if command == "run":
         first, last = map(int, rest[0].split("-")) if rest else (0, len(CELLS) - 1)
         run(path, range(first, last + 1))
     else:
-        {"summary": summary, "same": same}[command](path, *rest)
+        {"summary": summary, "same": same, "confirm": confirm}[command](path, *rest)

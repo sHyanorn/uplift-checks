@@ -23,7 +23,7 @@ CELLS = [*((10_000, 0.5, rate, 2, 0.6) for rate in (0.0005, 0.001, 0.002, 0.005,
          *((10_000, 0.5, 0.005, 2, part) for part in (0.3, 0.9)), *((10_000, 0.2, rate, 2, 0.6) for rate in (0.0025, 0.005, 0.0125))]
 KINDS = {"a share more than everybody": ("everybody", 1), "a share less than nobody": ("nobody", -1),
          "a share more than nobody": ("nobody", 1), "a share less than everybody": ("everybody", -1)}
-FROM = (0, 5, 10, 20, 30, 50, 100)  # the treated ones among the people with the largest outcomes who bring half of the total, from which on a class of tests begins
+FROM = (0, 10, 20, 30, 50, 100)  # the people with the largest outcomes who bring half of the total, or the treated ones among them, from which on a class of tests begins
 
 
 def test(people, treated, rate, times, part, seed):
@@ -63,19 +63,20 @@ def jobs():
 
 def summary(path, out):
     made, records = runs.summarised(path, jobs())
-    ran, cells, classes = [r for r in records if "stopped" not in r], [], []
+    ran, cells, classes = [r for r in records if "stopped" not in r], [], {}
     for i, world in enumerate(CELLS):
         of = [r for r in ran if r["job"][0] == i]
         part = lambda fits: sum(any(map(fits, r["wrong"])) for r in of) / TRIALS  # noqa: B023
         cells.append({"cell": i, **dict(zip(("people", "treated", "rate", "times", "part"), world)), "trials": TRIALS, "stopped": TRIALS - len(of),
                       "treated people who buy for much": round(float(np.prod(world[:4])), 1), "people who bring half, and treated ones": np.median([r["half"] for r in of], axis=0).tolist(),
                       "wrong": part(bool), "wrong, by verdict": {kind: part(lambda v: v[0] != "everybody" and (v[1], v[3]) == of_kind) for kind, of_kind in KINDS.items()},  # noqa: B023
-                      "wrong, everybody and nobody": part(lambda v: v[0] == "everybody")})
-    for low, high in zip(FROM, (*FROM[1:], np.inf)):
-        of = [r for r in ran if low <= r["half"][1] < high]
-        classes.append({"treated people who bring half, from": low, "trials": len(of), "wrong": sum(bool(r["wrong"]) for r in of) / max(1, len(of))})
-    runs.write(out, {"made": made, "classes": classes, "cells": cells})
-    for c in cells + classes:
+                      "wrong, everybody and nobody": part(lambda v: v[0] == "everybody"),
+                      "the answer names a share or everybody": part(lambda v: (v[1], v[3]) == ("nobody", 1))})  # as decide() in answer.py does
+    for k, who in enumerate(("people who bring half, from", "treated ones, from")):
+        classes[who] = {low: [len(of := [bool(r["wrong"]) for r in ran if low <= r["half"][k] < high]), sum(of) / max(1, len(of))]
+                        for low, high in zip(FROM, (*FROM[1:], np.inf))}
+    runs.write(out, {"made": made, "tests, and the part of them that is wrong, by": classes, "cells": cells})
+    for c in (classes, *cells):
         print(c)
 
 

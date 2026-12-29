@@ -484,7 +484,7 @@ def test_the_earlier_versions_are_wrong_as_often_as_said():
 
 
 def test_the_estimate_of_a_named_share_runs_as_high_as_in_its_record():
-    cells = record("simulation/0.6.0/named.json")["cells"]
+    cells = record("simulation/0.6.0/carriers/named.json")["cells"]
     high, held = ([c[key] for c in cells] for key in ("estimate over true gain", "intervals that hold the true gain"))
     assert [(c["world"], c["treated"]) for c in cells] == [("visit, effect", 0.1), ("visit, effect", 0.5), ("visit, effect", 0.9), ("revenue, effect", 0.5), ("revenue, effect", 0.9)]
     visit, revenue = [100 * (x - 1) for x in high[:3]], high[3:]
@@ -530,7 +530,7 @@ def test_the_sizes_the_customers_and_the_strata_have_the_numbers_of_their_record
         assert f"{right:,} of 8,000" in paragraph(CHECKS, "- The note on a column")
     assert "8,000 of 8,000" in paragraph(CHANGES, "- **Hear of rows") and "14,000 with one treated share" in paragraph(CHANGES, "- **Hear of rows")
 
-    of, then = record("simulation/0.6.0/strata.json"), record("simulation/strata.json")
+    of, then = record("simulation/0.6.0/carriers/strata.json"), record("simulation/strata.json")
     way = lambda name, effect, of=of: [c for c in of["cells"] if (c["way"], c["effect"]) == (name, effect)]
     assert of["beyond it"] == of["stopped too often"] == [] and len(way("strata", False)) == 7
     without, with_it = ([100 * c["wrong"]["against"] for c in way(name, False)] for name in ("nothing", "strata"))

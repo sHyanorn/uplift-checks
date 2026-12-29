@@ -410,6 +410,8 @@ def test_the_verdicts_where_few_people_buy_for_much_are_wrong_as_often_as_in_the
     sign = entry.split("- The sign:")[1]
     assert all(f"{n:,}" in sign for _, n in sides)
     gives(sign, [100 * part for part, _ in sides], PERCENT)
+    tests = [r for r in map(json.loads, (ROOT / "simulation/large.jsonl").read_text().splitlines()[1:]) if r["job"][0] < 2 and "half" in r and r["half"][0] >= 100]
+    assert f"in {len(tests)} tests of the first two cells" in sign and f"{sum(bool(r['wrong']) for r in tests)} of these were wrong" in sign
     more = [100 * f(c["wrong"] for c in cells if c not in few) for f in (min, max)]
     gives(paragraph(CHECKS, "- Verdicts on a share where few people").split("the table of the shares")[1].replace("37.5 to", ""), [*wrong, *more, *(100 * part for part, _ in sides)], PERCENT)
 

@@ -26,14 +26,14 @@ KINDS = {"a share more than everybody": ("everybody", 1), "a share less than nob
 FROM = (0, 10, 20, 30, 50, 100)  # the people with the largest outcomes who bring half of the total, or the treated ones among them, from which on a class of tests begins
 
 
-def test(people, treated, rate, times, part, seed):
-    """The data, and the cost of a treated person."""
+def test(people, treated, rate, times, part, seed, often=0.4):
+    """The data, and the cost of a treated person. `often`: the part of the people who buy for little."""
     rng = np.random.default_rng(seed)
     amounts = lambda mean, spread: mean * np.exp(rng.normal(0, spread, people) - spread**2 / 2)
-    x, much = rng.normal(size=(people, 2)), part / (1 - part) * 0.4 * 5 / rate
+    x, much = rng.normal(size=(people, 2)), part / (1 - part) * often * 5 / rate
     w = (rng.random(people) < treated).astype(int)
     scores = x + 0.5 * rng.normal(size=(people, 2))
-    little = rng.random(people) < 0.4
+    little = rng.random(people) < often
     large = rng.random(people) < np.minimum(rate * np.exp(0.7 * x[:, 0] - 0.245), 0.9) + rate * (times - 1) * w
     y = little * amounts(5, 0.8) + large * amounts(much, 0.5)
     return pd.DataFrame({"w": w, "y": y, "A": scores[:, 0], "B": scores[:, 1]}), rate * (times - 1) * much

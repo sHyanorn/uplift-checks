@@ -837,3 +837,19 @@ Decisions about the code outside the registration. Changes to the registered stu
 - Rationale: those two have signs that a user sees: the treated people bought clearly more often, or few buyers bring half of the revenue. The reader of D052 found that neither shows where the treated people buy as often as the others and spend more each, and that the table is wrong there too, in up to 14.8% of 600 tests of 20,000 people whose amounts the treatment doubled.
 - The tests: 3% of the people buy, treated or not, for lognormal amounts of 40 on average and a log-SD of 0.9 without treatment. A treated person's purchase is 1.5 or 2 times as large, which earns on average just what treating costs. 6,000 and 20,000 people, half or a fifth of them treated: 8 cells of 1,000 tests, seeds 432,000,000 + 10,000 i + t for the data and for `compare()`, with 200 half-samples.
 - Before this entry the script ran on 6 tests of each cell, t from 9,000, which are not counted.
+- Result (2026-12-29, run from 02:43Z to 03:01Z with the package at 203540d and this script, Linux, Python 3.13.18, numpy 2.5.5 and pandas 3.1.2; `compare/simulation/each.json`, its records `each.jsonl` and log `each.log`). The tests that the command stopped, 2 to 10 in a cell, count as not wrong:
+
+    | People | Treated | A treated buyer spends | Wrong | More than everybody | Less than nobody | The answer names a share or everybody |
+    |---|---|---|---|---|---|---|
+    | 6,000 | 50% | 1.5 times | 9.0% | 4.7% | 4.4% | 0.3% |
+    | 6,000 | 50% | 2 times | 17.9% | 10.3% | 9.6% | 0.4% |
+    | 6,000 | 20% | 1.5 times | 10.0% | 5.4% | 5.1% | 0.0% |
+    | 6,000 | 20% | 2 times | 14.9% | 7.7% | 9.3% | 0.0% |
+    | 20,000 | 50% | 1.5 times | 7.5% | 2.5% | 4.4% | 0.7% |
+    | 20,000 | 50% | 2 times | 9.8% | 5.3% | 4.8% | 0.4% |
+    | 20,000 | 20% | 1.5 times | 10.9% | 6.0% | 6.0% | 0.0% |
+    | 20,000 | 20% | 2 times | 13.5% | 7.1% | 7.6% | 0.0% |
+
+  - The table is wrong in more than 8.3% in seven of the eight cells, so the README names this case.
+  - Of the 935 wrong tests 33 have neither a share that earns more than everybody nor one that earns less than nobody.
+  - With 20,000 people the 50 largest buyers never bring half of the revenue here, so only the higher amounts show the case.

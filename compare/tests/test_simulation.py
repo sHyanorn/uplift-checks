@@ -579,10 +579,10 @@ def test_the_verdicts_are_counted_on_the_tests_that_gave_them(monkeypatch):
         assert (int((data["y"][data["w"] == 1] > 0).sum()) == record["bought"]) == (name == "equal")
 
 
-def test_the_shares_get_the_intervals_of_the_check_of_d049(monkeypatch):
-    """Those of wider.py on tests of its cells that went through compare(), from their seeds: customers treated as one and visit by visit, chances of
-    treatment of their own, returns, predictions, and a gain or loss in every row."""
-    module = script("wider", monkeypatch)
+def test_the_shares_get_the_intervals_of_the_checks_of_d049_and_d053(monkeypatch):
+    """Those of wider.py with the people of carry.py in place of 20, on tests of its cells that went through compare(), from their seeds: customers treated
+    as one and visit by visit, chances of treatment of their own, returns, predictions, and a gain or loss in every row."""
+    module, carriers = script("wider", monkeypatch), script("carry", monkeypatch).carriers
     of, table = module.package.draw, lambda data, options, seed: compare(
         data, "w", "y", {m: m for m in module.treat.MODELS}, replicates=module.REPLICATES, seed=seed, primary="V3", top=module.treat.SHARES, **options)["top"]["against"]
     cells = [i for i, (kind, _, cell) in enumerate(module.CELLS) if kind == "special" and cell[1] == 3000]
@@ -593,6 +593,8 @@ def test_the_shares_get_the_intervals_of_the_check_of_d049(monkeypatch):
         ours = table(data, options, seed)
         with monkeypatch.context() as patch:
             patch.setattr(module.package, "draw", lambda *args, cost=None, beside=0: of(*args, beside=beside) if cost is None else module.draw(*args, True, cost, True))
+            size = (data["y"] - data.groupby("w")["y"].transform("median")).abs()
+            patch.setattr(module, "ARM", 20 * carriers(size[size > 0]))
             theirs = table(data, options, seed)
         assert [p["separated"] for p in ours["pairs"]] == [p["separated"] for p in theirs["pairs"]]
         ends = lambda of: [p[end] for p in of["pairs"] for end in ("low", "high")]

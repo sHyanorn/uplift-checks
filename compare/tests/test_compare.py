@@ -67,22 +67,23 @@ def slow_quantile(values):
     return (ranked[int(at) - 1] + (at - int(at)) * (ranked[int(at)] - ranked[int(at) - 1])) * (1 + 1e-5)
 
 
-def slow_more(own, other, size):
-    """What an arm adds to a squared standard error by D049. `own` and `other`: for each group with an outcome in the arm and in the other one the
-    amount that the difference counts, the amount, and how often the group is there."""
+def slow_more(own, other, size, among):
+    """What an arm adds to a squared standard error by D049, with `among` people of the whole arm. `own` and `other`: for each group with an outcome in
+    the arm and in the other one the amount that the difference counts, the amount, and how often the group is there."""
     counted = lambda of: sum(times * (part / amount)**2 for part, amount, times in of)
     square = lambda of: sum(times * part**2 for part, _, times in of)
     mean = lambda of: sum(times * amount**2 for _, amount, times in of) / sum(times for *_, times in of) if of else 0
-    scale = ((square(other) / mean(other) if other else 0) + 20) / (counted(other) + 20)
-    return max(0, (counted(own) + 1) * (square(own) + 20 * scale * mean(own)) / (counted(own) + 20) - square(own)) / size**2
+    scale = ((square(other) / mean(other) if other else 0) + among) / (counted(other) + among)
+    return max(0, (counted(own) + 1) * (square(own) + among * scale * mean(own)) / (counted(own) + among) - square(own)) / size**2
 
 
 def slow_draws(sides, y, rest, gain, w, e, groups, draws, seed, cost=None, beside=0):
-    """draws.draw() row by row, from the text of D029, and with a `cost` from that of D049: the standard error of each difference, and each
-    difference over its own in each draw. `sides`: for each difference, the part of each row that the first side treats less that of the second."""
+    """draws.draw() row by row, from the text of D029, and with a `cost` from those of D049 and D055: the standard error of each difference,
+    and each difference over its own in each draw. `sides`: for each difference, the part of each row that the first side treats less that of the second."""
     n, block, held, chance = len(w), draws_module.BLOCK, draws_module.HELD, {1: e, 0: 1 - e}
     amount = [y[i] - np.median(y[w == w[i]]) for i in range(n)]
     bought = [i for i in range(n) if amount[i] != 0]
+    among = 20 * len(bought) * sum(amount[i]**2 for i in bought) / sum(abs(amount[i]) for i in bought)**2 if bought else 20
     of_group = [[i for i in range(n) if groups[i] == g] for g in sorted(set(groups))]
     whole = [group for group in of_group if len({w[i] for i in group}) == len({e[i] for i in group}) == 1]
     single = [group for group in of_group if group not in whole]
@@ -124,7 +125,7 @@ def slow_draws(sides, y, rest, gain, w, e, groups, draws, seed, cost=None, besid
         square += sum(c * x**2 for x, c in zip(error[1][len(of_group):], times))
         if cost is not None and any(a[i] * amount[i] for i in range(n)):
             counted = {arm: [row[2:] for row in of[arm] if row[3] and row[4]] for arm in (0, 1)}
-            square += sum(slow_more(counted[arm], counted[1 - arm], size[arm]) for arm in (0, 1))
+            square += sum(slow_more(counted[arm], counted[1 - arm], size[arm], among) for arm in (0, 1))
         return mean[1] - mean[0], square
 
     se, t = [], []
@@ -443,6 +444,16 @@ def test_a_control_group_without_a_purchase_in_a_share_gives_no_verdict():
                 top=[0.1, 0.9])["top"]["against"]["pairs"][0]
     assert (p["a"], p["b"], p["share"], inside["w"].min()) == ("a", "nobody", 0.1, 1)
     assert p["difference"] > p["se"] and p["low"] < 0 and (p["separated"], p["few"]) == (0, False)
+
+
+def test_amounts_that_are_alike_count_twenty_people(monkeypatch):
+    """An outcome of 0 or 1, with probabilities of treatment and people of several rows: 20 count to the last bit, in the data and in the draws."""
+    r, more, given = np.random.default_rng(6), draws_module.more, set()
+    monkeypatch.setattr(draws_module, "more", lambda own, other, n, among: given.add(among) or more(own, other, n, among))
+    e = r.choice([0.3, 0.7], 5000)
+    data = pd.DataFrame({"w": (r.random(5000) < e) * 1, "y": (r.random(5000) < 0.2) * 1, "a": r.random(5000), "b": 0, "e": e, "person": r.integers(0, 3000, 5000)})
+    compare(data, "w", "y", {"a": "a", "b": "b"}, propensity="e", group="person", top=[0.2], cost=0.01, replicates=20)
+    assert given == {20}
 
 
 def test_a_tie_between_the_data_and_the_draws_is_no_verdict():

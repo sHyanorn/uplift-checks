@@ -10,7 +10,7 @@ from .metrics import tie_blocks
 DRAWS = 5  # new draws of the treatments per half-sample replicate
 BLOCK = 2048  # the most rows, and groups, held at a time, which bounds the memory whatever the groups
 HELD = 64  # the most draws of a block held at a time, which bounds it whatever the replicates
-ARM = 20  # the people of the whole arm who count beside those with an outcome whom a difference from nobody or everybody counts (DECISIONS.md D049)
+ARM = 20  # how many of the people who carry the amounts count beside those whom a difference from nobody or everybody counts (DECISIONS.md D049, D055)
 # how a version weights the rows (Placed.weight) and which outcomes it takes: less their arm's mean, or as they are
 FORMS = {"places": ("V2*", "V3", "V4", "V5", "V9", "V10"), "places, outcomes as they are": ("V6",), "sums of 1 / k": ("V11",)}
 FORM = {version: form for form, versions in FORMS.items() for version in versions}
@@ -104,17 +104,17 @@ def squares(x):
     return np.concatenate([np.divide(part, whole, out=np.zeros_like(part), where=whole > 0)**2, part**2, whole**2, whole > 0], axis=-1)
 
 
-def more(own, other, n):
+def more(own, other, n, among):
     """What an arm adds to the squared standard error of each difference from nobody or everybody, from the sums of squares() in it and in the
     other arm and its weight `n` (DECISIONS.md D049). When the few people whom a difference counts happen to hold no large amount, the difference
-    and its variance are both too low. So their mean square is taken as if ARM people of the whole arm were among them, whose own is scaled by
+    and its variance are both too low. So their mean square is taken as if `among` people of the whole arm were among them, whose own is scaled by
     what the same people have in the other arm as a part of all there, and as of one person more."""
     count = own.shape[-1] // 2 - 1
     (k, square, whole, people), (k_other, square_other, whole_other, people_other) = (
         np.split(x, [count, 2 * count, 2 * count + 1], axis=-1) for x in (own, other))
     over = lambda x, y: np.divide(x, y, out=np.zeros(np.broadcast(x, y).shape), where=y > 0)
-    beside = over(whole, people) * (over(square_other * people_other, whole_other) + ARM) / (k_other + ARM)
-    return np.maximum((k + 1) * (square + ARM * beside) / (k + ARM) - square, 0) / n**2
+    beside = over(whole, people) * (over(square_other * people_other, whole_other) + among) / (k_other + among)
+    return np.maximum((k + 1) * (square + among * beside) / (k + among) - square, 0) / n**2
 
 
 def columns(block, count):
@@ -182,7 +182,7 @@ def add_people(sums, rng, weights, rest, amount, e, rate, left, order, count, dr
     return stays * (1 / n1 - 1 / n0) + a @ bought * rate * len(e) / BLOCK / n1
 
 
-def studentised(sums, both, centre, count):
+def studentised(sums, both, centre, count, among):
     """Each difference of the draws less its mean `centre` over its own standard error, an array (draw, difference), and where it has one."""
     (x1, *_, n1, _), (x0, *_, n0, _) = of_arm = [np.split(total, [count, 2 * count, 3 * count, total.shape[1] - 2, total.shape[1] - 1], axis=1) for total in sums]
     for n in n1, n0:
@@ -191,7 +191,7 @@ def studentised(sums, both, centre, count):
     x1x0, n1n0, x1n0, x0n1 = np.split(both, [count, count + 1, 2 * count + 1], axis=1)
     variance -= 2 * (x1x0 - x0 / n0 * x1n0 - x1 / n1 * x0n1 + x1 / n1 * x0 / n0 * n1n0) / (n1 * n0)
     if of_arm[0][3].size:
-        variance += sum(more(own, other, n) for (*_, own, n, _), (*_, other, _, _) in zip(of_arm, of_arm[::-1]))
+        variance += sum(more(own, other, n, among) for (*_, own, n, _), (*_, other, _, _) in zip(of_arm, of_arm[::-1]))
     live = variance > 1e-12 * np.nanmax(variance, axis=0)  # below it the rounding of the sums
     return np.divide(x1 / n1 - x0 / n0 - centre, np.sqrt(np.where(live, variance, 1)), out=np.zeros_like(variance), where=live), live
 
@@ -221,6 +221,8 @@ def draw(weights, count, y, rest, gain, w, e, groups, draws, seed, cost=None, be
     times = 1 / e, 1 / (1 - e)
     arms = w * times[0], (1 - w) * times[1]
     amount = y - np.where(w == 1, np.median(y[w == 1]), np.median(y[w == 0]))
+    sizes = np.abs(amount[amount != 0])
+    among = ARM * (sizes**2).mean() / sizes.mean()**2 if len(sizes) else ARM  # more than ARM if few of them carry the amounts (D055)
     same, decided, level, mean, square, seen = True, False, 0.0, [0.0, 0.0], 0.0, [0.0, 0.0]
     for at in range(0, len(w), BLOCK):
         rows = order[at:at + BLOCK]
@@ -248,7 +250,7 @@ def draw(weights, count, y, rest, gain, w, e, groups, draws, seed, cost=None, be
         square = square + np.sum(block[:count]**2, axis=1)
         seen = [total + squares(x.T).sum(axis=0) for total, x in zip(seen, np.split(block[count:], 2))]
     if against:  # a difference that no outcome decides keeps its standard error, 0 without predictions
-        square = square + decided * sum(more(own, other, arm.sum()) for own, other, arm in zip(seen, seen[::-1], arms))
+        square = square + decided * sum(more(own, other, arm.sum(), among) for own, other, arm in zip(seen, seen[::-1], arms))
 
     rng = np.random.default_rng([20261115, 5, seed])
     rate, left = leave_out(cost, amount, w, arms, groups, whole)
@@ -259,7 +261,7 @@ def draw(weights, count, y, rest, gain, w, e, groups, draws, seed, cost=None, be
         for at in range(0, len(first), step):
             add_rows(sums, both, rng, parts, e, left, order[first[at:at + step, None] + np.arange(length)], count, draws)
     centre = add_people(sums, rng, weights, rest, amount, e, rate, left, order, count, draws) if rate else 0.0
-    t, live = studentised(sums, both, centre, count)
+    t, live = studentised(sums, both, centre, count, among)
     return np.sqrt(square), same, decided & live.any(axis=0), t
 
 

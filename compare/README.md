@@ -54,18 +54,20 @@ Often no share is shown to pay. Then run a larger test, or take the share with t
 
 ## With a revenue as the outcome
 
-Know four things about the table of the shares before you use it ([check](https://github.com/sHyanorn/uplift-checks/blob/main/compare/docs/reference.md#checks)):
+Check two things in your file before you act on the table of the shares ([check](https://github.com/sHyanorn/uplift-checks/blob/main/compare/docs/reference.md#checks)):
 
-- **It is seldom wrong, with one exception.** In 201 kinds of simulated tests in which no share earned more or less than another, some verdict in it was wrong in at most 7.2% of the tests. They had 660 to 100,000 people, 5% to 95% of them treated, and the treatment raised purchases up to 3 times or amounts up to 2.2 times. It was wrong in 7.5% to 12.3% in 4 other kinds, in which the treatment changed how much the amounts spread. Compare the standard deviation of the logarithm of the amounts above 0 in the two groups: in the worst kind it was 1.5 with treatment and 0.5 without. If yours differ like that, confirm a verdict of this table with a second test.
-- **Look for your largest customers among the treated people.** Where few people bring most of the revenue, a test can by chance treat none of them. This happened in 13 of 1,500 simulated tests that treated 5 on average, and the table was wrong in all 13. If you know such customers from earlier sales and find none with treatment, do not act on this table.
-- **A small test often gives no answer.** With a treatment that works, 1.1% of the tests of 4,500 people, 20% of them treated, had a right verdict in it, and 44.0% of those of 40,000, half of them treated.
-- **Take twice as many people if a model scores how much a person spends.** Where the amounts rose with the score and the treatment earned twice its cost, 30.1% of the tests of 10,000 people had a right verdict, and 78.3% of those of 20,000.
+- **Was any of your largest customers treated?** Sort the customers by revenue, the largest first, up to half of the total. If these are fewer than 10 and none was treated, the test has no conclusion on a share: chance can do this, and so can a treatment that drives them away. The table was wrong in 61.1% of such simulated tests, and in 1.2% of those with two or more treated. Nor is there one if earlier sales had large purchases and this test has hardly any.
+- **Does the treatment change how much the amounts spread?** Compare the standard deviation of the logarithm of the amounts above 0 in the two groups. If they differ much, confirm a verdict with a second test: with 1.5 and 0.5 the table was wrong in 12.3% of the tests, and in 3 milder kinds in 7.5% to 9.0%.
+
+Otherwise the table is seldom wrong: in at most 7.2% of the simulated tests of each of 201 kinds without a true difference. They had 660 to 100,000 people, 5% to 95% of them treated, and the treatment raised purchases up to 3 times or amounts up to 2.2 times.
+
+A small test often gives no answer. With a treatment that works and 20,000 people, the answer named a share in 22.6% of the tests with half of the people treated, and in none with 10% treated. If a model scores how much a person spends, take twice as many people: where the treatment earned twice its cost, that raised the tests with a right verdict from 30.1% to 78.3%.
 
 ## How large the next test must be
 
 Add `--size 100000`. Each row then gets `MDD_sim at 100,000`, the difference that 80% of tests of 100,000 people with the same treated share find. Raise the size until this is no larger than the smallest difference worth acting on. To find half the difference you need four times the people.
 
-Take more people if the outcome is a skewed amount, such as revenue. Simulated tests planned for 80% found the difference in 75% to 87% of the cases with visits, and in 72% and 74% with revenue ([check](https://github.com/sHyanorn/uplift-checks/blob/main/compare/docs/reference.md#checks)).
+Take more people for a revenue: simulated tests planned for 80% found the difference in 72% and 74% of the cases, and in 75% to 87% with visits ([check](https://github.com/sHyanorn/uplift-checks/blob/main/compare/docs/reference.md#checks)).
 
 If 80% or more are treated, few verdicts are possible: add people to the smaller group.
 
@@ -130,7 +132,7 @@ The answer begins with `Check first` when some rows repeat others, and when the 
 
 - The intervals cover the sampling of the test rows and not retraining.
 - In 93 kinds of simulated tests each table that compares models was wrong in at most 6.7% of the tests.
-- When a few rows hold most of the outcome's total, the values describe those rows. Look at the largest outcomes first.
+- When a few rows hold most of the outcome's total, the values describe those rows.
 - The command does not see a treated share that differs by less than 10 points, or over weeks that the file lacks. If you know of one, name `--strata` or `--propensity`.
 - At 1,000,000 rows, two models and five shares it takes about 9 minutes in one process. Before you run several at once, set the environment variable `OPENBLAS_NUM_THREADS` to 1.
 

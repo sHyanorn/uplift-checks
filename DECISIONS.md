@@ -830,3 +830,10 @@ Decisions about the code outside the registration. Changes to the registered stu
 
   - Of the 3,700 wrong tests 59 have neither a share that earns more than everybody nor one that earns less than nobody. So the two verdicts that the limits of the README of 0.5.0 take as not shown are the ones here too. What they lack is the sign by which a user sees it, as hardly more people buy.
   - The sign: fewer than 50 people, the largest outcomes first, bring half of the total. In the 8,614 tests with fewer than 50 the table was wrong in 38.5%, and in the 3,318 with 50 or more in 11.6%. It is no promise: in 28 tests of the first two cells hardly anybody bought for much by chance, so that 100 people or more brought half, and 27 of these were wrong.
+
+## D054 How often a verdict is wrong where people spend more each
+- Date: 2026-12-29, committed with `compare/simulation/each.py` before its first counted test
+- Decision: `each.py` runs with version 0.5.0 and says how often some verdict of the table of the shares is wrong. It is reported, no line is set, and the method does not change by it. If the table is wrong in more than 8.3% of the tests of a cell, the bound of D029, the README names this case beside the two of D047 and D052.
+- Rationale: those two have signs that a user sees: the treated people bought clearly more often, or few buyers bring half of the revenue. The reader of D052 found that neither shows where the treated people buy as often as the others and spend more each, and that the table is wrong there too, in up to 14.8% of 600 tests of 20,000 people whose amounts the treatment doubled.
+- The tests: 3% of the people buy, treated or not, for lognormal amounts of 40 on average and a log-SD of 0.9 without treatment. A treated person's purchase is 1.5 or 2 times as large, which earns on average just what treating costs. 6,000 and 20,000 people, half or a fifth of them treated: 8 cells of 1,000 tests, seeds 432,000,000 + 10,000 i + t for the data and for `compare()`, with 200 half-samples.
+- Before this entry the script ran on 6 tests of each cell, t from 9,000, which are not counted.

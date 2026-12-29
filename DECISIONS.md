@@ -986,3 +986,22 @@ Decisions about the code outside the registration. Changes to the registered stu
 - The tests: 40% of the people buy for 5 on average, with a log-SD of 0.8, treated or not. Beside this some buy for much, with a log-SD of 0.5 and at a rate that rises with the feature behind the first of two scores, and the treatment adds as much to this rate for everybody. The 12 cells are the reader's: the five above; the rate of 50 treated people with purchases for much raised 1.5 and 3 times; the same doubled with 30% and 90% of what the control people spend; and 20% treated with 10, 20 and 50 such treated people. 1,000 tests each from own seeds, 412,000,000 + 10,000 i + t for the data and for `compare()`, with 200 half-samples.
 - Reported for each cell: the tests with some wrong verdict, those with one of each kind (a share earns more or less than everybody, or than nobody, and everybody more or less than nobody), and what a user can see in the own file. For this the people with the largest outcomes who together bring half of the total are counted, all of them and the treated ones, and the wrong tests are given by the number of these treated ones too.
 - Before this entry the script ran on 8 tests of each cell, t from 9,000, which are not counted.
+- Result with 0.5.0 (2026-12-29, run from 01:47Z to 02:35Z with the package at 203540d, Linux, Python 3.14.6, numpy 2.5.5 and pandas 3.1.2; `compare/simulation/large.json`, its records `large.jsonl` and log `large.log`). The tests that the command stopped, 3 to 11 in a cell, count as not wrong:
+
+    | People treated | Treated people who buy for much | More often with treatment | Of what the control people spend | Wrong | More than everybody | Less than nobody | The answer names a share or everybody |
+    |---|---|---|---|---|---|---|---|
+    | 50% | 5 | 2 times | 60% | 90.5% | 82.2% | 57.7% | 0.0% |
+    | 50% | 10 | 2 times | 60% | 69.3% | 60.3% | 27.3% | 0.4% |
+    | 50% | 20 | 2 times | 60% | 38.6% | 32.0% | 10.2% | 0.4% |
+    | 50% | 50 | 2 times | 60% | 14.1% | 10.2% | 3.6% | 0.5% |
+    | 50% | 100 | 2 times | 60% | 7.7% | 4.9% | 2.0% | 0.8% |
+    | 50% | 37.5 | 1.5 times | 60% | 12.5% | 10.1% | 2.3% | 0.1% |
+    | 50% | 75 | 3 times | 60% | 13.8% | 10.1% | 4.0% | 0.6% |
+    | 50% | 50 | 2 times | 30% | 10.3% | 7.2% | 2.7% | 0.6% |
+    | 50% | 50 | 2 times | 90% | 14.6% | 11.4% | 3.2% | 0.4% |
+    | 20% | 10 | 2 times | 60% | 48.1% | 41.0% | 14.5% | 0.0% |
+    | 20% | 20 | 2 times | 60% | 37.8% | 31.3% | 10.5% | 0.0% |
+    | 20% | 50 | 2 times | 60% | 12.7% | 10.1% | 3.4% | 0.0% |
+
+  - Of the 3,700 wrong tests 59 have neither a share that earns more than everybody nor one that earns less than nobody. So the two verdicts that the limits of the README of 0.5.0 take as not shown are the ones here too. What they lack is the sign by which a user sees it, as hardly more people buy.
+  - The sign: fewer than 50 people, the largest outcomes first, bring half of the total. In the 8,614 tests with fewer than 50 the table was wrong in 38.5%, and in the 3,318 with 50 or more in 11.6%. It is no promise: in 28 tests of the first two cells hardly anybody bought for much by chance, so that 100 people or more brought half, and 27 of these were wrong.

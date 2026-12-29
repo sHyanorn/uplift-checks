@@ -1,0 +1,10 @@
+{"made": {"package": "decf0acaefe7d588c45f55cb15626905f3764510", "script": "bb5194e4358d0d12e0f9362f8be9f89659a35028", "numpy": "2.5.5", "pandas": "3.1.2", "python": "3.14.6", "uplift-compare": "0.5.0"}, "another count": [], "cells": [
+{"cell": 30, "of": "wrong", "record": "wider", "its cell": 33, "trials": 500, "stopped": 4, "wrong": 19, "wrong with carriers": 19}, 
+{"cell": 32, "of": "wrong", "record": "wider", "its cell": 35, "trials": 500, "stopped": 2, "wrong": 18, "wrong with carriers": 18}, 
+{"cell": 38, "of": "wrong", "record": "wider", "its cell": 41, "trials": 500, "stopped": 2, "wrong": 26, "wrong with carriers": 26}, 
+{"cell": 40, "of": "wrong", "record": "wider", "its cell": 43, "trials": 500, "stopped": 2, "wrong": 19, "wrong with carriers": 19}, 
+{"cell": 87, "of": "wrong", "record": "strata", "its cell": 1, "trials": 500, "stopped": 2, "wrong": 17, "wrong with carriers": 17}, 
+{"cell": 111, "of": "wrong", "record": "draws", "its cell": 87, "trials": 500, "stopped": 0, "wrong": 19, "wrong with carriers": 19}, 
+{"cell": 120, "of": "wrong", "record": "draws", "its cell": 155, "trials": 500, "stopped": 0, "wrong": 22, "wrong with carriers": 22}, 
+{"cell": 134, "of": "wrong", "record": "little", "its cell": 0, "trials": 500, "stopped": 4, "wrong": 21, "wrong with carriers": 21}, 
+{"cell": 145, "of": "wrong", "record": "rare", "its cell": 30, "trials": 500, "stopped": 2, "wrong": 2, "wrong with carriers": 2}]}

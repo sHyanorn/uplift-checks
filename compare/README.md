@@ -54,13 +54,12 @@ Often no share is shown to pay. Then run a larger test, or take the share with t
 
 ## With a revenue as the outcome
 
-Know three things about the table of the shares before you use it ([check](https://github.com/sHyanorn/uplift-checks/blob/main/compare/docs/reference.md#checks)):
+Know four things about the table of the shares before you use it ([check](https://github.com/sHyanorn/uplift-checks/blob/main/compare/docs/reference.md#checks)):
 
-- **It is seldom wrong, with two exceptions.** In 176 kinds of simulated tests in which no share earned more or less than another, some verdict in it was wrong in at most 6.8% of the tests. They had 1,000 to 100,000 people, 5% to 95% of them treated, and the treatment raised purchases up to 3 times or amounts up to 2.2 times. It was wrong more often in two others:
-  - In 12.9% of tests of 3,000 people in which purchases rose and every person also had a small gain or loss.
-  - In 15.7% of tests of 8,000 people in which the treatment spread the amounts much more and left their mean. To look for this, compare the standard deviation of the logarithm of the buyers' amounts in the two groups: it was 1.5 with treatment and 0.5 without. If yours differ like that, confirm a verdict of this table with a second test before you act on it. With 1.3 and 0.9 the table was wrong in 8.2%.
-- **A small test often gives no answer.** With a treatment that works and 20% treated, 0.6% of the tests of 4,500 people had a right verdict in it. With half of 40,000 people treated 44.3% had one.
-- **Take twice as many people if a model scores how much a person spends.** Where the amounts rose with the score and the treatment earned twice its cost, 53.2% of the tests of 10,000 people had a right verdict, and 93.8% of those of 20,000.
+- **It is seldom wrong, with one exception.** In 201 kinds of simulated tests in which no share earned more or less than another, some verdict in it was wrong in at most 7.2% of the tests. They had 660 to 100,000 people, 5% to 95% of them treated, and the treatment raised purchases up to 3 times or amounts up to 2.2 times. It was wrong in 7.5% to 12.3% in 4 other kinds, in which the treatment changed how much the amounts spread. Compare the standard deviation of the logarithm of the amounts above 0 in the two groups: in the worst kind it was 1.5 with treatment and 0.5 without. If yours differ like that, confirm a verdict of this table with a second test.
+- **Look for your largest customers among the treated people.** Where few people bring most of the revenue, a test can by chance treat none of them. This happened in 13 of 1,500 simulated tests that treated 5 on average, and the table was wrong in all 13. If you know such customers from earlier sales and find none with treatment, do not act on this table.
+- **A small test often gives no answer.** With a treatment that works, 1.1% of the tests of 4,500 people, 20% of them treated, had a right verdict in it, and 44.0% of those of 40,000, half of them treated.
+- **Take twice as many people if a model scores how much a person spends.** Where the amounts rose with the score and the treatment earned twice its cost, 30.1% of the tests of 10,000 people had a right verdict, and 78.3% of those of 20,000.
 
 ## How large the next test must be
 

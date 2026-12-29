@@ -276,7 +276,7 @@ def test_the_rows_without_an_interval_in_0_5_0_missed_as_often_as_in_their_recor
 
 def test_the_answer_s_prices_are_those_of_its_record():
     """In the command's last line, the README's sentence on the two ways on and the reference."""
-    of = record("simulation/0.6.0/answers.json")
+    of = record("simulation/0.6.0/carriers/answers.json")
     cells, rule, largest, unsaid = of["cells"], *(f"by the {x}" for x in ("rule", "largest estimate", "largest estimate where the test does not say"))
     assert not (of["beyond it"] or of["stopped too often"]) and len(cells) == 12
     enough = [c for c in cells if c["says"]["open"] * c["trials"] >= 100]
@@ -414,7 +414,7 @@ def test_the_verdicts_on_a_share_are_wrong_and_right_as_often_as_in_their_record
     counts = {c["its cell"]: c["wrong, any right, right"]["carriers"][2] for c in check["cells"] if c["record"] == "wider"}
     harm = [counts[i] / c["right"][before] for i, c in older.items() if c["world"][:2] == ["revenue, harm", 0.8]]
     gives(paragraph(news, "- **Which verdicts come"), ends(harm), r"\d\.\d")
-    named = [100 * record(f"simulation/{name}answers.json")["cells"][0]["says"]["share"] for name in ("0.6.0/", "")]  # visits, 10% treated
+    named = [100 * record(f"simulation/{name}answers.json")["cells"][0]["says"]["share"] for name in ("0.6.0/carriers/", "")]  # visits, 10% treated
     gives(paragraph(news, "- **Which verdicts come").replace("80% treated", "").replace("10% of them", ""), named, PERCENT)
 
 

@@ -803,3 +803,30 @@ Decisions about the code outside the registration. Changes to the registered stu
   - The table of two models was wrong in 4.1% to 7.3% of the trials and that of V3 in 3.5% to 6.7%. The words named a share or everybody in at most 1.2%.
   - Version 0.4.0 on the first 200 tests of the cell of 6,000 people whose purchases rise from 3% to 9% with a log-SD of 1.5 (`compare/simulation/older.py`, `older-rise.json`): some verdict of that table was wrong in 25.0% of them, as with this package on the same tests, with the rule and without it. So running such a file again changes nothing.
   - These shares are no upper limits. After reading the cells done by then, the second reader drew four designs of 6,000 people, registered none and set no line (`compare/simulation/reader_rise.py`, here with a blank line for the linter, `reader-rise.jsonl` and its table `reader-rise.md`, run at ce7c477 and run again here with the same records). With half of the people treated, a rise from 3% to 9% and a log-SD of 1.5, the table was wrong with the rule in 33.1% (95% interval 30.2% to 36.1%) of the trials that were not stopped, where this record has 25.8% (23.2% to 28.6%) of all trials. The other three had 6.7%, 21.5% and 9.3%, where this record has 7.2%, 19.2% and 8.2%. The scores of the two programs differ, and so does the part of the spread that lies between people: a log-SD of 0.4 there and 0.67 here where the amounts have 1.5. Whether this makes the difference was not looked for.
+
+## D052 How often a verdict is wrong where few people buy for much
+- Date: 2026-12-29, committed with `compare/simulation/large.py` before its first counted test
+- Decision: `large.py` runs with version 0.5.0 as at 203540d and with this package, on the same tests, and says how often some verdict of the table of the shares is wrong. It is reported, no line is set, and neither method changes by it. In this entry "this package" is the work on the version after 0.5.0, which has other intervals of the shares and is not released.
+- Rationale: a reader looked for designs in which this table is wrong more often than the README says, and found one among 57. Many people buy for little and few for much, the treatment makes more people buy for much, and it earns just what it costs, so every true difference is 0. It depends on how many treated people buy for much. With 10,000 people, half of them treated, and purchases for much that make up 60% of what the control people spend and that the treatment doubles, the reader has 40.4% of 1,000 tests with a wrong verdict with this package and 92.2% with 0.5.0 where 5 treated people buy for much on average, 33.8% and 71.4% with 10, 21.0% and 36.8% with 20, 9.3% and 13.4% with 50, and 6.1% and 6.7% with 100. No check of D029, D044, D047 or D049 has such a shop: their amounts are lognormal, and the few large ones there are the end of one distribution.
+- The tests: 40% of the people buy for 5 on average, with a log-SD of 0.8, treated or not. Beside this some buy for much, with a log-SD of 0.5 and at a rate that rises with the feature behind the first of two scores, and the treatment adds as much to this rate for everybody. The 12 cells are the reader's: the five above; the rate of 50 treated people with purchases for much raised 1.5 and 3 times; the same doubled with 30% and 90% of what the control people spend; and 20% treated with 10, 20 and 50 such treated people. 1,000 tests each from own seeds, 412,000,000 + 10,000 i + t for the data and for `compare()`, with 200 half-samples.
+- Reported for each cell: the tests with some wrong verdict, those with one of each kind (a share earns more or less than everybody, or than nobody, and everybody more or less than nobody), and what a user can see in the own file. For this the people with the largest outcomes who together bring half of the total are counted, all of them and the treated ones, and the wrong tests are given by the number of these treated ones too.
+- Before this entry the script ran on 8 tests of each cell, t from 9,000, which are not counted.
+- Result with 0.5.0 (2026-12-29, run from 01:47Z to 02:35Z with the package at 203540d, Linux, Python 3.14.6, numpy 2.5.5 and pandas 3.1.2; `compare/simulation/large.json`, its records `large.jsonl` and log `large.log`). The tests that the command stopped, 3 to 11 in a cell, count as not wrong:
+
+    | People treated | Treated people who buy for much | More often with treatment | Of what the control people spend | Wrong | More than everybody | Less than nobody | The answer names a share or everybody |
+    |---|---|---|---|---|---|---|---|
+    | 50% | 5 | 2 times | 60% | 90.5% | 82.2% | 57.7% | 0.0% |
+    | 50% | 10 | 2 times | 60% | 69.3% | 60.3% | 27.3% | 0.4% |
+    | 50% | 20 | 2 times | 60% | 38.6% | 32.0% | 10.2% | 0.4% |
+    | 50% | 50 | 2 times | 60% | 14.1% | 10.2% | 3.6% | 0.5% |
+    | 50% | 100 | 2 times | 60% | 7.7% | 4.9% | 2.0% | 0.8% |
+    | 50% | 37.5 | 1.5 times | 60% | 12.5% | 10.1% | 2.3% | 0.1% |
+    | 50% | 75 | 3 times | 60% | 13.8% | 10.1% | 4.0% | 0.6% |
+    | 50% | 50 | 2 times | 30% | 10.3% | 7.2% | 2.7% | 0.6% |
+    | 50% | 50 | 2 times | 90% | 14.6% | 11.4% | 3.2% | 0.4% |
+    | 20% | 10 | 2 times | 60% | 48.1% | 41.0% | 14.5% | 0.0% |
+    | 20% | 20 | 2 times | 60% | 37.8% | 31.3% | 10.5% | 0.0% |
+    | 20% | 50 | 2 times | 60% | 12.7% | 10.1% | 3.4% | 0.0% |
+
+  - Of the 3,700 wrong tests 59 have neither a share that earns more than everybody nor one that earns less than nobody. So the two verdicts that the limits of the README of 0.5.0 take as not shown are the ones here too. What they lack is the sign by which a user sees it, as hardly more people buy.
+  - The sign: fewer than 50 people, the largest outcomes first, bring half of the total. In the 8,614 tests with fewer than 50 the table was wrong in 38.5%, and in the 3,318 with 50 or more in 11.6%. It is no promise: in 28 tests of the first two cells hardly anybody bought for much by chance, so that 100 people or more brought half, and 27 of these were wrong.

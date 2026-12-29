@@ -266,7 +266,7 @@ def test_the_check_of_the_intervals_gives_the_numbers_of_its_record():
     shapes = [share(c, t) for c in weak for t in ("against", "models")]
     gives(paragraph(CHECKS, "- A known weakness, amounts"), shapes, PERCENT)
     ruled = [share(reached.get(c["cell"], c), "against") for c in weak]
-    gives(paragraph(LIMITS, "- **With a revenue").split("Where the treatment changes")[1], [min(ruled), max(ruled)], PERCENT)
+    gives(paragraph(LIMITS, "- **With a revenue").split("Where the treatment changes")[1].split(" In tests of 10,000")[0], [min(ruled), max(ruled)], PERCENT)
     entry = paragraph(CHECKS, "- The cells of the entry on wrong verdicts").replace("at 90% treated", "")
     most = next(c for c in judged if world(c) == wrong[-1][2])
     alone = [reached[c["cell"]] | {"few": record("simulation/reach.json")["draws"]["reached"][str(c["cell"])]} for c in covered if c["cell"] in reached]
@@ -389,6 +389,29 @@ def test_the_verdicts_where_more_people_buy_are_wrong_as_often_as_in_their_recor
     rate = lambda c, times: f"{100 * c['bought without treatment'] * times:.4g}%"
     assert rows == [[f"{c['rows']:,}", f"{c['treated']:.0%}", f"{rate(c, 1)} to {rate(c, c['times'])}", str(c["spread"]), *(f"{x:.1f}%" for x in wrong(c))] for c in cells]
     assert f"in each of {len(cells)} cells" in entry and all(f"{np.sqrt(np.expm1(c['spread'] ** 2)):.1f}" in entry.split("\n")[0] for c in cells)
+
+
+def test_the_verdicts_where_few_people_buy_for_much_are_wrong_as_often_as_in_their_record():
+    record_ = record("simulation/large.json")
+    cells, half = record_["cells"], record_["tests, and the part of them that is wrong, by"]["people who bring half, from"]
+    few = [c for c in cells if c["treated people who buy for much"] <= 20]
+    wrong = [100 * f(c["wrong"] for c in few) for f in (min, max)]
+    said = paragraph(LIMITS, "- **With a revenue").split(" In tests of 10,000")[1]
+    gives(said, [*wrong, max(100 * c["the answer names a share or everybody"] for c in few)], PERCENT)
+    gives(paragraph(CHANGES, "- **Nor does it help"), wrong, PERCENT)
+    assert {c["people"] for c in cells} == {10_000} and [f(c["treated people who buy for much"] for c in few) for f in (min, max)] == [5, 20]
+    entry = (ROOT.parent / "DECISIONS.md").read_text("utf-8").split("## D052 ")[1]
+    rows = [[x.strip() for x in line.split("|")[1:-1]] for line in entry.splitlines() if "%" in line and "|" in line]
+    kinds = ("a share more than everybody", "a share less than nobody")
+    parts = lambda c: (c["wrong"], *(c["wrong, by verdict"][k] for k in kinds), c["the answer names a share or everybody"])
+    assert rows == [[f"{c['treated']:.0%}", f"{c['treated people who buy for much']:g}", f"{c['times']:g} times", f"{c['part']:.0%}", *(f"{x:.1%}" for x in parts(c))] for c in cells]
+    sides = [[sum(n * part for n, part in of) / sum(n for n, _ in of), sum(n for n, _ in of)] for of in (
+        [half[k] for k in half if int(k) < 50], [half[k] for k in half if int(k) >= 50])]
+    sign = entry.split("- The sign:")[1]
+    assert all(f"{n:,}" in sign for _, n in sides)
+    gives(sign, [100 * part for part, _ in sides], PERCENT)
+    more = [100 * f(c["wrong"] for c in cells if c not in few) for f in (min, max)]
+    gives(paragraph(CHECKS, "- Verdicts on a share where few people").split("the table of the shares")[1].replace("37.5 to", ""), [*wrong, *more, *(100 * part for part, _ in sides)], PERCENT)
 
 
 def test_the_earlier_versions_are_wrong_as_often_as_said():

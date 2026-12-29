@@ -1052,6 +1052,29 @@ Decisions about the code outside the registration. Changes to the registered stu
   - The command stops 134 of the 283,500 tests, at most 13 of a cell. They count as tests without a verdict.
   - Outcomes of 0 and 1: 1,196 of the 1,200 tests give the same table to the last bit, and the command stops the other 4.
 
+## D054 How often a verdict is wrong where people spend more each
+- Date: 2026-12-29, committed with `compare/simulation/each.py` before its first counted test
+- Decision: `each.py` runs with version 0.5.0 and says how often some verdict of the table of the shares is wrong. It is reported, no line is set, and the method does not change by it. If the table is wrong in more than 8.3% of the tests of a cell, the bound of D029, the README names this case beside the two of D047 and D052.
+- Rationale: those two have signs that a user sees: the treated people bought clearly more often, or few buyers bring half of the revenue. The reader of D052 found that neither shows where the treated people buy as often as the others and spend more each, and that the table is wrong there too, in up to 14.8% of 600 tests of 20,000 people whose amounts the treatment doubled.
+- The tests: 3% of the people buy, treated or not, for lognormal amounts of 40 on average and a log-SD of 0.9 without treatment. A treated person's purchase is 1.5 or 2 times as large, which earns on average just what treating costs. 6,000 and 20,000 people, half or a fifth of them treated: 8 cells of 1,000 tests, seeds 432,000,000 + 10,000 i + t for the data and for `compare()`, with 200 half-samples.
+- Before this entry the script ran on 6 tests of each cell, t from 9,000, which are not counted.
+- Result (2026-12-29, run from 02:43Z to 03:01Z with the package at 203540d and this script, Linux, Python 3.13.18, numpy 2.5.5 and pandas 3.1.2; `compare/simulation/each.json`, its records `each.jsonl` and log `each.log`). The tests that the command stopped, 2 to 10 in a cell, count as not wrong:
+
+    | People | Treated | A treated buyer spends | Wrong | More than everybody | Less than nobody | The answer names a share or everybody |
+    |---|---|---|---|---|---|---|
+    | 6,000 | 50% | 1.5 times | 9.0% | 4.7% | 4.4% | 0.3% |
+    | 6,000 | 50% | 2 times | 17.9% | 10.3% | 9.6% | 0.4% |
+    | 6,000 | 20% | 1.5 times | 10.0% | 5.4% | 5.1% | 0.0% |
+    | 6,000 | 20% | 2 times | 14.9% | 7.7% | 9.3% | 0.0% |
+    | 20,000 | 50% | 1.5 times | 7.5% | 2.5% | 4.4% | 0.7% |
+    | 20,000 | 50% | 2 times | 9.8% | 5.3% | 4.8% | 0.4% |
+    | 20,000 | 20% | 1.5 times | 10.9% | 6.0% | 6.0% | 0.0% |
+    | 20,000 | 20% | 2 times | 13.5% | 7.1% | 7.6% | 0.0% |
+
+  - The table is wrong in more than 8.3% in seven of the eight cells, so the README names this case.
+  - Of the 935 wrong tests 33 have neither a share that earns more than everybody nor one that earns less than nobody.
+  - With 20,000 people the 50 largest buyers never bring half of the revenue here, so only the higher amounts show the case.
+
 ## D055 The table of the shares counts the people who carry the amounts
 - Date: 2026-12-29, committed with the package before the first test of its runs
 - Decision: in `compare()` the 20 people of D049 are 20 f people, with the f of "carriers" in D053. There is no option for the intervals of D050. This is the last change of the method for version 0.6.0: a design found later that breaks these intervals goes into the limits of the README.
@@ -1065,3 +1088,5 @@ Decisions about the code outside the registration. Changes to the registered stu
 - Rule: a cell beyond its line is named in the limits of the README with its number, and the method stays. If a cell of `confirm` has another number, the package is not the method that was checked, and nothing is released before the cause is found. The words of the command take their numbers from the new records by the rules of D031 and D042.
 - Not run again: the time of a run, as the change adds two sums over the rows to each table; and what `again.py` says of 200 and 2,000 half-samples, which the reference gives as a result with the intervals of D050.
 - None of these runs had begun when this was written. Before it nine tests, one of each cell of `confirm` with a seed of its own, showed that the command runs.
+- Result of `carry.py confirm` (2026-12-29, run from 12:12Z to 12:18Z at 1801418 on the machine and with the software of D053; `compare/simulation/0.6.0/carriers/confirm.json`): in all nine cells the package has as many tests with a wrong verdict as "carriers" in `carry.jsonl`, 2 to 26 of 500. So the package has the method that was checked.
+- `compare/simulation/zero.py` counts every design in which every true difference in the table of the shares is 0 with these intervals: those with an amount from `carry.json`, the others from the records of D051 (`compare/simulation/0.6.0/carriers/zero.json`). They are the 182 of D051, the 12 of `large.py`, the three with many small buyers and the 8 of `each.py`. In 201 of these 205 some verdict of that table was wrong in at most 7.2% of the tests. The two in which every row also has a gain or loss are among them now. The other four are those in which the treatment changes how much the amounts spread, with 7.5% to 12.3%. With version 0.5.0 the table was wrong in more than 8.3% in 56 of the 88 designs in which the treatment raises a revenue and that ran with its rule of 3 buyers, and in up to 90.5%. As in D051 cell 51 of `wider.py` is not among the 88, as it is one of the four.

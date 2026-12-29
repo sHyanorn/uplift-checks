@@ -297,7 +297,7 @@ def test_the_answer_s_prices_are_those_of_its_record():
 
 
 def test_the_prices_of_the_smaller_tests_are_those_of_their_record():
-    of = record("simulation/0.6.0/sizes.json")
+    of = record("simulation/0.6.0/carriers/sizes.json")
     sizes = {int(n): x for n, x in of["sizes"].items()}
     assert of["stopped too often"] == [] and all(x["lost by harm"] > x["lost"] for x in sizes.values())
     assert {n: answer.SIMULATED[n] for n in sizes} == {n: tuple(round(v, 2) for v in (*x["earned"], x["lost"], x["lost by harm"])) for n, x in sizes.items()}

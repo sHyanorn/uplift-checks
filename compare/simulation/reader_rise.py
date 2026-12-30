@@ -7,7 +7,7 @@ an amount and every true difference is 0, with the rule of three treated people 
 The people, the models and the shares are those of test() in reader.py. Trial t of design i has the seed 940,000,000 + 100,000 i + t, for its data and
 for compare(). compare() runs with its rule and draws the treatments 10,000 times, the default of the command (20 half-samples x 500; the table of the
 shares uses the half-samples for nothing else). Without the rule a verdict is a difference beyond the critical values of the result. The package had the
-rule up to 34eb5cd and has the intervals of D049 since 0bd95f2: run in 0.6.0/ the records are those of D051, whose verdicts are the ones without it."""
+rule up to ce7c477 and has the intervals of D049 since 2db39e0: run in 0.6.0/ the records are those of D051, whose verdicts are the ones without it."""
 import json
 import multiprocessing
 import os

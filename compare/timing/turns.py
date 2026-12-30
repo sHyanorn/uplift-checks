@@ -1,6 +1,6 @@
 """Seconds of compare() with a table of the shares by an earlier package and by the installed one, in turns, on Linux (DECISIONS.md D051).
 
-    git archive ce162db compare/src | tar x -C BEFORE
+    git archive e2fd0dd compare/src | tar x -C BEFORE
     python timing/turns.py BEFORE/compare/src RUNS.jsonl RECORD.json   # appends missing runs, then writes the record
 
 The data are those of timing.py: 1,000,000 rows and two models, with V3, five top shares and the default number of replicates, without and with

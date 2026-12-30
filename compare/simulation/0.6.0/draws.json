@@ -1,4 +1,4 @@
-{"commit": "0bd95f22332963a99d7959d8338281f54918f1d4", "software": {"uplift-compare": "0.5.0", "numpy": "2.5.5", "pandas": "3.1.2", "python": "3.14.6"}, "replicates": 200, "beyond their bound": [], "cells": [
+{"commit": "2db39e0934d691934960682472e31f5a291ea9e0", "software": {"uplift-compare": "0.5.0", "numpy": "2.5.5", "pandas": "3.1.2", "python": "3.14.6"}, "replicates": 200, "beyond their bound": [], "cells": [
 {"cell": 0, "kind": "wrong", "world": ["purchase", false, 0.5, "shares", 2000], "trials": 1500, "counts": {"against right": 0, "against wrong": 66, "few": 14, "models right": 0, "models wrong": 92, "stopped": 0}}, 
 {"cell": 1, "kind": "wrong", "world": ["purchase", false, 0.5, "shares", 6000], "trials": 1500, "counts": {"against right": 0, "against wrong": 62, "few": 0, "models right": 0, "models wrong": 73, "stopped": 0}}, 
 {"cell": 2, "kind": "wrong", "world": ["purchase", false, 0.8, "shares", 5000], "trials": 1500, "counts": {"against right": 0, "against wrong": 74, "few": 0, "models right": 0, "models wrong": 72, "stopped": 0}}, 

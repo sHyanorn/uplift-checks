@@ -6,7 +6,7 @@ check, run after the commit that registers it (DECISIONS.md D053).
     python simulation/carry.py same RECORD.json                 # outcomes of 0 and 1: the table with "carriers" is that of today to the last bit
     python simulation/carry.py confirm CELLS.jsonl RECORD.json  # some cells with the package that has "carriers" (D055)
 
-The first three need the package before D055, at 61f4a1a.
+The first three need the package before D055, at beb9a95.
 Three forms see the same tests: "today", the intervals of D049; "carriers", in which the 20 people are 20 times carriers(); and "by amounts", the second
 candidate, which weights the people whom a difference counts, and the mean square of the arm, by the squares of the amounts. A test that has a reduced form
 in ends.py runs in it, and each other one through compare().

@@ -4,6 +4,8 @@ Notable changes to `uplift-compare`, in the form of [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+## [0.6.0] - 2027-01-07
+
 **The verdicts on a share can change on the same file.** The table of the shares against nobody and everybody has new intervals. They are wrong much less often with a revenue as the outcome, and a small test gives an answer less often. The estimates stay, and so do the tables of two models and of the versions.
 
 ### If you used 0.5.0

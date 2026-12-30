@@ -1,0 +1,9 @@
+{"made": {"package": "024f74af5ad03504556df79f38817f0cfa77b9d3", "script": "6b3ac1fc8d5aeaf0bd720a45e3f1fbf6f47a2b68", "numpy": "2.5.5", "pandas": "3.1.2", "python": "3.14.6", "uplift-compare": "0.5.0"}, "cells": [
+{"cell": 0, "treated": 0.5, "buy for little": 0.1, "trials": 800, "note": 24, "people who bring half, median": 2.5, "buyers, median": 1000.0, "wrong with the note": 0.5}, 
+{"cell": 1, "treated": 0.2, "buy for little": 0.1, "trials": 800, "note": 71, "people who bring half, median": 5.0, "buyers, median": 1006.0, "wrong with the note": 0.5211267605633803}, 
+{"cell": 2, "treated": 0.5, "buy for little": 0.03, "trials": 800, "note": 27, "people who bring half, median": 3.0, "buyers, median": 302.0, "wrong with the note": 0.5925925925925926}, 
+{"cell": 3, "treated": 0.2, "buy for little": 0.03, "trials": 800, "note": 76, "people who bring half, median": 6.0, "buyers, median": 308.5, "wrong with the note": 0.4605263157894737}, 
+{"cell": 4, "treated": 0.5, "buy for little": 0.01, "trials": 800, "note": 34, "people who bring half, median": 3.0, "buyers, median": 99.5, "wrong with the note": 0.6764705882352942}, 
+{"cell": 5, "treated": 0.2, "buy for little": 0.01, "trials": 800, "note": 66, "people who bring half, median": 6.0, "buyers, median": 106.0, "wrong with the note": 0.4696969696969697}, 
+{"cell": 6, "treated": 0.5, "buy for little": 0.005, "trials": 800, "note": 33, "people who bring half, median": 3.0, "buyers, median": 50.0, "wrong with the note": 0.5757575757575758}, 
+{"cell": 7, "treated": 0.2, "buy for little": 0.005, "trials": 800, "note": 83, "people who bring half, median": 6.0, "buyers, median": 56.0, "wrong with the note": 0.3614457831325301}]}

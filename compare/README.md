@@ -54,12 +54,12 @@ Often no share is shown to pay. Then run a larger test, or take the share with t
 
 ## With a revenue as the outcome
 
-Check two things in your file before you act on the table of the shares ([check](https://github.com/sHyanorn/uplift-checks/blob/main/compare/docs/reference.md#checks)):
+Check two things before you act on the table of the shares ([check](https://github.com/sHyanorn/uplift-checks/blob/main/compare/docs/reference.md#checks)):
 
-- **Was any of your largest customers treated?** Sort the customers by revenue, the largest first, up to half of the total. If these are fewer than 10 and none was treated, the test has no conclusion on a share: chance can do this, and so can a treatment that drives them away. The table was wrong in 61.1% of such simulated tests, and in 1.2% of those with two or more treated. Nor is there one if earlier sales had large purchases and this test has hardly any.
+- **Does the answer begin with `Check first` because none of your largest customers was treated?** Then the test has no conclusion on a share or on everybody: run a larger one. The table was wrong in 61.1% of such simulated tests, and in 1.2% of those with two or more treated. The command cannot see one case, which has no conclusion either: earlier sales had large purchases and this test has hardly any.
 - **Does the treatment change how much the amounts spread?** Compare the standard deviation of the logarithm of the amounts above 0 in the two groups. If they differ much, confirm a verdict with a second test: with 1.5 and 0.5 the table was wrong in 13.3% of the tests, and in 3 milder kinds in 7.5% to 9.0%.
 
-Otherwise the table is seldom wrong: in at most 7.2% of the simulated tests of each of 201 kinds without a true difference. They had 660 to 100,000 people, 5% to 95% of them treated, and the treatment raised purchases up to 3 times or amounts up to 2.2 times.
+Apart from these cases the table is seldom wrong: in at most 7.2% of the simulated tests of each of 201 kinds without a true difference. They had 660 to 100,000 people, 5% to 95% of them treated, and the treatment raised purchases up to 3 times or amounts up to 2.2 times.
 
 A small test often gives no answer. With a treatment that works and 20,000 people, the answer named a share in 22.6% of the tests with half of the people treated, and in none with 10% treated. If a model scores how much a person spends, take twice as many people: where the treatment earned twice its cost, that raised the tests with a right verdict from 30.1% to 78.3%.
 
@@ -124,7 +124,7 @@ A header row and one row per person:
 
 The command stops when rows with the same scores were treated alike, as those of one customer are, and when the treated share follows a score. Chance alone does the second in about 1 of 200 sound files: if you know the probability with which each person was treated, give it in a column as `--propensity`.
 
-The answer begins with `Check first` when some rows repeat others, and when the treated share differs by 10 points or more between the values of a column, such as the week. If that column was set before anybody was treated, name it as `--strata`. If it was filled in later, such as the number of orders, ignore the line: as `--strata` it can make the verdicts wrong.
+The answer also begins with `Check first` when some rows repeat others, and when the treated share differs by 10 points or more between the values of a column, such as the week. If that column was set before anybody was treated, name it as `--strata`. If it was filled in later, such as the number of orders, ignore the line: as `--strata` it can make the verdicts wrong.
 
 `--primary` names the statistic, one of [eight versions](https://github.com/sHyanorn/uplift-checks/blob/main/compare/docs/reference.md#versions). Choose it before you see the results: if you pick one of the eight afterwards, you find more differences that are only chance. If none was named, read V3.
 

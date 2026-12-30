@@ -265,6 +265,13 @@ def test_the_answer_begins_with_what_to_check():
     assert answer(result, "spend", doubt=True).splitlines()[:2] == [check, "Model, in doubt: A ranks people better than B (V3)."]
 
 
+def test_an_answer_in_doubt_does_not_say_to_stop():
+    """Whichever note puts the verdict that everybody loses in doubt (D056)."""
+    result = out(TWO, {("A", 0.5): (0.01, 0, 0.06, 1)}, (-0.05, -1))
+    assert [answer(result, "spend", **notes).count(STOP) for notes in ({}, {"doubt": True}, {"hidden": True})] == [1, 0, 0]
+    assert all(f"\n{KEEP}" in answer(result, "spend", **{note: True}) for note in ("doubt", "hidden"))
+
+
 def test_groups_are_not_people():
     assert lines(out(TWO, {("A", 0.5): BEATS_BOTH}, groups=5000))[0].startswith("Answer (gains per 1,000 rows, ")
     assert lines(out(TWO, {("A", 0.5): BEATS_BOTH}))[0] == ("Answer (gains per 1,000 people, treated or not, in units of spend, less the cost of "

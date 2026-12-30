@@ -265,7 +265,7 @@ def test_a_note_says_when_none_of_the_largest_customers_was_treated():
     assert out["notes"] == [note]
     _, check, *verdicts = out["answer"].splitlines()
     assert check == f"Check first: {note}." and [line.split(":")[0] for line in verdicts[:3]] == ["Model", "Everybody, in doubt", "Share, in doubt"]
-    assert verdicts[1].startswith("Everybody, in doubt: treating everybody loses: ") and verdicts[3].startswith("- keep what you do now and run a larger test")
+    assert verdicts[1].startswith("Everybody, in doubt: treating everybody loses: ")
     alone = run(shop([(0, 9000), (1, 600)]), top=[0.5])["notes"]
     assert alone == [note.replace("none of the 6 people who bring half of the total was treated", "the person who brings half of the total was not treated")]
     assert run(data)["notes"] == []  # without shares there is no verdict on one

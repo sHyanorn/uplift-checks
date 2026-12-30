@@ -37,7 +37,7 @@ SHARES, REVENUE, SIZE, TRAIN, FILE, LIMITS = (section(README, t) for t in (
     "Which share to treat", "With a revenue as the outcome", "How large the next test must be", "From two models to the file", "Your file", "Limits"))
 PYTHON, RANDOM, PIPELINE, REAL, CHECKS, TIME = (section(REFERENCE, t) for t in (
     "From Python", "Better than random", "In a pipeline", "Real-valued outcomes", "Checks", "Run time"))
-CHANGES = section(re.sub(r"\] - [0-9-]+\n", "]\n", (ROOT / "CHANGELOG.md").read_text("utf-8")), "[0.5.0]")
+CHANGES, NEWS = (section(re.sub(r"\] - [0-9-]+\n", "]\n", (ROOT / "CHANGELOG.md").read_text("utf-8")), version) for version in ("[0.5.0]", "[0.6.0]"))
 
 
 def python(*args, cwd):
@@ -409,16 +409,15 @@ def test_the_verdicts_on_a_share_are_wrong_and_right_as_often_as_in_their_record
     gives(paragraph(CHECKS, "- The number of half-samples"), [100 * n / both["trials"] for n in both["wrong, by half-samples"].values()], PERCENT)
     assert len(stay) == 4
 
-    news = section((ROOT / "CHANGELOG.md").read_text("utf-8"), "[Unreleased]")
     old = zero["0.5.0, where the treatment raises a revenue"]
-    gives(paragraph(news, "- **Run your file again").split(", and in 4 more")[0], [100 * old["bound"], 100 * old["most wrong"], 100 * zero["most wrong"], *ends([*spread, *twins])], PERCENT)
-    assert f"In {old['beyond it']} of {old['designs']} kinds" in news and f"in each of {zero['designs']} kinds. In {len(spread)} others" in news
-    gives(paragraph(news, "- **Which verdicts go").replace("20% of them", ""), [small[1], small[0], twice[0], first[0], twice[1]], PERCENT)
+    gives(paragraph(NEWS, "- **Run your file again").split(", and in 4 more")[0], [100 * old["bound"], 100 * old["most wrong"], 100 * zero["most wrong"], *ends([*spread, *twins])], PERCENT)
+    assert f"In {old['beyond it']} of {old['designs']} kinds" in NEWS and f"in each of {zero['designs']} kinds. In {len(spread)} others" in NEWS
+    gives(paragraph(NEWS, "- **Which verdicts go").replace("20% of them", ""), [small[1], small[0], twice[0], first[0], twice[1]], PERCENT)
     counts = {c["its cell"]: c["wrong, any right, right"]["carriers"][2] for c in check["cells"] if c["record"] == "wider"}
     harm = [counts[i] / c["right"][before] for i, c in older.items() if c["world"][:2] == ["revenue, harm", 0.8]]
-    gives(paragraph(news, "- **Which verdicts come"), ends(harm), r"\d\.\d")
+    gives(paragraph(NEWS, "- **Which verdicts come"), ends(harm), r"\d\.\d")
     named = [100 * record(f"simulation/{name}answers.json")["cells"][0]["says"]["share"] for name in ("0.6.0/carriers/", "")]  # visits, 10% treated
-    gives(paragraph(news, "- **Which verdicts come").replace("80% treated", "").replace("10% of them", ""), named, PERCENT)
+    gives(paragraph(NEWS, "- **Which verdicts come").replace("80% treated", "").replace("10% of them", ""), named, PERCENT)
 
 
 def test_the_verdicts_where_few_people_buy_for_much_are_wrong_as_often_as_in_their_records():
@@ -444,9 +443,9 @@ def test_the_tests_with_hardly_any_large_buyer_treated_are_wrong_as_often_as_in_
     assert next(iter(of["tests, wrong, everybody loses"])).endswith("none of them treated") and [c["treated people who buy for much"] for c in cells] == [2, 3, 5] * 2
     gives(paragraph(REVENUE, "- **Does the answer begin with"), [wrong[0], wrong[2]], PERCENT)
     gives(paragraph(CHECKS, "- Every design in which").split("Hardly any treated person")[1].split("\n")[0], [100 * c["wrong"] for c in cells], PERCENT)
-    news, high = section((ROOT / "CHANGELOG.md").read_text("utf-8"), "[Unreleased]"), [100 * c["wrong"] for c in cells if c["treated people who buy for much"] < 5]
-    gives(news.split("only 2 or 3 treated people buy for much on average")[1].split("(D055)")[0], ends(high), PERCENT)
-    assert f"in {len(high)} more, in which" in news
+    high = [100 * c["wrong"] for c in cells if c["treated people who buy for much"] < 5]
+    gives(NEWS.split("only 2 or 3 treated people buy for much on average")[1].split("(D055)")[0], ends(high), PERCENT)
+    assert f"in {len(high)} more, in which" in NEWS
     said = paragraph(CHECKS, "- What a file shows")
     gives(said, [100 * c["wrong"] for c in cells], PERCENT)
     assert f"in {of['the answer names a share or everybody']} of the {sum(c['trials'] for c in cells):,} tests" in said and 2 * sum(x for _, _, x in seen) > all_wrong
@@ -586,8 +585,7 @@ def test_the_run_times_with_the_shares_are_those_of_their_record():
     runs = record("timing/turns.json")["runs"].values()
     median = lambda run, src: np.median(run[src]["compare seconds"])
     times = [x for run in runs for x in (median(run, "before"), median(run, "after"), *run["after over before"]["range"])]
-    news = section((ROOT / "CHANGELOG.md").read_text("utf-8"), "[Unreleased]")
-    for text in paragraph(TIME, "The intervals of the shares").split("json)). ")[1], paragraph(news, "- A run with `--top` takes longer").split("five shares")[1]:
+    for text in paragraph(TIME, "The intervals of the shares").split("json)). ")[1], paragraph(NEWS, "- A run with `--top` takes longer").split("five shares")[1]:
         gives(text, times, r"\b\d\d\d\b|\d\.\d\d")
     assert f"five shares it takes about {times[1] / 60:.0f} minutes in one process" in README
 

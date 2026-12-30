@@ -2,12 +2,14 @@
 
     python simulation/untreated.py run COUNTS.jsonl   # a line for each hundred tests not yet in the file, and logs to COUNTS.log
     python simulation/untreated.py summary COUNTS.jsonl RECORD.json
+    python simulation/untreated.py shops RECORD.json  # how often the table is wrong with the note in shops with fewer buyers
 
 The data of a test are enough for this: those of largest.py, with its record beside them, of every cell of carry.py, which has the cells of wider.py with a revenue,
 and of the cells of answers.py and sizes.py with one. The models are compared only in the tests with an effect in which the note comes, to see whether a verdict
 of the table of the shares is right, so that the note says too much.
 """
 
+import multiprocessing
 import sys
 from types import SimpleNamespace
 
@@ -22,14 +24,17 @@ import treat
 
 from uplift_compare import checks, compare
 
-SHOPS = large.CELLS
+THEIRS = large.CELLS
 import largest  # puts its own cells and seed in those of large.py, whose cells carry.py takes
 
-FEW, large.CELLS = large.CELLS, SHOPS
+FEW, large.CELLS = large.CELLS, THEIRS
 PART, RECORD = 100, runs.HERE / "0.6.0/carriers/largest.jsonl"
 CELLS = [*(("largest", i, largest.TRIALS) for i in range(len(FEW))), *(("carry", k, carry.TRIALS) for k in range(len(carry.CELLS))),
          *(("answers", i, answers.TRIALS) for i, (name, _) in enumerate(answers.CELLS) if "revenue" in name),
          *(("sizes", i, sizes.TRIALS) for i, (rows, name, _) in enumerate(sizes.CELLS) if "revenue" in name and rows in sizes.ROWS)]
+
+# tests as in largest.py of 10,000 people with 3 treated ones who buy for much on average: the part treated, and that of the people who buy for little
+SHOPS, SHOP_TRIALS, SHOP_SEED = [(treated, often) for often in (0.1, 0.03, 0.01, 0.005) for treated in (0.5, 0.2)], 800, 991_000_000
 
 
 def test(name, i, t):
@@ -116,5 +121,28 @@ def summary(path, out):
     print({key: x for key, x in result.items() if key != "cells"})
 
 
+def shop(job):
+    """Of a test with the note the people who bring half of the total, those who buy, and whether a verdict of the table is wrong."""
+    i, t = job
+    (treated, often), seed = SHOPS[i], SHOP_SEED + 10_000 * i + t
+    data, cost = large.test(10_000, treated, 3 / 10_000 / treated / 2, 2, 0.6, seed, often)
+    if not noted(data, {}) or (side := sides(data, {"models": {"A": "A", "B": "B"}, "top": large.SHARES, "cost": cost}, seed)) is None:
+        return i, None
+    y = np.sort(data["y"].to_numpy())[::-1]
+    return i, (int(np.searchsorted(np.cumsum(y), y.sum() / 2)) + 1, int((y > 0).sum()), bool(side.any()))
+
+
+def shops(out):
+    made, found = runs.made(), [[] for _ in SHOPS]
+    with multiprocessing.get_context("fork").Pool(4) as pool:
+        for i, record in pool.imap(shop, [(i, t) for i in range(len(SHOPS)) for t in range(SHOP_TRIALS)], chunksize=4):
+            found[i] += [record] if record else []
+    cells = [{"cell": i, "treated": treated, "buy for little": often, "trials": SHOP_TRIALS, "note": len(of), "people who bring half, median": float(np.median([x[0] for x in of])),
+              "buyers, median": float(np.median([x[1] for x in of])), "wrong with the note": sum(x[2] for x in of) / len(of)}
+             for i, ((treated, often), of) in enumerate(zip(SHOPS, found, strict=True))]
+    runs.write(out, {"made": made, "cells": cells})
+    print(*cells, sep="\n")
+
+
 if __name__ == "__main__":
-    runs.run(sys.argv[2], trial, jobs()) if sys.argv[1] == "run" else summary(*sys.argv[2:])
+    {"run": lambda path: runs.run(path, trial, jobs()), "summary": summary, "shops": shops}[sys.argv[1]](*sys.argv[2:])

@@ -214,7 +214,7 @@ def test_the_checks_give_the_numbers_of_their_records():
 
 def test_the_check_of_the_intervals_gives_the_numbers_of_its_record():
     """draws.json beside misses.json, which has the count of 20 outcomes, the rule of version 0.3.0, on the same cells."""
-    record_of = record("simulation/0.6.0/draws.json")
+    record_of = record("simulation/0.6.0/carriers/draws.json")
     cells, tables = record_of["cells"], ("against", "models", "V3")
     judged, covered, weak = ([c for c in cells if c["kind"] == kind] for kind in ("wrong", "coverage", "weakness"))
     before = {(c["outcome"], c["effect"], c["treated"], c["table"], c["rows"]): c for c in record("simulation/misses.json")["cells"]}
@@ -367,6 +367,7 @@ def test_the_verdicts_on_a_share_are_wrong_and_right_as_often_as_in_their_record
     now, before, result, bound = carried("wider"), "today, 3 buyers", check["result"], 100 * check["bound"]
     spread = sorted((100 * c["wrong"] for c in zero["cells"] if c["exception"]), reverse=True)
     worst = [(c["record"], c["of"]) for c in sorted(zero["cells"], key=lambda c: -c["wrong"]) if c["exception"]]
+    twins = [100 * c["counts"]["against wrong"] / c["trials"] for c in record("simulation/0.6.0/carriers/draws.json")["cells"] if c["cell"] in (151, 152)]  # the first and the last of these, with other seeds
     assert worst == [("draws", 151), ("wider", 51), ("wider", 52), ("draws", 152)]
     people, treated, times, amounts = (zero[f"{key}, least and most"] for key in ("people", "treated", "times the purchases", "times the amounts"))
     seldom, spreads, together, held = paragraph(REVENUE, "Otherwise the table"), paragraph(REVENUE, "- **Does the treatment change"), paragraph(CHECKS, "- Every design in which"), [c for c in zero["cells"] if not c["exception"]]
@@ -374,7 +375,7 @@ def test_the_verdicts_on_a_share_are_wrong_and_right_as_often_as_in_their_record
         assert f" {zero['designs']} " in said and f"{people[0]:,} to {people[1]:,} people" in said and f"{treated[0]:.0%} to {treated[1]:.0%} of them treated" in said
         assert f"purchases up to {times[1]:g} times or amounts up to {amounts[1]:g} times" in said
     gives(seldom.replace("5% to 95%", ""), [100 * zero["most wrong"]], PERCENT)
-    gives(spreads, [spread[0], *ends(spread[1:])], PERCENT)
+    gives(spreads, [max(spread[0], twins[0]), *ends([*spread[1:], twins[1]])], PERCENT)
     binary = [100 * c["wrong"] for c in held if not c["from carry.json"]]
     gives(together.replace("5% to 95%", ""), [100 * zero["most wrong"], max(binary), *spread], PERCENT)
     assert f"in {len(spread) - 1} milder kinds" in spreads and f"In the {len(binary)} of them" in together
@@ -410,7 +411,7 @@ def test_the_verdicts_on_a_share_are_wrong_and_right_as_often_as_in_their_record
 
     news = section((ROOT / "CHANGELOG.md").read_text("utf-8"), "[Unreleased]")
     old = zero["0.5.0, where the treatment raises a revenue"]
-    gives(paragraph(news, "- **Run your file again"), [100 * old["bound"], 100 * old["most wrong"], 100 * zero["most wrong"], *ends(spread)], PERCENT)
+    gives(paragraph(news, "- **Run your file again"), [100 * old["bound"], 100 * old["most wrong"], 100 * zero["most wrong"], *ends([*spread, *twins])], PERCENT)
     assert f"In {old['beyond it']} of {old['designs']} kinds" in news and f"in each of {zero['designs']} kinds. In {len(spread)} others" in news
     gives(paragraph(news, "- **Which verdicts go").replace("20% of them", ""), [small[1], small[0], twice[0], first[0], twice[1]], PERCENT)
     counts = {c["its cell"]: c["wrong, any right, right"]["carriers"][2] for c in check["cells"] if c["record"] == "wider"}
@@ -497,14 +498,15 @@ def test_the_estimate_of_a_named_share_runs_as_high_as_in_its_record():
 
 
 def test_the_sizes_the_customers_and_the_strata_have_the_numbers_of_their_records():
-    of = record("simulation/0.6.0/detect.json")
-    assert of["outside it"] == [] and [c["trials"] for c in of["cells"]] == [300] * 11 + [100]
+    of = record("simulation/0.6.0/carriers/detect.json")
+    assert [c["trials"] for c in of["cells"]] == [300] * 11 + [100]
     visits, revenue = ([100 * c["found"] for c in of["cells"] if c["row"][0].startswith(outcome)] for outcome in ("visit", "revenue"))
-    said, half = [min(visits), max(visits), *revenue], next(i for i, c in enumerate(of["cells"]) if c["row"][:2] == ["revenue, effect", 0.5])
-    records = [json.loads(line) for line in (ROOT / "simulation/0.6.0/detect.jsonl").read_text().splitlines()[1:]]
+    said, half = [min(visits), max(visits), *revenue, *(100 * x for x in of["band"])], next(i for i, c in enumerate(of["cells"]) if c["row"][:2] == ["revenue, effect", 0.5])
+    records = [json.loads(line) for line in (ROOT / "simulation/0.6.0/carriers/detect.jsonl").read_text().splitlines()[1:]]
     sizes = [r["size"] for r in records if r["job"][0] == half]
     checked = paragraph(CHECKS, "- The detectable difference")
     gives(re.sub("90% treated|top 30%|50% and with", "", checked), said, PERCENT)
+    assert of["outside it"] == [half] and "The first is below the band of D032" in checked
     assert len(visits) == 10 and f"from {min(sizes):,} to {max(sizes):,} people" in checked
     gives(paragraph(SIZE, "Take more people for").replace("planned for 80%", ""), [*revenue, min(visits), max(visits)], PERCENT)
     before = record("simulation/detect.json")["cells"]

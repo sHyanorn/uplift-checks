@@ -57,7 +57,7 @@ Often no share is shown to pay. Then run a larger test, or take the share with t
 Check two things in your file before you act on the table of the shares ([check](https://github.com/sHyanorn/uplift-checks/blob/main/compare/docs/reference.md#checks)):
 
 - **Was any of your largest customers treated?** Sort the customers by revenue, the largest first, up to half of the total. If these are fewer than 10 and none was treated, the test has no conclusion on a share: chance can do this, and so can a treatment that drives them away. The table was wrong in 61.1% of such simulated tests, and in 1.2% of those with two or more treated. Nor is there one if earlier sales had large purchases and this test has hardly any.
-- **Does the treatment change how much the amounts spread?** Compare the standard deviation of the logarithm of the amounts above 0 in the two groups. If they differ much, confirm a verdict with a second test: with 1.5 and 0.5 the table was wrong in 12.3% of the tests, and in 3 milder kinds in 7.5% to 9.0%.
+- **Does the treatment change how much the amounts spread?** Compare the standard deviation of the logarithm of the amounts above 0 in the two groups. If they differ much, confirm a verdict with a second test: with 1.5 and 0.5 the table was wrong in 13.3% of the tests, and in 3 milder kinds in 7.5% to 9.0%.
 
 Otherwise the table is seldom wrong: in at most 7.2% of the simulated tests of each of 201 kinds without a true difference. They had 660 to 100,000 people, 5% to 95% of them treated, and the treatment raised purchases up to 3 times or amounts up to 2.2 times.
 
@@ -67,7 +67,7 @@ A small test often gives no answer. With a treatment that works and 20,000 peopl
 
 Add `--size 100000`. Each row then gets `MDD_sim at 100,000`, the difference that 80% of tests of 100,000 people with the same treated share find. Raise the size until this is no larger than the smallest difference worth acting on. To find half the difference you need four times the people.
 
-Take more people for a revenue: simulated tests planned for 80% found the difference in 72% and 74% of the cases, and in 75% to 87% with visits ([check](https://github.com/sHyanorn/uplift-checks/blob/main/compare/docs/reference.md#checks)).
+Take more people for a revenue: simulated tests planned for 80% found the difference in 66% and 75% of the cases, and in 75% to 87% with visits ([check](https://github.com/sHyanorn/uplift-checks/blob/main/compare/docs/reference.md#checks)).
 
 If 80% or more are treated, few verdicts are possible: add people to the smaller group.
 

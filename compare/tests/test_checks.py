@@ -244,3 +244,53 @@ def test_a_customer_in_several_weeks_needs_the_week_of_its_treatment():
 def test_columns_that_cannot_be_compared_are_left_out():
     data = example(rows=1000)[["w", "y", "a0", "b0"]].rename(columns={"a0": "a", "b0": "b"})
     assert run(data.assign(seen=[[k] for k in range(1000)]))["notes"] == []
+
+
+def shop(large, group=None, seed=5):
+    """2,000 people of whom some buy for about 5, and one who buys for each amount of `large`, by whether that one is treated: (treated, amount)."""
+    data, r = visits(seed, 2000, 1), np.random.default_rng([seed, 1])
+    data["y"] = np.round(data["y"] * r.lognormal(1.5, 0.5, len(data)), 2)
+    for arm in (0, 1):
+        amounts = [y for treated, y in large if treated == arm]
+        data.loc[data.index[data["w"] == arm][:len(amounts)], "y"] = amounts
+    return data
+
+
+def test_a_note_says_when_none_of_the_largest_customers_was_treated():
+    """D056: with it the verdicts on everybody and on a share are in doubt. The one who reaches the half counts, and so do those who bring as much."""
+    data = shop([(0, 1000)] * 3 + [(0, 700)] * 3 + [(1, 600)])  # of about 6,700 three bring 3,000, and one of those with 700 reaches the half
+    out = run(data, top=[0.5], cost=2)
+    note = ("none of the 6 people who bring half of the total was treated. The test has no conclusion on a share or on everybody: chance can do this, "
+            "and so can a treatment that drives them away. Run a larger test")
+    assert out["notes"] == [note]
+    _, check, *verdicts = out["answer"].splitlines()
+    assert check == f"Check first: {note}." and [line.split(":")[0] for line in verdicts[:3]] == ["Model", "Everybody, in doubt", "Share, in doubt"]
+    assert verdicts[1].startswith("Everybody, in doubt: treating everybody loses: ") and verdicts[3].startswith("- keep what you do now and run a larger test")
+    alone = run(shop([(0, 9000), (1, 600)]), top=[0.5])["notes"]
+    assert alone == [note.replace("none of the 6 people who bring half of the total was treated", "the person who brings half of the total was not treated")]
+    assert run(data)["notes"] == []  # without shares there is no verdict on one
+
+
+def test_no_note_where_a_large_customer_was_treated_or_the_outcome_is_0_or_1():
+    six = [(0, 1000)] * 3 + [(0, 700)] * 2
+    assert len(run(shop([*six, (0, 700), (1, 600)]), top=[0.5])["notes"]) == 1
+    assert run(shop([*six, (1, 700)]), top=[0.5])["notes"] == []  # as much as the one who reaches the half, whichever row comes first
+    assert run(shop([(0, 1000)] * 10), top=[0.5])["notes"] == []  # ten
+    few = visits(5, 2000, 1)
+    few["y"] = ((few["w"] == 0) & (few.groupby("w").cumcount() < 9)).astype(int)
+    assert run(few, top=[0.5])["notes"] == []
+    assert len(run(few.assign(y=few["y"] * 2), top=[0.5])["notes"]) == 1  # the same buyers, who bring 2 each
+
+
+def test_the_largest_customers_are_those_of_the_group():
+    """The rows of a customer are added up, a return is taken off, and one who brings less than 0 takes nothing off the total."""
+    data = visits(6, 1000, 2)
+    data["y"] = data["y"] * 4.0
+    control, treated = (data["customer"][data["w"] == arm].unique() for arm in (0, 1))
+    pay = lambda who, *amounts: data.__setitem__("y", np.where(data["customer"] == who, np.array(amounts)[data.groupby("customer").cumcount()], data["y"]))
+    for who, amount in zip(control, (600, 550, 500, 200)):
+        pay(who, amount, 500)
+    pay(treated[0], 1500, -1200)
+    pay(treated[1], -5000, 0)
+    note, = run(data, group="customer", top=[0.5])["notes"]
+    assert note.startswith("none of the 3 groups that bring half of the total was treated.")

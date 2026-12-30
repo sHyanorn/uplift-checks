@@ -277,6 +277,8 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
         if stop:
             raise ValueError(f"{same}. If each row was treated on its own, give as the group a column with another label in every row")
         notes += [same] if same else []
+    hidden = checks.untreated(y, w, groups) if top and not binary else None
+    notes += [hidden] if hidden else []
     swapped = f"Do columns {treatment!r} and {outcome!r} hold the treatment and the outcome, or the other way round? " if binary else ""
     customers = "" if group else "Does one customer have several rows? Then name the column that holds the customer as the group (--group). "
     cuts = {} if propensity is None else {f"propensity column {propensity!r}": resample.deciles(e)} | {
@@ -405,5 +407,5 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
         out["top"]["against"] = family(by_seed[0, cut:], by_seed[:, cut:], *tables[1], [
             {"a": m, "b": b, "share": share} for m in names for b in REFERENCES for share in top] + [{"a": "everybody", "b": "nobody", "share": 1.0}])
     out["notes"] = notes
-    out["answer"] = answer(out, outcome, bool(uneven))
+    out["answer"] = answer(out, outcome, bool(uneven), bool(hidden))
     return out

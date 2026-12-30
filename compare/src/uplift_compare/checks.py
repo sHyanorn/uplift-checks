@@ -1,5 +1,6 @@
 """Checks of a file's rows before its models are compared: rows that belong to one customer, rows that repeat others, a treated share that
-differs between the parts of the test, and probabilities that do not belong to the treatments (DECISIONS.md D033, D036 and D040)."""
+differs between the parts of the test, probabilities that do not belong to the treatments, and largest customers of whom none was treated
+(DECISIONS.md D033, D036, D040 and D056)."""
 
 import numpy as np
 import pandas as pd
@@ -13,6 +14,7 @@ DRIFT = 0.1  # the smallest range of treated shares between the values of a colu
 VALUES, ROWS = range(3, 101), 100  # how many values a column of parts has, and the rows of a value from which on its share counts
 UNLIKE = 0.1  # how far the treated rows are from the sum of their probabilities, as a part of the smaller arm's sum, when the call stops
 EXPECTED = 5  # the treated and the control people expected in a part from which on its share counts
+LARGEST = 10  # the people who bring half of the total from which on it is not said that none of them was treated
 
 
 def _codes(columns, rows):
@@ -113,3 +115,17 @@ def drifts(data, named, w, e, groups):
             found.append(f"the treated share differs between the values of column {column!r}, from {100 * share[low]:.0f}% ({values[low]}) to "
                          f"{100 * share[high]:.0f}% ({values[high]})")
     return found
+
+
+def untreated(y, w, groups):
+    """In words, that none of the people who bring half of the total was treated, if they are fewer than LARGEST, or None. The rows of a group are
+    added up and its sum counts if it is above 0. The largest come first, up to the one who reaches the half and all who bring as much as that one."""
+    total = np.maximum(np.bincount(groups, y), 0)
+    largest = np.sort(total)[::-1]
+    reached = np.cumsum(largest)
+    of = total >= largest[np.searchsorted(reached, reached[-1] / 2)]
+    if not reached[-1] or (n := of.sum()) >= LARGEST or np.bincount(groups, w)[of].any():
+        return None
+    one, several = ("person who brings", "people who bring") if len(total) == len(y) else ("group that brings", "groups that bring")
+    return ((f"the {one} half of the total was not treated" if n == 1 else f"none of the {n} {several} half of the total was treated")
+            + ". The test has no conclusion on a share or on everybody: chance can do this, and so can a treatment that drives them away. Run a larger test")

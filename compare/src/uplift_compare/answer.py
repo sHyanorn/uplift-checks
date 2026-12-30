@@ -113,9 +113,9 @@ def everybody_line(out):
     return f"Everybody: {says}: {gain(row)}."
 
 
-def next_test(out, row):
+def next_test(out, row, hidden):
     """How to go on with a larger test, from the row of the largest estimate. Without a size to plan for, that of four times this test."""
-    loses = out["top"]["against"]["pairs"][-1]["separated"] == -1
+    loses = out["top"]["against"]["pairs"][-1]["separated"] == -1 and not hidden
     text = f"- {'stop treating everybody if you do now, as that loses,' if loses else 'keep what you do now'} and run a larger test"
     if row["few"]:
         return f"{text};"
@@ -140,7 +140,7 @@ def price(out):
             + (f", and up to {100 * harm:.0f}% where it did harm." if harm else "."))
 
 
-def shares(out):
+def shares(out, hidden):
     kind, row = decide(out)
     if kind == "nobody":
         return ["Share: treat nobody. Every share loses, and so does everybody."]
@@ -164,14 +164,16 @@ def shares(out):
         largest, treat = f"The largest estimate is that of {named(row)}: {gain(row)}", f"{named(row)}. {price(out)}"
     else:
         largest, treat = "No estimate is above 0", "nobody."
-    return [f"Share: no share is shown to pay. {largest}. Two ways on:", next_test(out, row), f"- or treat {treat}"]
+    return [f"Share: no share is shown to pay. {largest}. Two ways on:", next_test(out, row, hidden), f"- or treat {treat}"]
 
 
-def answer(out, outcome, doubt=False):
-    """`doubt`: whether a note says that the treated share differs, so that each verdict is said to be in doubt (DECISIONS.md D038)."""
-    check, sure = [f"Check first: {text}." for text in out["notes"]], lambda line: re.sub("^(Model|Everybody|Share):", r"\1, in doubt:", line) if doubt else line
+def answer(out, outcome, doubt=False, hidden=False):
+    """`doubt`: whether a note says that the treated share differs, so that each verdict is said to be in doubt (DECISIONS.md D038). `hidden`: whether one
+    says that none of the largest customers was treated, which puts those on everybody and on a share in doubt (D056)."""
+    lines = "Model|Everybody|Share" if doubt else "Everybody|Share"
+    check, sure = [f"Check first: {text}." for text in out["notes"]], lambda line: re.sub(f"^({lines}):", r"\1, in doubt:", line) if doubt or hidden else line
     if "top" not in out:
         return "\n".join([*check, sure(model_line(out)), "How many to treat: name shares with --top and the cost of treating a person with --cost."])
     head = (f"Answer (gains per {PER:,} {'people' if out['groups'] == out['rows'] else 'rows'}, treated or not, in units of {outcome}, less the cost "
             "of treating; 95% intervals)")
-    return "\n".join([head, *check, *map(sure, [model_line(out), everybody_line(out), *shares(out)])])
+    return "\n".join([head, *check, *map(sure, [model_line(out), everybody_line(out), *shares(out, hidden)])])

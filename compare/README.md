@@ -119,14 +119,14 @@ A header row and one row per person:
 | `--model NAME=COL[,COL...]` | the model's scores, larger for those to treat first, in one column per training seed. A verdict needs the same sign in all of them |
 | `--group` | the customer, when one has several rows. Leaving it out more than doubled the wrong verdicts in simulated tests |
 | `--strata` | the week, campaign or country, set before anybody was treated, when each had a treated share of its own. Without it, a verdict on a share was wrong in up to 56.7% of such simulated tests |
-| `--propensity` | each person's probability of treatment, when neither of these gives it |
+| `--propensity` | the probability with which each person was drawn for treatment, when neither of these gives it |
 | `--mu0`, `--mu1` | optional: the outcome predicted without and with treatment by models fitted on other data, which can narrow the intervals of `--top` |
 
-The command stops when rows with the same scores were treated alike, as those of one customer are, and when the treated share follows a score. Chance alone does the second in about 1 of 200 sound files: if you know the probability with which each person was treated, give it in a column as `--propensity`.
+The command stops when rows with the same scores were treated alike, as those of one customer are, and when the treated share follows a score. It then names the columns in which the share differs. Chance alone does the second in about 1 of 200 sound files. Give `--propensity` only if each person was really drawn with that probability.
 
-The answer also begins with `Check first` when some rows repeat others, and when the treated share differs by 10 points or more between the values of a column, such as the week. If that column was set before anybody was treated, name it as `--strata`. If it was filled in later, such as the number of orders, ignore the line: as `--strata` it can make the verdicts wrong.
+The answer also begins with `Check first` when some rows repeat others, and when the treated share differs by 10 points or more between the 3 to 100 values of a column, such as the week. A column of two values, such as VIP, is named in the last line instead, and puts no verdict in doubt. If the column was set before anybody was treated, name it as `--strata`. If it was filled in later, such as the number of orders or a visit, ignore the line: as `--strata` it can make the verdicts wrong.
 
-`--primary` names the statistic, one of [eight versions](https://github.com/sHyanorn/uplift-checks/blob/main/compare/docs/reference.md#versions). Choose it before you see the results: if you pick one of the eight afterwards, you find more differences that are only chance. If none was named, read V3.
+`--primary` names the statistic, one of [eight versions](https://github.com/sHyanorn/uplift-checks/blob/main/compare/docs/reference.md#versions). Choose it before you see the results: if you pick one afterwards, you find more differences that are only chance. If none was named, read V3.
 
 ## Limits
 

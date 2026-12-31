@@ -466,10 +466,13 @@ def test_the_note_on_the_largest_customers_comes_as_often_as_in_its_record():
     gives((ROOT.parent / "DECISIONS.md").read_text("utf-8").split("- Result of `untreated.py shops`")[1].split("\n")[0], ends(shops), r"(\d+\.\d)%")
 
 
+def decision(name):
+    return (ROOT.parent / "DECISIONS.md").read_text("utf-8").split(f"## {name} ")[1].split("\n## ")[0]
+
+
 def table(name):
     """The rows with a number of the first table of a decision."""
-    entry = (ROOT.parent / "DECISIONS.md").read_text("utf-8").split(f"## {name} ")[1].split("\n## ")[0]
-    return [[x.strip() for x in line.split("|")[1:-1]] for line in entry.splitlines() if "%" in line and line.strip().startswith("|")]
+    return [[x.strip() for x in line.split("|")[1:-1]] for line in decision(name).splitlines() if "%" in line and line.strip().startswith("|")]
 
 
 def test_the_verdicts_where_people_spend_more_each_are_wrong_as_often_as_in_their_records():
@@ -557,6 +560,32 @@ def test_the_sizes_the_customers_and_the_strata_have_the_numbers_of_their_record
           [table, 100 * of["bound"], max(with_it), min(without), max(without), 100 * right[0] / right[1]], PERCENT)
     gives(next(line for line in FILE.splitlines() if line.startswith("| `--strata`")), [max(without)], PERCENT)
     gives(paragraph(CHANGES, "- **Test in weeks"), [max(100 * c["wrong"]["against"] for c in way(name, False, then)) for name in ("nothing", "strata")], PERCENT)
+
+
+def test_the_line_on_two_values_comes_and_helps_as_often_as_in_its_record():
+    """In the reference, the changelog and the entry D057 with its table."""
+    of = record("simulation/0.6.0/flags.json")
+    kind = lambda name: [c for c in of["cells"] if c["kind"] == name]
+    files = lambda name: sum(c["trials"] for c in kind(name))
+    even, sets, few, tests = (kind(name) for name in ("even", "sets the share", "few rows", "verdicts"))
+    entry, result = paragraph(CHECKS, "- The line on a column of two values"), decision("D057").split("- Result (")[1]
+    assert of["failed"] == [] and not any(c["any named"] for c in even) and sum(c["named alone"] for c in sets) == files("sets the share")
+    assert f"each of {len(even) + len(sets)} judged cells" in entry and f"in the {files('even'):,} files with one treated share" in entry
+    assert f"In {files('sets the share'):,} of {files('sets the share'):,} files" in entry
+    named = [f"{c['named alone']:,} of {c['trials']:,}" for c in few]
+    assert all(x in text for x in named for text in (entry, result)) and all(c["any named"] == c["named alone"] for c in few)
+
+    came = lambda treated, times: [100 * c["any named"] / c["trials"] for c in kind("mail") if c["treated"] == treated and c["what"] == times]
+    assert not any(came(0.5, 1) + came(0.1, 1)) and f"{kind('mail')[0]['trials']} files in each of {len(kind('mail'))} cells" in entry
+    often = [max(came(0.5, 1.25)), *ends(came(0.5, 1.5)), *ends(came(0.5, 1.75)), max(x for times in (1.25, 1.5, 1.75) for x in came(0.1, times))]
+    gives(entry.split("In files that hold visits")[1].split("\n")[0], often, PERCENT)
+    gives(result.split("files with `visit`")[1].split("\n")[0].replace("With 10% treated", ""), often, PERCENT)
+
+    wrong = lambda way, outcome=None: [100 * c[f"{way} the line"]["wrong against nobody or everybody"] / c["trials"] for c in tests if outcome in (None, c["outcome"])]
+    gives(entry.split("Tests without an effect")[1], [*ends(wrong("without", "purchase")), *ends(wrong("without", "amount")), *ends(wrong("with"))], PERCENT)
+    gives(paragraph(NEWS, "- **A verdict can be wrong if VIPs"), [*ends(wrong("without")), *ends(wrong("with"))], PERCENT)
+    assert [row[2:] for row in table("D057")] == [[str(c["stopped"]), *(f"{100 * c[f'{way} the line'][x] / c['trials']:.1f}%" for x in (
+        "wrong against nobody or everybody", "wrong in some table") for way in ("without", "with"))] for c in tests]
 
 
 def test_the_run_times_are_those_of_their_records():

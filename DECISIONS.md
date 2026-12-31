@@ -1160,6 +1160,20 @@ Decisions about the code outside the registration. Changes to the registered stu
   - Two more judged cells: a column that is yes in 30% of the rows and empty in the others sets the share, in 2,000 files of 3,000 to 20,000 rows each with 30% and with 50% treated.
   - The rule stays and holds for all fourteen cells, 28,000 judged files.
   - The new cells and the changed ones were run on 12 files each, t from 9,000, to test them.
+- Result (2026-12-31, run from 02:27:21Z to 02:33:49Z after the commit at 37ac304 was pushed, with the package and the script there, Linux, Python 3.14.6, numpy 2.6.0 and pandas 3.1.2; `compare/simulation/0.6.0/flags.json`, its records `flags.jsonl` and log `flags.log`): the rule is met in all fourteen cells, and the line is part of version 0.6.0. No column was named in any of the 12,000 files with one treated share. In all 16,000 files in which a column of two values sets the share that column alone was named.
+  - Reported and not judged: where few rows have a 1 the column was named in 1,933 of 2,000 files with 5% in the smaller files and in 1,714 of 2,000 with 0.5% in the larger ones, and no other column in any of them.
+  - Reported and not judged: files with `visit` and `conversion`. Without an effect the line came in none. With half of the people treated it came in up to 1.4% of the files of a cell with 1.25 times as many visits, in 68.4% to 98.4% with 1.5 times and in 99.8% to 100.0% with 1.75 times. With 10% treated it came in at most 3.2%. So a note that calls verdicts in doubt would have spoken in most of these sound files where the mail works well and half of the people are treated, and seldom elsewhere.
+  - Reported and not judged: the share of the 200 tests of a cell with a wrong verdict.
+
+    | Outcome | One model | Stopped at first | Against nobody or everybody, without the line | With it | In some table, without the line | With it |
+    |---|---|---|---|---|---|---|
+    | purchase | follows the earlier spending | 193 | 43.0% | 4.5% | 44.5% | 9.5% |
+    | amount | follows the earlier spending | 192 | 18.5% | 5.5% | 27.0% | 16.5% |
+    | purchase | has nothing to do with it | 0 | 40.0% | 5.0% | 44.5% | 11.5% |
+    | amount | has nothing to do with it | 3 | 19.5% | 3.0% | 27.5% | 11.0% |
+
+  - The last two columns count three tables, each with intervals that let it be wrong in 5% of such tests, so a test free of the fault is wrong in some table in more than 5%. In the second row the table of the two models was wrong in 9.0% both with the line and without it.
+  - Without the line and with 0.5 in every row the command stopped in 11 tests of each of the first two rows, which count as not wrong.
 
 ## D058 The message on a treated share that follows a score names the columns of two values too, and asks for a probability that was drawn with
 - Date: 2026-12-31

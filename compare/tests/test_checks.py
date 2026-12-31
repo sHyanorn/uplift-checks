@@ -191,6 +191,31 @@ def test_columns_of_two_values_get_a_line_of_their_own_that_puts_nothing_in_doub
     assert [*run(data, strata="vip")["columns of two values"]] == ["visit"]
 
 
+def test_a_share_that_follows_a_score_by_more_than_chance_is_not_called_chance():
+    """And no fixed probability is asked for, which the check of the probabilities would refuse; that check does not send the user back (D060)."""
+    data = club(follows=2)[["w", "y", "a", "b"]]
+    with pytest.raises(ValueError) as stop:
+        run(data)
+    said = str(stop.value)
+    assert "chance, which stops" not in said and "0.5 in every row" not in said
+    assert said.endswith("by more than chance brings. Then give the probability with which each row was really drawn as the propensity (--propensity). One probability for "
+                         "every row does not fit. Without the real ones and without the column by which people were split, this file cannot compare the models")
+    with pytest.raises(ValueError, match=r"treated or not\? If the probability differed between weeks, ") as stop:
+        run(club(follows=5).assign(e=0.5), propensity="e")
+    assert "leave the propensity out" not in str(stop.value)
+    with pytest.raises(ValueError, match=r"treated or not\? If everybody had the same probability, leave the propensity out\. If it differed between weeks, "):
+        run(club(follows=5).assign(e=lambda d: 0.4 + 0.2 * (d["b"] > 0)), propensity="e")
+
+
+def test_a_share_that_follows_a_score_a_little_can_be_chance():
+    r = np.random.default_rng(1)
+    a = r.normal(size=8000)
+    data = pd.DataFrame({"w": (r.random(8000) < 0.5 + 0.03 * a).astype(int), "y": r.integers(0, 2, 8000), "a": a, "b": r.normal(size=8000)})
+    with pytest.raises(ValueError, match=r"\(p = \d\.?\d*e-0[3-6] < .* If none of this holds, it can be chance, which stops about 1 in 200 sound files: .*, such as 0\.5 in every "
+                                         r"row, as the propensity \(--propensity\), but only if each row was really drawn with it$"):
+        run(data)
+
+
 def test_empty_cells_are_the_second_value_of_a_column_that_has_one():
     """As many shops write a flag, which the strata take when the empty cells are filled. Beside two values they do not count."""
     data = club()
@@ -215,10 +240,9 @@ def test_the_call_that_stops_names_the_columns_of_two_values_before_it_asks_for_
     """D058: whether the share follows a score or lies apart from the probabilities. A stop without such a column speaks of none."""
     data = club(follows=1)
     with pytest.raises(ValueError, match=r"model A's score .*\(--strata\); the treated share differs between the values of column 'vip', from 4\d% \(0\) to 6\d% \(1\); "
-                                         r".*column 'visit', .*\. Such a column is the likeliest cause, unless the test made it, such as a visit\. If none of this "
-                                         r"holds, .*\(--propensity\), but only if each row was really drawn with it$"):
+                                         r".*column 'visit', .*\. Such a column is the likeliest cause, unless the test made it, such as a visit\. If none of this holds, "):
         run(data)
-    with pytest.raises(ValueError, match=r"as the strata \(--strata\)\. If none of this holds, .* as the propensity \(--propensity\), but only if each row was really drawn with it$"):
+    with pytest.raises(ValueError, match=r"as the strata \(--strata\)\. If none of this holds, "):
         run(data[["w", "y", "a", "b"]])
     with pytest.raises(ValueError, match=r"further apart than chance brings them; .* column 'vip'"):
         run(club(follows=5).assign(e=0.5), propensity="e")
@@ -286,10 +310,10 @@ def test_a_score_that_follows_the_week_stops_the_call_and_the_strata_let_it_run(
     data = weeks(DRIFT)
     data["a"] += 3 * data["week"]
     with pytest.raises(ValueError, match=r"model A's score .*Does one customer have several rows\?.*Did the share differ between weeks, .*\(--strata\); "
-                                         r"the treated share differs between the values of column 'week', from .*about 1 in 200 sound files: .*\(--propensity\), but only if each row was really drawn with it$"):
+                                         r"the treated share differs between the values of column 'week', from .* If none of this holds, .* really drawn as the propensity \(--propensity\)\. One "):
         run(data)
     run(data, strata="week")
-    with pytest.raises(ValueError, match=r"Then name a column that joins it with 'week' as the strata .* \(--propensity\) and leave out the strata, but only if each row was really drawn with it$"):  # within the weeks the share follows the score too
+    with pytest.raises(ValueError, match=r"Then name a column that joins it with 'week' as the strata .* \(--propensity\) and leave out the strata\. One probability "):  # within the weeks the share follows the score too
         run(data.assign(w=(data["a"] > 3 * data["week"]).astype(int)), strata="week")
 
 

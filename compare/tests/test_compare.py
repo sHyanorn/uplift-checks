@@ -999,8 +999,8 @@ def bad(data, column, value, row=5):
     (lambda d: (d.assign(g=1), {"group": "g"}), "at least two resampling groups are needed; got 1"),
     (lambda d: (d, {"models": {"A": MODELS["A"]}}), ("compare needs at least two models; got 1; to test a model "
      "against ranking at random, give a column of one constant value, such as 0 in every row, as the second model")),
-    (lambda d: (d, {"models": {"A": MODELS["A"], "B": ["b0"]}}), "every model needs the same number of score columns"),
-    (lambda d: (d, {"models": {"A": MODELS["A"], "B": []}}), "every model needs the same number of score columns"),
+    (lambda d: (d, {"models": {"A": MODELS["A"], "B": ["b0"]}}), "at least one: A has 3, B has 1. If B has no training seeds, as a rule has none, give its column 3 times: --model B=b0,b0,b0"),
+    (lambda d: (d, {"models": {"A": MODELS["A"], "B": []}}), "every model needs the same number of score columns, at least one: A has 3, B has 0"),
     (lambda d: (d, {"models": {"A": "a0", "B": "zz"}}), "score of model B: column 'zz' is not in the data"),
     (lambda d: (d, {"replicates": 1}), "replicates must be a whole number of at least 2; got 1"),
     (lambda d: (d, {"seed": -1}), "seed must be a whole number of at least 0; got -1"),

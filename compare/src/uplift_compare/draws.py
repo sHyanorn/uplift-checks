@@ -36,6 +36,13 @@ class Placed:
         without the rounding 119.00000000000001."""
         return np.clip((round(share * self.rows, 6) - self.before[rows]) / self.size[rows], 0, 1)
 
+    def cut(self, share):
+        """How many rows are in the tie block at the cut of the top `share`, and how many of these are treated, which a draw by lot decides; 0 and 0
+        where no block is cut."""
+        part = self.part(share)
+        inside = part[(part > 0) & (part < 1)]
+        return len(inside), round(inside.sum())
+
     def weight(self, form, rows=slice(None)):
         """The weight of each row's outcome in a version, up to a constant: the share of the rows ranked below it, or in V11 the sum
         of 1 / k over the ranks k from its own on, averaged over a tie block."""
@@ -176,7 +183,7 @@ def add_people(sums, rng, weights, rest, amount, e, rate, left, order, count, dr
     for at in range(0, draws, HELD):
         some = slice(at, min(at + HELD, draws))
         sums[0][some] += rng.poisson(rate * len(e) / BLOCK * e[rows], (some.stop - at, BLOCK)) @ each
-    stays = sum(weights(of) @ (rest * (1 - left))[of] for of in (order[at:at + BLOCK] for at in range(0, len(e), BLOCK)))
+    stays = sum(weights(of) @ (rest[of] * (1 - left[of])) for of in (order[at:at + BLOCK] for at in range(0, len(e), BLOCK)))
     n0 = (1 - left).sum()
     n1 = n0 + rate * len(e)
     return stays * (1 / n1 - 1 / n0) + a @ bought * rate * len(e) / BLOCK / n1
@@ -220,6 +227,7 @@ def draw(weights, count, y, rest, gain, w, e, groups, draws, seed, cost=None, be
     whole = alike(w, groups) & alike(e, groups)
     times = 1 / e, 1 / (1 - e)
     arms = w * times[0], (1 - w) * times[1]
+    totals = [arm.sum() for arm in arms]  # once, as each block of rows needs them
     amount = y - np.where(w == 1, np.median(y[w == 1]), np.median(y[w == 0]))
     sizes = np.abs(amount[amount != 0])
     among = ARM * (sizes**2).mean() / sizes.mean()**2 if len(sizes) else ARM  # more than ARM if few of them carry the amounts (D055)
@@ -229,7 +237,7 @@ def draw(weights, count, y, rest, gain, w, e, groups, draws, seed, cost=None, be
         a = weights(rows)
         same, decided = same & np.all(a == 0, axis=1), decided | np.any((a != 0) & (amount[rows] != 0), axis=1)
         level = level + a @ gain[rows] / len(w)
-        mean = [m + a @ (rest * arm)[rows] / arm.sum() for m, arm in zip(mean, arms)]
+        mean = [m + a @ (rest[rows] * arm[rows]) / total for m, arm, total in zip(mean, arms, totals)]
 
     def counted(a, rows):
         """The part of each row's amount that a difference counts, and the amount."""
@@ -237,8 +245,8 @@ def draw(weights, count, y, rest, gain, w, e, groups, draws, seed, cost=None, be
 
     def errors(rows):
         a = weights(rows)
-        error = (a * gain[rows] - level[:, None]) / len(w) + sum(sign * (a * rest[rows] - m[:, None]) * arm[rows] / arm.sum()
-                                                                 for sign, m, arm in zip((1, -1), mean, arms))
+        error = (a * gain[rows] - level[:, None]) / len(w) + sum(sign * (a * rest[rows] - m[:, None]) * arm[rows] / total
+                                                                 for sign, m, arm, total in zip((1, -1), mean, arms, totals))
         return np.vstack([error, *(x * arm[rows] for arm in arms for x in counted(a, rows))])
 
     def parts(rows):
@@ -250,7 +258,7 @@ def draw(weights, count, y, rest, gain, w, e, groups, draws, seed, cost=None, be
         square = square + np.sum(block[:count]**2, axis=1)
         seen = [total + squares(x.T).sum(axis=0) for total, x in zip(seen, np.split(block[count:], 2))]
     if against:  # a difference that no outcome decides keeps its standard error, 0 without predictions
-        square = square + decided * sum(more(own, other, arm.sum(), among) for own, other, arm in zip(seen, seen[::-1], arms))
+        square = square + decided * sum(more(own, other, total, among) for own, other, total in zip(seen, seen[::-1], totals))
 
     rng = np.random.default_rng([20261115, 5, seed])
     rate, left = leave_out(cost, amount, w, arms, groups, whole)

@@ -2,7 +2,7 @@
 
     python -I simulation/criteo.py fit criteo-research-uplift-v2.1.csv.gz ROWS.npz   # the file of ranking/src/uplift_ranking/data.py
     python -I simulation/criteo.py run ROWS.npz TRIALS.jsonl                         # appends the samples not yet in the file, logs to TRIALS.log
-    python -I simulation/criteo.py time ROWS.npz TIME.json                           # the command on all rows: its seconds and its memory
+    python -I simulation/criteo.py time ROWS.npz TIME.json                           # the command on all rows: its seconds, its memory, its stops
     python -I simulation/criteo.py summary ROWS.npz TRIALS.jsonl RECORD.json
 
 The rows are those of Criteo's test, with a visit as the outcome, that neither study here has in its test set. A T-learner and an S-learner are
@@ -84,17 +84,20 @@ def trial(job):
 
 
 def timed(out):
-    """Runs the command on all rows as a user would, with the treated share of each pair of deciles as the strata, as it differs with the scores."""
+    """Runs the command on all rows as a user would, without a word on the treatment and with one probability for every row, which stop it, and with the
+    treated share of each pair of deciles as the strata, as it differs with the scores. The last run is timed."""
     with tempfile.TemporaryDirectory() as directory:
         path = Path(directory, "rows.csv")
-        ROWS.assign(part=10 * deciles(ROWS["T"].to_numpy()) + deciles(ROWS["S"].to_numpy())).to_csv(path, index=False)
+        ROWS.assign(part=10 * deciles(ROWS["T"].to_numpy()) + deciles(ROWS["S"].to_numpy()), e=0.85).to_csv(path, index=False)
         words = [path, "--treatment", "w", "--outcome", "y", *(x for m in MODELS for x in ("--model", f"{m}={m}")), "--primary", "V3",
-                 *(x for s in SHARES for x in ("--top", str(s))), "--cost", str(COST), "--strata", "part", "--replicates", str(REPLICATES)]
+                 *(x for s in SHARES for x in ("--top", str(s))), "--cost", str(COST), "--replicates", str(REPLICATES)]
+        command = lambda *more: subprocess.run([Path(sys.executable).with_name("uplift-compare"), *words, *more], capture_output=True, text=True, check=False)
+        stops = {name: command(*more).stderr.splitlines()[-1] for name, more in (("no option", []), ("0.85 in every row", ["--propensity", "e"]))}
         start = time.perf_counter()
-        done = subprocess.run([Path(sys.executable).with_name("uplift-compare"), *words], capture_output=True, text=True, check=True)
+        done = command("--strata", "part")
         seconds = time.perf_counter() - start
     result = {"made": runs.made(), "rows": len(ROWS), "replicates": REPLICATES, "seconds": round(seconds), "peak GB": round(resource.getrusage(
-        resource.RUSAGE_CHILDREN).ru_maxrss * 1024 / 1e9, 2), "said on standard error": done.stderr.splitlines(), "answer": done.stdout.split("Answer (")[1].splitlines()[1:]}
+        resource.RUSAGE_CHILDREN).ru_maxrss * 1024 / 1e9, 2), "said on standard error": done.stderr.splitlines(), "answer": done.stdout.split("Answer (")[1].splitlines()[1:], "stops": stops}
     Path(out).write_text(json.dumps(result, indent=1) + "\n")
     print(json.dumps(result, indent=1))
 

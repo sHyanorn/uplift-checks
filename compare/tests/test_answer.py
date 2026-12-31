@@ -3,6 +3,8 @@
 import itertools
 import re
 
+import numpy as np
+import pandas as pd
 import pytest
 
 from uplift_compare import compare
@@ -31,7 +33,7 @@ def out(models, shares=None, everybody=(0.0, 0), cost=0.1, groups=20_000, values
 
 
 def lines(result):
-    return answer(result, "spend").splitlines()
+    return answer(result, "spend", "w").splitlines()
 
 
 TWO = {("A", "B"): 1}
@@ -52,7 +54,7 @@ def test_the_model(models, line):
 
 
 @pytest.mark.parametrize("separated, difference, line", [
-    (1, 0.05, "Everybody: treating everybody pays: 25 to 75, estimate 50."), (-1, -0.05, "Everybody: treating everybody loses: -75 to -25, estimate -50."),
+    (1, 0.05, "Everybody: treating everybody pays: 25 to 75, estimate 50."), (-1, -0.05, "Everybody: treating everybody loses: -75 to -25, estimate -50. Before you act on this, check that a 1 in 'w' means treated."),
     (0, 0.05, "Everybody: the test does not say whether treating everybody pays: -50 to 150, estimate 50.")])
 def test_everybody(separated, difference, line):
     assert lines(out(TWO, {("A", 0.1): (0.01, 0, -0.04, 0)}, (difference, separated)))[2] == line
@@ -133,7 +135,21 @@ def test_the_price_is_that_of_the_largest_simulated_tests_that_are_no_larger(gro
         least, most, lost, harm = (100 * (x or 0) for x in SIMULATED[size])
         assert last == (f"- or treat the top 50% by A. In simulated tests of {size:,} people as undecided as this one the largest estimate earned {least:.0f}% to {most:.0f}% of "
                         f"the best plan's gain where the treatment had an effect, and lost up to {lost:.0f}% of the cost of everybody, here {lost:.0f}, where it had none"
-                        + ("." if size == 20_000 else f", and up to {harm:.0f}% where it did harm."))
+                        + ("." if size == 20_000 else f", and up to {harm:.0f}% where it did harm.") + " No test as large as this one was simulated." * (groups > 20_000))
+
+
+def test_a_named_share_that_cuts_people_with_the_same_score_says_how_many_of_them():
+    """A rule of ten values, where the top 25% are those with 9, 8 and half of those with 7, by lot. Of a few equal scores nothing is said (D060)."""
+    r = np.random.default_rng(0)
+    rule, w = np.arange(4000) % 10, r.integers(0, 2, 4000)
+    data = pd.DataFrame({"w": w, "rule": rule, "other": r.normal(size=4000), "y": (r.random(4000) < 0.1 + 0.3 * w * (rule > 6)).astype(int)})
+    said = lambda data, share: compare(data, "w", "y", {"rule": "rule", "other": "other"}, replicates=50, primary="V3", top=[share], cost=0.05)["answer"]
+    cut = "The cut falls among 400 people with the same score: treat 200 of them, drawn by lot. "
+    assert f"Share: treat the top 25% by rule. {cut}It earns " in said(data, 0.25) and "The cut falls" not in said(data, 0.2)
+    undecided = answer(out(TWO, {("A", 0.5): (0.02, 0, 0.01, 0)}), "spend", "w", cut=lambda model, share: {("A", 0.5): (400, 200)}[model, share])
+    assert f"\n- or treat the top 50% by A. {cut}In simulated tests" in undecided
+    few = data.assign(rule=rule + np.arange(4000) // 40 / 1000)  # four people at each score, two of them in the top 1,002
+    assert "Share: treat the top 25.05% by rule. It earns " in said(few, 0.2505)
 
 
 S, E = "Share: treat the top 50% by A. It earns 20 to 60 more than treating nobody, estimate 40, ", "Everybody: "
@@ -143,7 +159,7 @@ FINDS = ". This one finds a gain of 38.4 in 80% of cases. Half that gain needs f
 LARGEST = "The largest estimate is that of the top 50% by A: -20 to 60, estimate 20. Two ways on:"
 # every outcome of decide() with every verdict on everybody that it can meet, and the block from the line on everybody on
 READS = [
-    ("nobody", -1, (-0.05, -1, 0.05, 1), -0.1, [E + "treating everybody loses: -130 to -70, estimate -100.", "Share: treat nobody. Every share loses, and so does everybody."]),
+    ("nobody", -1, (-0.05, -1, 0.05, 1), -0.1, [E + "treating everybody loses: -130 to -70, estimate -100. Before you act on this, check that a 1 in 'w' means treated.", "Share: treat nobody. Every share loses, and so does everybody."]),
     ("everybody", 1, (0.03, 0, -0.02, 0), 0.05, [E + "treating everybody pays: 25 to 75, estimate 50.", "Share: treat everybody. No share that is shown to pay has a larger estimate."]),
     ("everybody", 0, (0.02, 1, -0.03, -1), 0.05, [E + "treating everybody pays, though its own row does not show it: -50 to 150, estimate 50.",
                                                  "Share: treat everybody. It earns more than the top 50% by A, which earns more than nobody."]),
@@ -153,16 +169,16 @@ READS = [
     ("share", 0, (0.04, 1, 0.02, 1), 0.02, [E + "the test does not say whether treating everybody pays: -20 to 60, estimate 20.", S + "and 10 to 30 more than treating everybody, estimate 20."]),
     ("share", 0, (0.04, 1, 0.02, 0), 0.02, [E + "the test does not say whether treating everybody pays: -20 to 60, estimate 20.",
                                             S + "and the test does not tell it from treating everybody: -20 to 60, estimate 20. The test shows that this share pays, and not that everybody does."]),
-    ("share", -1, (0.04, 1, 0.06, 1), -0.02, [E + "treating everybody loses: -30 to -10, estimate -20.", S + "and 30 to 90 more than treating everybody, estimate 60."]),
-    ("share", -1, (0.04, 1, 0.06, 0), -0.02, [E + "treating everybody loses: -30 to -10, estimate -20.", S + "and treating everybody loses."]),
+    ("share", -1, (0.04, 1, 0.06, 1), -0.02, [E + "treating everybody loses: -30 to -10, estimate -20. Before you act on this, check that a 1 in 'w' means treated.", S + "and 30 to 90 more than treating everybody, estimate 60."]),
+    ("share", -1, (0.04, 1, 0.06, 0), -0.02, [E + "treating everybody loses: -30 to -10, estimate -20. Before you act on this, check that a 1 in 'w' means treated.", S + "and treating everybody loses."]),
     ("open", 0, (0.02, 0, 0.01, 0), 0.01, [E + "the test does not say whether treating everybody pays: -20 to 40, estimate 10.", OPEN + LARGEST, KEEP + FINDS,
                                            f"- or treat the top 50% by A. {SMALL}"]),
     ("open", 0, (0.01, 0, -0.01, 0), 0.02, [E + "the test does not say whether treating everybody pays: -20 to 60, estimate 20.",
                                             OPEN + "The largest estimate is that of everybody: -20 to 60, estimate 20. Two ways on:", KEEP + FINDS, f"- or treat everybody. {SMALL}"]),
     ("open", 0, (-0.01, 0, 0.01, 0), -0.02, [E + "the test does not say whether treating everybody pays: -60 to 20, estimate -20.", OPEN + "No estimate is above 0. Two ways on:",
                                              KEEP + FINDS, "- or treat nobody."]),
-    ("open", -1, (0.02, 0, 0.04, 1), -0.02, [E + "treating everybody loses: -30 to -10, estimate -20.", OPEN + LARGEST, STOP + FINDS, f"- or treat the top 50% by A. {SMALL}"]),
-    ("open", -1, (-0.01, 0, 0.01, 0), -0.02, [E + "treating everybody loses: -30 to -10, estimate -20.", OPEN + "No estimate is above 0. Two ways on:", STOP + FINDS, "- or treat nobody."]),
+    ("open", -1, (0.02, 0, 0.04, 1), -0.02, [E + "treating everybody loses: -30 to -10, estimate -20. Before you act on this, check that a 1 in 'w' means treated.", OPEN + LARGEST, STOP + FINDS, f"- or treat the top 50% by A. {SMALL}"]),
+    ("open", -1, (-0.01, 0, 0.01, 0), -0.02, [E + "treating everybody loses: -30 to -10, estimate -20. Before you act on this, check that a 1 in 'w' means treated.", OPEN + "No estimate is above 0. Two ways on:", STOP + FINDS, "- or treat nobody."]),
 ]
 
 
@@ -258,11 +274,11 @@ def test_the_answer_begins_with_what_to_check():
     result = out(TWO, {("A", 0.5): BEATS_NOBODY, ("A", 0.9): (0.06, 0, 0.01, 0)}, (0.05, 1)) | {"notes": ["7 rows repeat an earlier row"]}
     head, check, *verdicts = lines(result)
     assert check == "Check first: 7 rows repeat an earlier row." and [head, *verdicts] == lines(result | {"notes": []})
-    assert answer(result, "spend", doubt=True).splitlines() == [
+    assert answer(result, "spend", "w", doubt=True).splitlines() == [
         head, check, "Model, in doubt: A ranks people better than B (V3).", "Everybody, in doubt: treating everybody pays: 25 to 75, estimate 50.",
         "Share, in doubt: treat everybody. No share that is shown to pay has a larger estimate."]
     del result["top"]
-    assert answer(result, "spend", doubt=True).splitlines()[:2] == [check, "Model, in doubt: A ranks people better than B (V3)."]
+    assert answer(result, "spend", "w", doubt=True).splitlines()[:2] == [check, "Model, in doubt: A ranks people better than B (V3)."]
 
 
 def test_the_columns_of_two_values_come_last_with_the_smaller_share_first():
@@ -278,8 +294,8 @@ def test_the_columns_of_two_values_come_last_with_the_smaller_share_first():
 def test_an_answer_in_doubt_does_not_say_to_stop():
     """Whichever note puts the verdict that everybody loses in doubt (D056)."""
     result = out(TWO, {("A", 0.5): (0.01, 0, 0.06, 1)}, (-0.05, -1))
-    assert [answer(result, "spend", **notes).count(STOP) for notes in ({}, {"doubt": True}, {"hidden": True})] == [1, 0, 0]
-    assert all(f"\n{KEEP}" in answer(result, "spend", **{note: True}) for note in ("doubt", "hidden"))
+    assert [answer(result, "spend", "w", **notes).count(STOP) for notes in ({}, {"doubt": True}, {"hidden": True})] == [1, 0, 0]
+    assert all(f"\n{KEEP}" in answer(result, "spend", "w", **{note: True}) for note in ("doubt", "hidden"))
 
 
 def test_groups_are_not_people():

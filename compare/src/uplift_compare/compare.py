@@ -193,7 +193,10 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
     if not all(isinstance(m, str) for m in names):
         raise ValueError(f"model names must be strings; got {names!r}")
     if min(counts.values()) == 0 or len(set(counts.values())) > 1:
-        raise ValueError(f"every model needs the same number of score columns, at least one; got {counts}")
+        one, most = min(counts, key=counts.get), max(counts.values())
+        raise ValueError(f"every model needs the same number of score columns, at least one: {', '.join(f'{m} has {n}' for m, n in counts.items())}"
+                         + (f". If {one} has no training seeds, as a rule has none, give its column {most} times: --model {one}={','.join(map(str, columns[one] * most))}"
+                            if counts[one] == 1 else ""))
     if (mu0 is None) != (mu1 is None):
         raise ValueError("give both mu0 and mu1, or neither")
     if primary is not None and primary not in OWN:
@@ -290,7 +293,8 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
         raise ValueError(f"{where}treatment column {treatment!r} has {treated:,.0f} treated rows, and the probabilities in propensity column {propensity!r} "
                          f"add up to {expected:,.0f}, further apart than chance brings them{differing}. {swapped}"
                          f"Is {propensity!r} the probability of being treated, or that of being left out? {customers}Are all the people of the test "
-                         "in the file, treated or not? If everybody had the same probability, leave the propensity out. If it differed between "
+                         "in the file, treated or not? "
+                         + ("If the probability" if np.ptp(e) == 0 else "If everybody had the same probability, leave the propensity out. If it") + " differed between "
                          "weeks, campaigns or countries that were set before anybody was treated, name that column as the strata (--strata) instead")
     level = SHARE_LEVEL / len(names)
     for m in names if propensity is None else []:
@@ -308,10 +312,14 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
                              + ("that column" if strata is None else f"a column that joins it with {strata!r}")
                              + f" as the strata (--strata){differing}. "
                              + ("Such a column is the likeliest cause, unless the test made it, such as a visit. " if differing else "")
-                             + "If none of this holds, it can be chance, "
-                             f"which stops about 1 in {1 / SHARE_LEVEL:.0f} sound files: give the probability with which each row was treated"
-                             + (", such as 0.5 in every row, as the propensity (--propensity)" if e is None else " as the propensity (--propensity) and leave out the strata")
-                             + ", but only if each row was really drawn with it")
+                             + ("If none of this holds, the probability of being treated changes with the score in this file, by more than chance brings. Then give the "
+                                "probability with which each row was really drawn as the propensity (--propensity)" + (" and leave out the strata" if e is not None else "")
+                                + ". One probability for every row does not fit. Without the real ones and without the column by which people were split, this file "
+                                "cannot compare the models"
+                                if p < checks.LEVEL else
+                                f"If none of this holds, it can be chance, which stops about 1 in {1 / SHARE_LEVEL:.0f} sound files: give the probability with which each row was treated"
+                                + (", such as 0.5 in every row, as the propensity (--propensity)" if e is None else " as the propensity (--propensity) and leave out the strata")
+                                + ", but only if each row was really drawn with it"))
 
     k = counts[names[0]]
     reported = [v for v in own if primary in (None, v)]
@@ -414,5 +422,5 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
     out["notes"] = notes
     if two:
         out["columns of two values"] = {str(column): {str(v): x for v, x in share.items()} for column, share in two.items()}
-    out["answer"] = answer(out, outcome, bool(uneven), bool(hidden))
+    out["answer"] = answer(out, outcome, treatment, bool(uneven), bool(hidden), lambda m, share: placed[0][names.index(m)].cut(share))
     return out

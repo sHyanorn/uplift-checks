@@ -3,6 +3,7 @@
     python -I simulation/criteo.py fit criteo-research-uplift-v2.1.csv.gz PAIR ROWS.npz   # the file of ranking/src/uplift_ranking/data.py
     python -I simulation/criteo.py run ROWS.npz TRIALS.jsonl                         # appends the samples not yet in the file, logs to TRIALS.log
     python -I simulation/criteo.py time ROWS.npz TIME.json                           # the command on all rows: its seconds, its memory, its stops
+    python -I simulation/criteo.py made [DECIMALS] TIME.json   # the time and the memory on as many made-up rows, with scores of so many decimals or all
     python -I simulation/criteo.py summary ROWS.npz TRIALS.jsonl RECORD.json
 
 The rows are those of Criteo's test, with a visit as the outcome, that neither study here has in its test set. A tenth of them, by a hash of the
@@ -91,21 +92,33 @@ def trial(job):
     return {"says": kind} | ({"plan": [row["a"], row["share"]], **{k: row[k] for k in ("difference", "low", "high")}} if kind == "share" else {})
 
 
-def timed(out):
-    """Runs the command on all rows as a user would, without a word on the treatment and with one probability for every row, which stop it, and with the
-    treated share of each pair of deciles as the strata, as it differs with the scores. The last run is timed."""
+def made(decimals=None):
+    """As many rows as `fit` leaves, made up, with about their treated share and their visits. The scores differ in every row, or have `decimals`."""
+    rng, n = np.random.default_rng(SEED + 30_000), 7_045_770
+    x, first, second = rng.normal(size=(3, n))
+    w, scores = (rng.random(n) < 0.85).astype(int), {"T": x + first, "S": x + second}
+    y = (rng.random(n) < 0.042 * np.exp(0.5 * x - 0.125) * (1 + 0.1 * w)).astype(int)
+    return pd.DataFrame({"w": w, "y": y} | {m: s if decimals is None else s.round(decimals) for m, s in scores.items()})
+
+
+def timed(stops=True):
+    """Runs the command on all rows as a user would, with the treated share of each pair of deciles as the strata, as in Criteo's test it differs with
+    the scores. With `stops` it runs before without a word on the treatment and with one probability for every row, which stop it. The last run is timed."""
     with tempfile.TemporaryDirectory() as directory:
         path = Path(directory, "rows.csv")
         ROWS.assign(part=10 * deciles(ROWS["T"].to_numpy()) + deciles(ROWS["S"].to_numpy()), e=0.85).to_csv(path, index=False)
         words = [path, "--treatment", "w", "--outcome", "y", *(x for m in MODELS for x in ("--model", f"{m}={m}")), "--primary", "V3",
                  *(x for s in SHARES for x in ("--top", str(s))), "--cost", str(COST), "--replicates", str(REPLICATES)]
         command = lambda *more: subprocess.run([Path(sys.executable).with_name("uplift-compare"), *words, *more], capture_output=True, text=True, check=False)
-        stops = {name: command(*more).stderr.splitlines()[-1] for name, more in (("no option", []), ("0.85 in every row", ["--propensity", "e"]))}
+        stops = {name: command(*more).stderr.splitlines()[-1] for name, more in (("no option", []), ("0.85 in every row", ["--propensity", "e"])) if stops}
         start = time.perf_counter()
         done = command("--strata", "part")
         seconds = time.perf_counter() - start
-    result = {"made": runs.made(), "rows": len(ROWS), "replicates": REPLICATES, "seconds": round(seconds), "peak GB": round(resource.getrusage(
-        resource.RUSAGE_CHILDREN).ru_maxrss * 1024 / 1e9, 2), "said on standard error": done.stderr.splitlines(), "answer": done.stdout.split("Answer (")[1].splitlines()[1:], "stops": stops}
+    return {"made": runs.made(), "rows": len(ROWS), "different scores": {m: ROWS[m].nunique() for m in MODELS}, "replicates": REPLICATES, "seconds": round(seconds), "peak GB": round(resource.getrusage(
+        resource.RUSAGE_CHILDREN).ru_maxrss * 1024 / 1e9, 2), "said on standard error": done.stderr.splitlines(), "answer": done.stdout.split("Answer (")[1].splitlines()[1:]} | ({"stops": stops} if stops else {})
+
+
+def write(out, result):
     Path(out).write_text(json.dumps(result, indent=1) + "\n")
     print(json.dumps(result, indent=1))
 
@@ -124,17 +137,21 @@ def summary(path, out):
               "mean estimate": estimate, "mean on all rows": true, "estimate over that on all rows": estimate / true,
               "intervals that hold it": sum(r["low"] <= x <= r["high"] for r, x in zip(named, all_rows)),
               "on all rows": {f"{m} {s:g}": x for (m, s), x in value.items()}, "everybody on all rows": float(values[0, -1] - COST)}
-    Path(out).write_text(json.dumps(result, indent=1) + "\n")
-    print(json.dumps(result, indent=1))
+    write(out, result)
 
 
 if __name__ == "__main__":
     if sys.argv[1] == "fit":
         fit(*sys.argv[2:])
+    elif sys.argv[1] == "made":
+        ROWS = made(*map(int, sys.argv[2:-1]))  # each in a process of its own, whose children have one peak
+        write(sys.argv[-1], timed(stops=False))
     else:
         with np.load(sys.argv[2]) as saved:
             FIRST, TRAINED, ROWS = int(saved["seed"]), int(saved["trained"]), pd.DataFrame({name: saved[name] for name in ("w", "y", *MODELS)})
         if sys.argv[1] == "run":
             runs.run(sys.argv[3], trial, [(t,) for t in range(SAMPLES)])
+        elif sys.argv[1] == "time":
+            write(sys.argv[3], timed())
         else:
-            {"time": timed, "summary": summary}[sys.argv[1]](*sys.argv[3:])
+            summary(*sys.argv[3:])

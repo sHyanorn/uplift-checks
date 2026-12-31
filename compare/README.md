@@ -134,7 +134,7 @@ The answer also begins with `Check first` when some rows repeat others, and when
 - In 93 kinds of simulated tests each table that compares models was wrong in at most 6.7% of the tests.
 - When a few rows hold most of the outcome's total, the values describe those rows.
 - The command does not see a treated share that differs by less than 10 points, or over weeks that the file lacks.
-- At 1,000,000 rows, two models and five shares it takes about 9 minutes in one process, and at 7,045,770 rows with `--replicates 200` about 4 minutes and 2.6 GB of memory. Before you run several at once, set the environment variable `OPENBLAS_NUM_THREADS` to 1.
+- At 1,000,000 rows, two models and five shares it takes about 7 minutes in one process, and at 7,045,770 rows with `--replicates 200` about 4 minutes and 2.6 GB of memory. Before you run several at once, set the environment variable `OPENBLAS_NUM_THREADS` to 1.
 
 ## More
 

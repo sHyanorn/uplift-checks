@@ -299,7 +299,7 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
             raise ValueError(f"model {m}'s score falls in {len(shares)} deciles and the rows in {n_groups} resampling groups, "
                              "too few to test whether the treated share is the same in every decile, which needs at least "
                              "as many groups as deciles; every version assumes that each row had the same probability of "
-                             "treatment, so give each row's probability as the propensity column")
+                             "treatment, so give each row's probability as the propensity column, but only if each row was really drawn with it")
         if p < level:
             raise ValueError(f"the treated share differs between deciles of model {m}'s score (p = {p:.2g} < {level:.2g}): "
                              f"{', '.join(f'{x:.3f}' for x in shares)} from the highest scores to the lowest. "
@@ -311,7 +311,7 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
                              + "If none of this holds, it can be chance, "
                              f"which stops about 1 in {1 / SHARE_LEVEL:.0f} sound files: give the probability with which each row was treated"
                              + (", such as 0.5 in every row, as the propensity (--propensity)" if e is None else " as the propensity (--propensity) and leave out the strata")
-                             + (", but only if each row was really drawn with it" if differing else ""))
+                             + ", but only if each row was really drawn with it")
 
     k = counts[names[0]]
     reported = [v for v in own if primary in (None, v)]

@@ -4,9 +4,10 @@ that registers it.
     python simulation/flags.py run TRIALS.jsonl   # appends the trials not yet in the file, and logs to TRIALS.log
     python simulation/flags.py summary TRIALS.jsonl RECORD.json
 
-"even" and "sets the share", judged: files with a column of two values for each rate in RATES, the part of the rows that has a 1, and a week, a
-day and a country. In the first the treated share is one and the same, and no column may be named. In the second it is 20 points higher where
-the column `flag` has a 1, and that column alone must be. "few rows": the same where a 1 is so rare that the arithmetic cannot always see it.
+"even" and "sets the share", judged: files with a column of two values for each rate in RATES, the part of the rows that has a 1, one that is yes
+in 30% of the rows and empty in the others, and a week, a day and a country. In the first the treated share is one and the same, and no column
+may be named. In the second it is 20 points higher where the column `flag` has a 1 or, in the cells BLANK, a yes and no empty cell, and that column
+alone must be. "few rows": the same where a 1 is so rare that the arithmetic cannot always see it.
 
 "mail", not judged: how often the line comes in files that hold what the mail changed. A tenth of the people visit without it and `times` as many
 with it, and 6% of the visitors buy.
@@ -32,9 +33,10 @@ from uplift_compare import checks, compare
 
 SEED, REPLICATES, RIGHT = 460_000_000, 200, 0.99  # RIGHT: the part of the files of each kind in which `flag` alone must be named
 RATES, SMALL, LARGE = (0.005, 0.05, 0.3, 0.5), (3000, 20_000), (20_000, 100_000)  # the rates of a 1, and the least and the most rows
+BLANK = "30% yes, others empty"
 CELLS = [*(("even", "each row", rows, treated) for rows, shares in ((SMALL, (0.1, 0.5, 0.9)), (LARGE, (0.1, 0.5))) for treated in shares),
          ("even", "customers", SMALL, 0.5),
-         *(("sets the share", rate, rows, treated) for rate, rows in ((0.05, LARGE), (0.3, SMALL), (0.5, SMALL)) for treated in (0.3, 0.5)),
+         *(("sets the share", rate, rows, treated) for rate, rows in ((0.05, LARGE), (0.3, SMALL), (0.5, SMALL), (BLANK, SMALL)) for treated in (0.3, 0.5)),
          ("few rows", 0.05, SMALL, 0.5), ("few rows", 0.005, LARGE, 0.5),
          *(("mail", times, rows, treated) for treated in (0.1, 0.5) for rows in (5000, 20_000, 60_000) for times in (1, 1.25, 1.5, 1.75)),
          *(("verdicts", scores, outcome, 20_000) for scores in ("follows", "apart") for outcome in ("purchase", "amount"))]
@@ -53,11 +55,14 @@ def flags(cell, rng):
     n = int(rng.integers(*rows))
     customer = np.repeat(np.arange(n), np.minimum(rng.geometric(0.4, n), 9))[:n] if what == "customers" else np.arange(n)
     d = {f"rate {rate}": (rng.random(n) < rate).astype(int) for rate in RATES}
+    d["yes or empty"] = np.where(rng.random(n) < 0.3, "yes", None)
     d |= {"week": rng.integers(0, 4, n), "day": rng.integers(0, 90, n), "country": rng.choice(list("abcdefghij"), n, p=np.r_[0.4, 0.2, np.full(8, 0.05)])}
     e = np.full(n, treated)
     if kind != "even":
-        d["flag"] = (rng.random(n) < what).astype(int)
-        e = treated + 0.2 * (d["flag"] - what)
+        rate = 0.3 if what == BLANK else what
+        one = rng.random(n) < rate
+        d["flag"] = np.where(one, "yes", None) if what == BLANK else one.astype(int)
+        e = treated + 0.2 * (one - rate)
     return pd.DataFrame({name: x[customer] for name, x in d.items()}), (rng.random(n)[customer] < e[customer]).astype(int), customer
 
 

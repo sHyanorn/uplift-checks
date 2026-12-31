@@ -191,6 +191,20 @@ def test_columns_of_two_values_get_a_line_of_their_own_that_puts_nothing_in_doub
     assert [*run(data, strata="vip")["columns of two values"]] == ["visit"]
 
 
+def test_empty_cells_are_the_second_value_of_a_column_that_has_one():
+    """As many shops write a flag, which the strata take when the empty cells are filled. Beside two values they do not count."""
+    data = club()
+    share, some = data.groupby("vip")["w"].mean(), np.arange(8000) % 4 > 0
+    flag = data.assign(vip=data["vip"].map({0: None, 1: "yes"})).drop(columns="visit")
+    out = run(flag)
+    assert out["columns of two values"] == {"vip": pytest.approx({"": share[0], "yes": share[1]})}
+    assert f"of 'vip' ({100 * share[0]:.0f}% where empty, {100 * share[1]:.0f}% at yes). " in out["answer"] and "Write a value into the empty cells first" in out["answer"]
+    assert "columns of two values" not in run(flag.fillna({"vip": "no"}), strata="vip")
+    assert {*run(data.assign(vip=data["vip"].where(some)))["columns of two values"]["vip"]} == {"0.0", "1.0"}
+    with pytest.raises(ValueError, match=r"column 'vip', from 4\d% \(empty\) to 6\d% \(yes\)"):
+        run(flag.assign(a=flag["a"] + flag["vip"].notna()))
+
+
 def test_a_column_of_two_values_is_held_against_the_given_probabilities():
     data = club()
     named = lambda e: [*run(data.assign(e=e), propensity="e").get("columns of two values", {})]
@@ -198,13 +212,13 @@ def test_a_column_of_two_values_is_held_against_the_given_probabilities():
 
 
 def test_the_call_that_stops_names_the_columns_of_two_values_before_it_asks_for_a_probability():
-    """D058: whether the share follows a score or lies apart from the probabilities. A stop without such a column keeps its words."""
+    """D058: whether the share follows a score or lies apart from the probabilities. A stop without such a column speaks of none."""
     data = club(follows=1)
     with pytest.raises(ValueError, match=r"model A's score .*\(--strata\); the treated share differs between the values of column 'vip', from 4\d% \(0\) to 6\d% \(1\); "
                                          r".*column 'visit', .*\. Such a column is the likeliest cause, unless the test made it, such as a visit\. If none of this "
                                          r"holds, .*\(--propensity\), but only if each row was really drawn with it$"):
         run(data)
-    with pytest.raises(ValueError, match=r"such as 0\.5 in every row, as the propensity \(--propensity\)$"):
+    with pytest.raises(ValueError, match=r"as the strata \(--strata\)\. If none of this holds, .* as the propensity \(--propensity\), but only if each row was really drawn with it$"):
         run(data[["w", "y", "a", "b"]])
     with pytest.raises(ValueError, match=r"further apart than chance brings them; .* column 'vip'"):
         run(club(follows=5).assign(e=0.5), propensity="e")
@@ -275,7 +289,7 @@ def test_a_score_that_follows_the_week_stops_the_call_and_the_strata_let_it_run(
                                          r"the treated share differs between the values of column 'week', from .*about 1 in 200 sound files: .*\(--propensity\), but only if each row was really drawn with it$"):
         run(data)
     run(data, strata="week")
-    with pytest.raises(ValueError, match=r"Then name a column that joins it with 'week' as the strata .* \(--propensity\) and leave out the strata$"):  # within the weeks the share follows the score too
+    with pytest.raises(ValueError, match=r"Then name a column that joins it with 'week' as the strata .* \(--propensity\) and leave out the strata, but only if each row was really drawn with it$"):  # within the weeks the share follows the score too
         run(data.assign(w=(data["a"] > 3 * data["week"]).astype(int)), strata="week")
 
 

@@ -435,8 +435,8 @@ def test_the_check_of_the_line_on_two_values_has_the_files_and_the_rule_of_d057(
     for kind, rate, _, treated in module.CELLS:
         if kind == "sets the share":
             d, w, _ = module.flags((kind, rate, module.LARGE, treated), np.random.default_rng(0))
-            share = np.bincount(d["flag"], w) / np.bincount(d["flag"])
-            assert w.mean() == pytest.approx(treated, abs=0.01) and share[1] - share[0] == pytest.approx(0.2, abs=0.03) and d["flag"].mean() == pytest.approx(rate, abs=0.01)
+            one, rate = d["flag"].isin([1, "yes"]).to_numpy(), 0.3 if rate == module.BLANK else rate
+            assert w.mean() == pytest.approx(treated, abs=0.01) and w[one].mean() - w[~one].mean() == pytest.approx(0.2, abs=0.03) and one.mean() == pytest.approx(rate, abs=0.01)
     d = module.shop(("verdicts", "apart", "purchase", 400_000), np.random.default_rng(0))
     share, bought = d.groupby("vip")["w"].mean(), d.groupby(["vip", "w"])["y"].mean().unstack()
     assert [*share] == pytest.approx([0.45, 0.65], abs=0.005) and d["vip"].mean() == pytest.approx(0.3)

@@ -25,7 +25,7 @@ The top 10%, 30%, 70% and 90% by A pay too, and no row says which share is best.
 - Plan with the interval. The named share has the largest estimate, so that estimate is too high on average. In simulated tests of 20,000 people it was 7% to 32% above the true gain for visits, and 2.3 to 3.0 times it for revenue. In samples of one real test it was 32% above what the same shares gave on all 7,045,770 people, for visits ([check](https://github.com/sHyanorn/uplift-checks/blob/main/compare/docs/reference.md#checks)).
 - When the test does not tell two things apart, it does not show that they are equal.
 
-Every number in the answer stands in the tables above it, which begin with
+The tables above the answer hold its numbers and begin with
 
 ```
 ...
@@ -65,7 +65,7 @@ A small test often gives no answer. With a treatment that works and 20,000 peopl
 
 ## How large the next test must be
 
-Add `--size 100000`. Each row then gets `MDD_sim at 100,000`, the difference that 80% of tests of 100,000 people with the same treated share find. Raise the size until this is no larger than the smallest difference worth acting on. To find half the difference you need four times the people.
+Add `--size 100000`. Each row then gets `MDD_sim at 100,000`, the difference that 80% of tests of 100,000 people with the same treated share find. Raise the size until this is no larger than the smallest difference worth acting on.
 
 Take more people for a revenue: simulated tests planned for 80% found the difference in 66% and 75% of the cases, and in 75% to 87% with visits ([check](https://github.com/sHyanorn/uplift-checks/blob/main/compare/docs/reference.md#checks)).
 
@@ -134,7 +134,7 @@ The answer also begins with `Check first` when some rows repeat others, and when
 - In 93 kinds of simulated tests each table that compares models was wrong in at most 6.7% of the tests.
 - When a few rows hold most of the outcome's total, the values describe those rows.
 - The command does not see a treated share that differs by less than 10 points, or over weeks that the file lacks. If you know of one, name `--strata` or `--propensity`.
-- At 1,000,000 rows, two models and five shares it takes about 9 minutes in one process. Before you run several at once, set the environment variable `OPENBLAS_NUM_THREADS` to 1.
+- At 1,000,000 rows, two models and five shares it takes about 9 minutes in one process, and at 7,045,770 rows with `--replicates 200` about 4 minutes and 2.6 GB of memory. Before you run several at once, set the environment variable `OPENBLAS_NUM_THREADS` to 1.
 
 ## More
 

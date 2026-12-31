@@ -32,7 +32,7 @@ Notable changes to `uplift-compare`, in the form of [Keep a Changelog](https://k
   - The line that treating everybody loses asks to check that a 1 in the treatment column means treated.
   - A named share that ends among people with the same score, 1% of all or more, says how many they are and how many of them to treat.
   - The message on models with unequal numbers of score columns gives each number, and how to name a rule beside models with several seeds.
-  - An answer on more than 20,000 people says that no test as large was simulated.
+  - Where no share is shown to pay in a test of more than 20,000 people, the answer says that what the largest estimate earns was not simulated for a test as large.
 - **Large files run faster.** The new draws of the treatments summed whole columns again for every 2,048 rows, which took most of the time in a file of several million rows. They now do it once. No number changes (D060).
 - The README says how high the estimate of a named share ran on a real test beside the simulated ones (D059).
 - An answer that calls its verdicts in doubt no longer says to stop treating everybody where that seems to lose. It says to keep what you do now and run a larger test. This also holds for the note on a treated share that differs between weeks or countries (D056).

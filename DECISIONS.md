@@ -1202,12 +1202,12 @@ Decisions about the code outside the registration. Changes to the registered stu
   - The line that treating everybody loses asks to check that a 1 in the treatment column means treated. It puts nothing in doubt.
   - A named share whose cut falls among people with the same score says how many they are and how many of them to treat, drawn by lot, if they are 1% of all people or more. The value of a share has always counted the block at its cut in proportion, which is the mean over such draws.
   - The message on models with unequal numbers of score columns gives the number of each, and how a rule with one column is named beside models with several seeds.
-  - An answer on more than 20,000 people, the largest simulated tests, says that none as large was simulated.
+  - Where no share is shown to pay in a test of more than 20,000 people, the largest of the tests of D031 and D042, the answer says that what the largest estimate earns was not simulated for a test as large.
   - The README says to give a known probability always, as the command then also finds that rows are missing.
   - The sums over whole columns that each block of 2,048 rows needs are taken once for a table, where each block had taken them again.
 - Rationale:
-  - With 7,000,000 rows of Criteo's test the first message said to give 0.85 in every row, and the second then said to leave the propensity out.
+  - On all rows of a file from Criteo's test the first message said to give 0.85 in every row, and the second then said to leave the propensity out. `criteo-time.json` holds both messages as they are now, on the rows of D059.
   - With half of the people treated and the treatment the wrong way round, nothing in the file differs from a treatment that does harm.
   - A rule of few values, such as months since the last order, has thousands of people at one score, and "the top 90%" does not say whom of them to treat. Tree models give a few people the same score, for whom this does not matter, so a small block goes unsaid.
-  - The time of the draws grew with the square of the number of rows.
+  - The time of the draws grew with the square of the number of rows. The reader's run on 7,000,000 rows took many times what the line on standard error said. On the 7,045,770 rows of D059 the command now takes 241 seconds, and that line says 107 for the half-samples and that the draws can take as long or longer (`compare/simulation/0.6.0/criteo-time.json`).
 - Alternatives: a line on the wrong way round whatever the verdict, which nobody would read after the second run; the tied people as a field of the JSON, which would change the output of many files for one sentence; no price at all above 20,000 people, though the numbers of a smaller test err on the safe side.

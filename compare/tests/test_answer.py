@@ -265,6 +265,16 @@ def test_the_answer_begins_with_what_to_check():
     assert answer(result, "spend", doubt=True).splitlines()[:2] == [check, "Model, in doubt: A ranks people better than B (V3)."]
 
 
+def test_the_columns_of_two_values_come_last_with_the_smaller_share_first():
+    """Below the verdicts, whichever value came first in the file, and also where no share is named (D057)."""
+    result = out(TWO, {("A", 0.5): BEATS_NOBODY}, (0.05, 1))
+    found = {"columns of two values": {"vip": {"1": 0.649, "0": 0.451}, "app": {"no": 0.4, "yes": 0.6}, "new": {"0": 0.3, "1": 0.5}}}
+    for of in (result, {k: v for k, v in result.items() if k != "top"}):
+        *before, last = lines(of | found)
+        assert before == lines(of)
+        assert last.startswith("Also: the treated share differs between the two values of 'vip' (45% at 0, 65% at 1), 'app' (40% at no, 60% at yes) and 'new' (")
+
+
 def test_an_answer_in_doubt_does_not_say_to_stop():
     """Whichever note puts the verdict that everybody loses in doubt (D056)."""
     result = out(TWO, {("A", 0.5): (0.01, 0, 0.06, 1)}, (-0.05, -1))

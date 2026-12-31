@@ -427,6 +427,25 @@ def test_the_third_check_of_the_note_draws_new_files_and_has_the_threshold_of_th
     assert not module.failed(cell("even", 0, 0))
 
 
+def test_the_check_of_the_line_on_two_values_has_the_files_and_the_rule_of_d057(monkeypatch):
+    """A 1 that sets the share comes with 20 points more treated people, and the share of all is the one of the cell. In the made-up tests the mail does
+    nothing for spending while more people are treated in the club. No name is allowed where nothing sets the share, and 99% is asked of each kind."""
+    module = script("flags", monkeypatch)
+    monkeypatch.setattr(module, "LARGE", (90_000, 100_000))
+    for kind, rate, _, treated in module.CELLS:
+        if kind == "sets the share":
+            d, w, _ = module.flags((kind, rate, module.LARGE, treated), np.random.default_rng(0))
+            share = np.bincount(d["flag"], w) / np.bincount(d["flag"])
+            assert w.mean() == pytest.approx(treated, abs=0.01) and share[1] - share[0] == pytest.approx(0.2, abs=0.03) and d["flag"].mean() == pytest.approx(rate, abs=0.01)
+    d = module.shop(("verdicts", "apart", "purchase", 400_000), np.random.default_rng(0))
+    share, bought = d.groupby("vip")["w"].mean(), d.groupby(["vip", "w"])["y"].mean().unstack()
+    assert [*share] == pytest.approx([0.45, 0.65], abs=0.005) and d["vip"].mean() == pytest.approx(0.3)
+    assert bought[1].to_numpy() == pytest.approx(bought[0].to_numpy(), abs=0.003) and bought[0][1] > 1.5 * bought[0][0]
+    cell = lambda kind, named, alone=0: {"kind": kind, "any named": named, "named alone": alone, "trials": 2000}
+    assert [module.failed(cell("sets the share", 2000, alone)) for alone in (1979, 1980)] == [True, False]
+    assert [module.failed(cell(kind, 1)) for kind in ("even", "few rows", "mail", "verdicts")] == [True, False, False, False] and not module.failed(cell("even", 0))
+
+
 def test_the_harm_has_the_true_values_that_its_tests_show(monkeypatch):
     """On 200,000 rows each share and everybody lies within 5 standard errors of its true difference from nobody, and all lose more than the cost."""
     module = sizes(monkeypatch)

@@ -180,7 +180,8 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
     difference that no outcome decides or whose standard error is 0 is `few`: it gets no verdict and no interval, and its family a
     `note`. Those from nobody and everybody have wider standard errors where few people decide them, and draws in which a treatment earns `cost` (D049). `strata`: optional column of the parts of the test, such as
     the week or the country, that each had a treated share of its own, which then is the probability of treatment of its rows (D034).
-    The output's `answer` says in words what the rows say (D031), and its `notes` what in the data can make them wrong. compare() stops when
+    The output's `answer` says in words what the rows say (D031), and its `notes` what in the data can make them wrong; `columns of two values`
+    names those between whose values the treated share differs, which the test itself may have made (D057). compare() stops when
     rows with the same scores were treated alike, as those of one customer are, and `group` is not given (D033).
     """
     names = list(models)
@@ -266,7 +267,8 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
                          "leave out the group")
     chance = np.full(len(w), w.mean()) if e is None else e
     named = {treatment, outcome, mu0, mu1, group, propensity, strata, *(c for cs in columns.values() for c in cs)}
-    uneven = checks.drifts(data, named, w, chance, groups)
+    uneven, two = checks.drifts(data, named, w, chance, groups), checks.uneven(data, named, w, chance, groups, checks.TWO)
+    differing = "".join(f"; {text}" for text in [*uneven, *checks.words(two)])
     it = "it" if strata is None else f"it and column {strata!r}, joined into one column,"
     notes = [f"{text}. Was this column set before anybody was treated? Then the verdicts can be wrong: run again with {it} as the strata (--strata). "
              "If it was filled in later, as the number of orders is, do not name it, and ignore this line" for text in uneven]
@@ -286,7 +288,7 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
     if cuts and (found := checks.unlike(w, e, groups, cuts)):
         where, treated, expected = found
         raise ValueError(f"{where}treatment column {treatment!r} has {treated:,.0f} treated rows, and the probabilities in propensity column {propensity!r} "
-                         f"add up to {expected:,.0f}, further apart than chance brings them{''.join(f'; {text}' for text in uneven)}. {swapped}"
+                         f"add up to {expected:,.0f}, further apart than chance brings them{differing}. {swapped}"
                          f"Is {propensity!r} the probability of being treated, or that of being left out? {customers}Are all the people of the test "
                          "in the file, treated or not? If everybody had the same probability, leave the propensity out. If it differed between "
                          "weeks, campaigns or countries that were set before anybody was treated, name that column as the strata (--strata) instead")
@@ -304,9 +306,12 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
                              + swapped + customers
                              + "Did the share differ between weeks, campaigns or countries that were set before anybody was treated? Then name "
                              + ("that column" if strata is None else f"a column that joins it with {strata!r}")
-                             + f" as the strata (--strata){''.join(f'; {text}' for text in uneven)}. If none of this holds, it can be chance, "
+                             + f" as the strata (--strata){differing}. "
+                             + ("Such a column is the likeliest cause, unless the test made it, such as a visit. " if differing else "")
+                             + "If none of this holds, it can be chance, "
                              f"which stops about 1 in {1 / SHARE_LEVEL:.0f} sound files: give the probability with which each row was treated"
-                             + (", such as 0.5 in every row, as the propensity (--propensity)" if e is None else " as the propensity (--propensity) and leave out the strata"))
+                             + (", such as 0.5 in every row, as the propensity (--propensity)" if e is None else " as the propensity (--propensity) and leave out the strata")
+                             + (", but only if each row was really drawn with it" if differing else ""))
 
     k = counts[names[0]]
     reported = [v for v in own if primary in (None, v)]
@@ -407,5 +412,7 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
         out["top"]["against"] = family(by_seed[0, cut:], by_seed[:, cut:], *tables[1], [
             {"a": m, "b": b, "share": share} for m in names for b in REFERENCES for share in top] + [{"a": "everybody", "b": "nobody", "share": 1.0}])
     out["notes"] = notes
+    if two:
+        out["columns of two values"] = {str(column): {str(v): x for v, x in share.items()} for column, share in two.items()}
     out["answer"] = answer(out, outcome, bool(uneven), bool(hidden))
     return out

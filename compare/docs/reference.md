@@ -236,9 +236,10 @@ B - C  a > b  a > b  a > b  a > b  a > b
 
 Model: the test does not tell A and B apart (V3), and C ranks people worse. Between A and B this test finds a difference of 0.169 in about 80% of cases, and in fewer when a few customers make most of the amount.
 How many to treat: name shares with --top and the cost of treating a person with --cost.
+Also: the treated share differs between the two values of 'y' (46% at 0, 57% at 1). Was one set before anybody was treated, such as VIP or new customer? Then the verdicts can be wrong: run again with it as the strata (--strata), joined into one column with any other such one. Did the test make it, such as a visit or a purchase? Then ignore it.
 ```
 
-The values are in units of the outcome. Under V3, A scores 0.38 above C, with the interval [0.19, 0.57], and is not separated from B.
+The values are in units of the outcome. Under V3, A scores 0.38 above C, with the interval [0.19, 0.57], and is not separated from B. The last line names the purchases, which the treatment changed, so it is to be ignored ([The checks of the rows](#the-checks-of-the-rows)).
 
 ## Worker processes
 

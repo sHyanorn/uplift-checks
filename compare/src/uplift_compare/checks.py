@@ -1,6 +1,6 @@
 """Checks of a file's rows before its models are compared: rows that belong to one customer, rows that repeat others, a treated share that
 differs between the parts of the test, probabilities that do not belong to the treatments, and largest customers of whom none was treated
-(DECISIONS.md D033, D036, D040 and D056)."""
+(DECISIONS.md D033, D036, D040, D056 and D057)."""
 
 import numpy as np
 import pandas as pd
@@ -12,6 +12,7 @@ LEVEL = 1e-6  # the chance at which a check speaks although the rows are as they
 CUSTOMERS = 0.1  # the part of the rows that have another row's scores from which on the call stops
 DRIFT = 0.1  # the smallest range of treated shares between the values of a column that is named
 VALUES, ROWS = range(3, 101), 100  # how many values a column of parts has, and the rows of a value from which on its share counts
+TWO = range(2, 3)  # the number of values of a column that the test itself often made, such as a visit
 UNLIKE = 0.1  # how far the treated rows are from the sum of their probabilities, as a part of the smaller arm's sum, when the call stops
 EXPECTED = 5  # the treated and the control people expected in a part from which on its share counts
 LARGEST = 10  # the people who bring half of the total from which on it is not said that none of them was treated
@@ -81,12 +82,13 @@ def unlike(w, e, groups, cuts):
     return None
 
 
-def drifts(data, named, w, e, groups):
-    """In words, each column outside `named` between whose values the treated share, less the rows' probabilities `e`, differs by more than
-    chance and by at least DRIFT. The variance of a part's treated rows is the one that `e` gives, as in the chi-squared test of a table
-    of counts, a customer treated as a whole being one draw. A part of few rows, or in which `e` gives fewer than EXPECTED treated or
-    control people, is left out, and so is a column that only tells the treated rows from the others, such as the name of the group."""
-    found, whole = [], (alike(w, groups) & alike(e, groups))[groups]
+def uneven(data, named, w, e, groups, many):
+    """Each column outside `named` with as many values as `many` holds, between which the treated share, less the rows' probabilities `e`, differs
+    by more than chance and by at least DRIFT, with the treated share of each value that counts. The variance of a part's treated rows is the
+    one that `e` gives, as in the chi-squared test of a table of counts, a customer treated as a whole being one draw. A part of few rows, or in
+    which `e` gives fewer than EXPECTED treated or control people, is left out, and so is a column that only tells the treated rows from the
+    others, such as the name of the group."""
+    found, whole = {}, (alike(w, groups) & alike(e, groups))[groups]
     for column in data.columns:
         if column in named:
             continue
@@ -94,7 +96,7 @@ def drifts(data, named, w, e, groups):
             code, values = pd.factorize(data[column])
         except TypeError:
             continue
-        if len(values) not in VALUES:
+        if len(values) not in many:
             continue
         inside, k = code >= 0, len(values)
         total = lambda x, part=code[inside], k=k: np.bincount(part, x, k)
@@ -111,10 +113,22 @@ def drifts(data, named, w, e, groups):
             continue
         x, count = ((treated - expected)[of] ** 2 / total(rows**2 * p * (1 - p), part)[of]).sum(), int(np.isin(part, of).sum())
         if count > len(of) and f_tail(x / (len(of) - 1), len(of) - 1, count - len(of)) < LEVEL:
-            low, high = of[np.argmin(share[of])], of[np.argmax(share[of])]
-            found.append(f"the treated share differs between the values of column {column!r}, from {100 * share[low]:.0f}% ({values[low]}) to "
-                         f"{100 * share[high]:.0f}% ({values[high]})")
+            found[column] = {values[i]: float(share[i]) for i in of}
     return found
+
+
+def words(found):
+    """Each column that uneven() found, with its smallest and its largest treated share."""
+    said = []
+    for column, share in found.items():
+        low, high = min(share, key=share.get), max(share, key=share.get)
+        said.append(f"the treated share differs between the values of column {column!r}, from {100 * share[low]:.0f}% ({low}) to {100 * share[high]:.0f}% ({high})")
+    return said
+
+
+def drifts(data, named, w, e, groups):
+    """In words, the columns of parts, such as the week, between whose values the treated share differs."""
+    return words(uneven(data, named, w, e, groups, VALUES))
 
 
 def untreated(y, w, groups):

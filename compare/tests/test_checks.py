@@ -1,4 +1,4 @@
-"""The checks of a file's rows (DECISIONS.md D033 and D036) and the treated share of each part of a test (D034)."""
+"""The checks of a file's rows (DECISIONS.md D033, D036, D057 and D058) and the treated share of each part of a test (D034)."""
 
 import numpy as np
 import pandas as pd
@@ -166,6 +166,50 @@ def test_a_column_that_the_treatment_changed_is_not_sent_to_the_strata():
     assert everybody(run(data, top=[0.5], cost=1, strata="orders"))["separated"] == -1
 
 
+def club(follows=0.0, seed=0):
+    """8,000 people of whom 30% are in a club. Of these 65% are treated and of the others 45%, and they buy more often. The treatment raises visits
+    and purchases. Score a is larger by `follows` in the club."""
+    r = np.random.default_rng(seed)
+    vip = (r.random(8000) < 0.3).astype(int)
+    w = (r.random(8000) < 0.45 + 0.2 * vip).astype(int)
+    draw = lambda rate: (r.random(8000) < rate * (1 + vip) * (1 + w)).astype(int)
+    return pd.DataFrame({"w": w, "y": draw(0.05), "a": r.normal(size=8000) + follows * vip, "b": r.normal(size=8000), "vip": vip, "visit": draw(0.1),
+                         "sample": r.integers(0, 2, 8000)})
+
+
+def test_columns_of_two_values_get_a_line_of_their_own_that_puts_nothing_in_doubt():
+    data = club()
+    out = run(data, top=[0.5])
+    shares = {name: data.groupby(name)["w"].mean() for name in ("vip", "visit")}
+    assert out["notes"] == [] and out["columns of two values"] == {name: pytest.approx({"0": x[0], "1": x[1]}) for name, x in shares.items()}
+    *verdicts, line = out["answer"].splitlines()
+    at = lambda x: f"({100 * x[0]:.0f}% at 0, {100 * x[1]:.0f}% at 1)"
+    assert line.startswith(f"Also: the treated share differs between the two values of 'vip' {at(shares['vip'])} and 'visit' {at(shares['visit'])}. ")
+    assert "in doubt" not in out["answer"] and not any(text.startswith("Check first") for text in verdicts)
+    without = run(data.drop(columns=["vip", "visit"]), top=[0.5])
+    assert {k: v for k, v in out.items() if k != "columns of two values"} == without | {"answer": f"{without['answer']}\n{line}"}
+    assert [*run(data, strata="vip")["columns of two values"]] == ["visit"]
+
+
+def test_a_column_of_two_values_is_held_against_the_given_probabilities():
+    data = club()
+    named = lambda e: [*run(data.assign(e=e), propensity="e").get("columns of two values", {})]
+    assert "vip" in named(0.5) and "vip" not in named(0.45 + 0.2 * data["vip"])
+
+
+def test_the_call_that_stops_names_the_columns_of_two_values_before_it_asks_for_a_probability():
+    """D058: whether the share follows a score or lies apart from the probabilities. A stop without such a column keeps its words."""
+    data = club(follows=1)
+    with pytest.raises(ValueError, match=r"model A's score .*\(--strata\); the treated share differs between the values of column 'vip', from 4\d% \(0\) to 6\d% \(1\); "
+                                         r".*column 'visit', .*\. Such a column is the likeliest cause, unless the test made it, such as a visit\. If none of this "
+                                         r"holds, .*\(--propensity\), but only if each row was really drawn with it$"):
+        run(data)
+    with pytest.raises(ValueError, match=r"such as 0\.5 in every row, as the propensity \(--propensity\)$"):
+        run(data[["w", "y", "a", "b"]])
+    with pytest.raises(ValueError, match=r"further apart than chance brings them; .* column 'vip'"):
+        run(club(follows=5).assign(e=0.5), propensity="e")
+
+
 def test_two_columns_that_set_the_share_are_to_be_joined():
     data = weeks(DRIFT)
     r = np.random.default_rng(5)
@@ -190,7 +234,8 @@ def test_a_column_that_does_not_set_the_share_gives_no_note():
     r = np.random.default_rng(1)
     data = data.assign(group=np.where(data["w"] == 1, r.choice(["mail A", "mail B"], len(data)), "none"), bought=data["y"],
                        small=np.where(data.index < 150, data["w"] + 5, 0), country=r.choice(list("abc"), len(data)), row=np.arange(len(data)))
-    assert run(data)["notes"] == []
+    out = run(data)
+    assert out["notes"] == [] and "columns of two values" not in out
     slight = weeks((0.46, 0.49, 0.51, 0.54), rows=20_000)
     assert run(slight)["notes"] == []  # 8 points
 
@@ -227,7 +272,7 @@ def test_a_score_that_follows_the_week_stops_the_call_and_the_strata_let_it_run(
     data = weeks(DRIFT)
     data["a"] += 3 * data["week"]
     with pytest.raises(ValueError, match=r"model A's score .*Does one customer have several rows\?.*Did the share differ between weeks, .*\(--strata\); "
-                                         r"the treated share differs between the values of column 'week', from .*about 1 in 200 sound files: .*\(--propensity\)$"):
+                                         r"the treated share differs between the values of column 'week', from .*about 1 in 200 sound files: .*\(--propensity\), but only if each row was really drawn with it$"):
         run(data)
     run(data, strata="week")
     with pytest.raises(ValueError, match=r"Then name a column that joins it with 'week' as the strata .* \(--propensity\) and leave out the strata$"):  # within the weeks the share follows the score too

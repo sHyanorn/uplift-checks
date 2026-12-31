@@ -168,13 +168,23 @@ def shares(out, unsure):
     return [f"Share: no share is shown to pay. {largest}. Two ways on:", next_test(out, row, unsure), f"- or treat {treat}"]
 
 
+def two_values(out):
+    """A line on the columns of two values between which the treated share differs. It puts no verdict in doubt, as the test makes many of these
+    columns (DECISIONS.md D057)."""
+    found = [f"{column!r} ({', '.join(f'{100 * share[v]:.0f}% at {v}' for v in sorted(share, key=share.get))})"
+             for column, share in out.get("columns of two values", {}).items()]
+    return [f"Also: the treated share differs between the two values of {listed(found)}. Was one set before anybody was treated, such as VIP or new customer? "
+            + "Then the verdicts can be wrong: run again with it as the strata (--strata), joined into one column with any other such one. Did the test make it, "
+            + "such as a visit or a purchase? Then ignore it."] if found else []
+
+
 def answer(out, outcome, doubt=False, hidden=False):
     """`doubt`: whether a note says that the treated share differs, so that each verdict is said to be in doubt (DECISIONS.md D038). `hidden`: whether one
     says that none of the largest customers was treated, which puts those on everybody and on a share in doubt (D056)."""
     lines, unsure = "Model|Everybody|Share" if doubt else "Everybody|Share", doubt or hidden
     check, sure = [f"Check first: {text}." for text in out["notes"]], lambda line: re.sub(f"^({lines}):", r"\1, in doubt:", line) if unsure else line
     if "top" not in out:
-        return "\n".join([*check, sure(model_line(out)), "How many to treat: name shares with --top and the cost of treating a person with --cost."])
+        return "\n".join([*check, sure(model_line(out)), "How many to treat: name shares with --top and the cost of treating a person with --cost.", *two_values(out)])
     head = (f"Answer (gains per {PER:,} {'people' if out['groups'] == out['rows'] else 'rows'}, treated or not, in units of {outcome}, less the cost "
             "of treating; 95% intervals)")
-    return "\n".join([head, *check, *map(sure, [model_line(out), everybody_line(out), *shares(out, unsure)])])
+    return "\n".join([head, *check, *map(sure, [model_line(out), everybody_line(out), *shares(out, unsure)]), *two_values(out)])

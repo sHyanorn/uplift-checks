@@ -101,12 +101,14 @@ def _outcome(data, name):
     return x, {"row": i, "value": float(x[i])}
 
 
+def _exact(x):
+    """A number as `:g` writes it when that is exact, such as 2 for 2.0, and in full otherwise."""
+    return f"{x:g}" if float(f"{x:g}") == x else repr(float(x))
+
+
 def _first_other(first, index):
-    """In words, the value of a real-valued outcome's first value other than 0 and 1, as `:g` writes it when that is exact, such as 2
-    for 2.0, and in full otherwise, and the label of its row."""
-    x = first["value"]
-    value = f"{x:g}" if float(f"{x:g}") == x else repr(x)
-    return f"the first is {value} in row {index[first['row']]}"
+    """In words, the value of a real-valued outcome's first value other than 0 and 1, and the label of its row."""
+    return f"the first is {_exact(first['value'])} in row {index[first['row']]}"
 
 
 def _strata(data, name, w):
@@ -422,5 +424,11 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
     out["notes"] = notes
     if two:
         out["columns of two values"] = {str(column): {str(v): x for v, x in share.items()} for column, share in two.items()}
-    out["answer"] = answer(out, outcome, treatment, bool(uneven), bool(hidden), lambda m, share: placed[0][names.index(m)].cut(share))
+
+    def cut(m, share):
+        """How many people have the same score at the cut of a model's top share, how many of these are treated, and the score."""
+        tied, treat = placed[0][names.index(m)].cut(share)
+        return len(tied), treat, _exact(scores[m][0][tied[0]]) if len(tied) else None
+
+    out["answer"] = answer(out, outcome, treatment, bool(uneven), bool(hidden), cut)
     return out

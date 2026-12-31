@@ -1,12 +1,12 @@
 """How far the estimate of the share that the answer names lies above what the same share comes to on all rows of a real test (DECISIONS.md D059).
 
-    python -I simulation/criteo.py fit criteo-research-uplift-v2.1.csv.gz ROWS.npz   # the file of ranking/src/uplift_ranking/data.py
+    python -I simulation/criteo.py fit criteo-research-uplift-v2.1.csv.gz PAIR ROWS.npz   # the file of ranking/src/uplift_ranking/data.py
     python -I simulation/criteo.py run ROWS.npz TRIALS.jsonl                         # appends the samples not yet in the file, logs to TRIALS.log
     python -I simulation/criteo.py time ROWS.npz TIME.json                           # the command on all rows: its seconds, its memory, its stops
     python -I simulation/criteo.py summary ROWS.npz TRIALS.jsonl RECORD.json
 
-The rows are those of Criteo's test, with a visit as the outcome, that neither study here has in its test set. A T-learner and an S-learner are
-trained on a tenth of them, by a hash of the features, and score the others. Each sample holds PEOPLE of these, and treating a person costs COST
+The rows are those of Criteo's test, with a visit as the outcome, that neither study here has in its test set. A tenth of them, by a hash of the
+features, are for training, and the others get the scores. Each of the PAIRS is a T-learner and an S-learner. Each sample holds PEOPLE of these, and treating a person costs COST
 visits. The value of a share on all rows is an estimate too, by the same formula as in a sample. The data are licensed under CC BY-NC-SA 4.0
 and stay outside the repository, as do ROWS.npz and what is made from it but for the numbers of the records.
 """
@@ -34,6 +34,8 @@ from uplift_compare.resample import deciles
 SEED, SAMPLES, PEOPLE, REPLICATES = 470_000_000, 200, 20_000, 200
 MODELS, SHARES, COST = ("T", "S"), (0.1, 0.3, 0.5, 0.7, 0.9), 0.005
 FEATURES, TRAIN = [f"f{j}" for j in range(12)], 0.1
+# the classifier of both learners, the part of all rows that it is trained on, and the first seed of the samples
+PAIRS = {"boosting": ("boosting", TRAIN, SEED), "boosting, a hundredth": ("boosting", TRAIN / 10, SEED + 10_000), "logistic": ("logistic", TRAIN, SEED + 20_000)}
 ROLES, KEPT = {roles.TEST: 4_195_534, roles.VALIDATION: 1_398_844, roles.TRAINING: 8_385_214}, json.loads((HERE.parents[1] / "efin/records/counts.json").read_text())["n"]
 
 
@@ -55,23 +57,29 @@ def unread(frame):
     return outside[~test[distinct]]
 
 
-def fit(path, out):
+def fit(path, pair, out):
     from sklearn.ensemble import HistGradientBoostingClassifier
+    from sklearn.linear_model import LogisticRegression
+    from sklearn.pipeline import make_pipeline
+    from sklearn.preprocessing import StandardScaler
 
+    kind, part, seed = PAIRS[pair]
+    classifier = {"boosting": lambda: HistGradientBoostingClassifier(random_state=0), "logistic": lambda: make_pipeline(StandardScaler(), LogisticRegression())}[kind]
     frame = pd.read_csv(path)
     frame = frame.iloc[unread(frame)]
     x, w, y = frame[FEATURES].to_numpy(np.float32), frame["treatment"].to_numpy(np.int64), frame["visit"].to_numpy(np.int64)
-    train = roles.unit_hash(x, SEED) < TRAIN
-    model = lambda x, y: HistGradientBoostingClassifier(random_state=0).fit(x, y).predict_proba
+    u = roles.unit_hash(x, SEED)
+    train, test = u < part, u >= TRAIN
+    model = lambda x, y: classifier().fit(x, y).predict_proba
     treated, control = (model(x[train & (w == arm)], y[train & (w == arm)]) for arm in (1, 0))
-    both, x_test = model(np.c_[x, w][train], y[train]), x[~train]
+    both, x_test = model(np.c_[x, w][train], y[train]), x[test]
     arm = lambda value: np.c_[x_test, np.full(len(x_test), value)]
-    np.savez(out, w=w[~train], y=y[~train], T=(treated(x_test) - control(x_test))[:, 1], S=(both(arm(1)) - both(arm(0)))[:, 1], trained=train.sum())
+    np.savez(out, seed=seed, w=w[test], y=y[test], T=(treated(x_test) - control(x_test))[:, 1], S=(both(arm(1)) - both(arm(0)))[:, 1], trained=train.sum())
 
 
 def trial(job):
     """The share that the answer names in a sample, with its estimate and its interval against nobody."""
-    seed = SEED + job[0]
+    seed = FIRST + job[0]
     rows = np.random.default_rng(seed).choice(len(ROWS), PEOPLE, replace=False)
     try:
         out = compare(ROWS.iloc[rows], "w", "y", {m: m for m in MODELS}, replicates=REPLICATES, seed=seed, primary="V3", top=SHARES, cost=COST)
@@ -111,7 +119,7 @@ def summary(path, out):
     named = [r for r in records if r["says"] == "share"]
     all_rows = [value[tuple(r["plan"])] for r in named]
     estimate, true = float(np.mean([r["difference"] for r in named])), float(np.mean(all_rows))
-    result = {"made": made, "rows": len(w), "trained on": TRAINED, "treated": float(w.mean()), "visits": float(y.mean()), "samples": SAMPLES, "people": PEOPLE,
+    result = {"made": made, "pair": next(pair for pair, (*_, seed) in PAIRS.items() if seed == FIRST), "rows": len(w), "trained on": TRAINED, "treated": float(w.mean()), "visits": float(y.mean()), "samples": SAMPLES, "people": PEOPLE,
               "says": {k: sum(r["says"] == k for r in records) for k in ("share", "everybody", "nobody", "open", "stopped")},
               "mean estimate": estimate, "mean on all rows": true, "estimate over that on all rows": estimate / true,
               "intervals that hold it": sum(r["low"] <= x <= r["high"] for r, x in zip(named, all_rows)),
@@ -125,7 +133,7 @@ if __name__ == "__main__":
         fit(*sys.argv[2:])
     else:
         with np.load(sys.argv[2]) as saved:
-            TRAINED, ROWS = int(saved["trained"]), pd.DataFrame({name: saved[name] for name in ("w", "y", *MODELS)})
+            FIRST, TRAINED, ROWS = int(saved["seed"]), int(saved["trained"]), pd.DataFrame({name: saved[name] for name in ("w", "y", *MODELS)})
         if sys.argv[1] == "run":
             runs.run(sys.argv[3], trial, [(t,) for t in range(SAMPLES)])
         else:

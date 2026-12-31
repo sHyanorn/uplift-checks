@@ -144,9 +144,10 @@ def test_a_named_share_that_cuts_people_with_the_same_score_says_how_many_of_the
     rule, w = np.arange(4000) % 10, r.integers(0, 2, 4000)
     data = pd.DataFrame({"w": w, "rule": rule, "other": r.normal(size=4000), "y": (r.random(4000) < 0.1 + 0.3 * w * (rule > 6)).astype(int)})
     said = lambda data, share: compare(data, "w", "y", {"rule": "rule", "other": "other"}, replicates=50, primary="V3", top=[share], cost=0.05)["answer"]
-    cut = "The cut falls among 400 people with the same score: treat 200 of them, drawn by lot. "
+    cut = "The cut falls among 400 people with the same score, 7: treat 200 of them, drawn by lot. "
     assert f"Share: treat the top 25% by rule. {cut}It earns " in said(data, 0.25) and "The cut falls" not in said(data, 0.2)
-    undecided = answer(out(TWO, {("A", 0.5): (0.02, 0, 0.01, 0)}), "spend", "w", cut=lambda model, share: {("A", 0.5): (400, 200)}[model, share])
+    assert "with the same score, 7.123456789: treat 200 of them" in said(data.assign(rule=rule + 0.123456789), 0.25)
+    undecided = answer(out(TWO, {("A", 0.5): (0.02, 0, 0.01, 0)}), "spend", "w", cut=lambda model, share: {("A", 0.5): (400, 200, "7")}[model, share])
     assert f"\n- or treat the top 50% by A. {cut}In simulated tests" in undecided
     few = data.assign(rule=rule + np.arange(4000) // 40 / 1000)  # four people at each score, two of them in the top 1,002
     assert "Share: treat the top 25.05% by rule. It earns " in said(few, 0.2505)

@@ -371,10 +371,10 @@ def test_the_verdicts_on_a_share_are_wrong_and_right_as_often_as_in_their_record
     assert worst == [("draws", 151), ("wider", 51), ("wider", 52), ("draws", 152)]
     people, treated, times, amounts = (zero[f"{key}, least and most"] for key in ("people", "treated", "times the purchases", "times the amounts"))
     seldom, spreads, together, held = paragraph(REVENUE, "Apart from these cases"), paragraph(REVENUE, "- **Does the treatment change"), paragraph(CHECKS, "- Every design in which"), [c for c in zero["cells"] if not c["exception"]]
-    for said in (seldom, together):
-        assert f" {zero['designs']} " in said and f"{people[0]:,} to {people[1]:,} people" in said and f"{treated[0]:.0%} to {treated[1]:.0%} of them treated" in said
-        assert f"purchases up to {times[1]:g} times or amounts up to {amounts[1]:g} times" in said
-    gives(seldom.replace("5% to 95%", ""), [100 * zero["most wrong"]], PERCENT)
+    assert all(f" {zero['designs']} " in said for said in (seldom, together))
+    assert f"{people[0]:,} to {people[1]:,} people" in together and f"{treated[0]:.0%} to {treated[1]:.0%} of them treated" in together
+    assert f"purchases up to {times[1]:g} times or amounts up to {amounts[1]:g} times" in together
+    gives(seldom, [100 * zero["most wrong"]], PERCENT)
     gives(spreads, [max(spread[0], twins[0]), *ends([*spread[1:], twins[1]])], PERCENT)
     binary = [100 * c["wrong"] for c in held if not c["from carry.json"]]
     gives(re.sub(r"\n  - Hardly any.*", "", together).replace("5% to 95%", ""), [100 * zero["most wrong"], max(binary), *spread], PERCENT)
@@ -508,7 +508,12 @@ def test_the_estimate_of_a_named_share_runs_as_high_as_in_its_record():
     assert [(c["world"], c["treated"]) for c in cells] == [("visit, effect", 0.1), ("visit, effect", 0.5), ("visit, effect", 0.9), ("revenue, effect", 0.5), ("revenue, effect", 0.9)]
     visit, revenue = [100 * (x - 1) for x in high[:3]], high[3:]
     plan = paragraph(FRONT, "- Plan with the interval")
-    gives(plan, [min(visit), max(visit)], PERCENT)
+    real, there = record("simulation/0.6.0/criteo.json"), paragraph(CHECKS, "- The same on one real test")
+    above = 100 * (real["estimate over that on all rows"] - 1)
+    gives(there, [above], PERCENT)
+    assert all(f"on all {real['rows']:,} people" in text for text in (plan, there)) and f"held that value in {real['intervals that hold it']}." in there
+    assert f"named a share in {real['says']['share']} of them, and the command stopped {real['says']['stopped']}," in there
+    gives(plan, [min(visit), max(visit), above], PERCENT)
     gives(plan, revenue, r"\d\.\d")
     entry = paragraph(CHECKS, "- The estimate of a named share").replace("10%, 50% and 90% treated", "").replace("50% and 90% treated", "")
     gives(entry, [*visit, *(100 * x for x in held)], PERCENT)

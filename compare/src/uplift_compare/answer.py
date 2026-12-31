@@ -5,6 +5,7 @@ import math
 import re
 
 READ = "V3"  # the version to read when none was named before the run (DECISIONS.md D024)
+TIED = 0.01  # the part of the people who have the same score at the cut of a named share from which on the answer says so (DECISIONS.md D060)
 PER = 1000  # people, in the words and in the command's table of the shares
 # What the largest estimate came to in simulated tests that did not say which share to treat, by their number of people (DECISIONS.md D031 and
 # D042): the part of the best plan's gain where the treatment had an effect, in the cell with the least and in that with the most; and the most
@@ -64,6 +65,13 @@ def decide(out):
     return "everybody" if pick["a"] == "everybody" or beside(out, pick)["separated"] == -1 else "share", pick
 
 
+def lot(out, row, cut):
+    """Who among the people with the same score at the cut of a named share is treated. A block of fewer than TIED of the people goes unsaid."""
+    tied, treat = cut(row["a"], row["share"]) if row["a"] != "everybody" else (0, 0)
+    who = "people" if out["groups"] == out["rows"] else "rows"
+    return f" The cut falls among {tied:,} {who} with the same score: treat {treat:,} of them, drawn by lot." if tied >= max(2, TIED * out["rows"]) else ""
+
+
 def gain(row, than=""):
     """A difference per 1,000 people, the interval before the estimate, which runs high where it was picked as the largest (DECISIONS.md D037)."""
     text = number(PER * row["difference"])
@@ -104,13 +112,15 @@ def model_line(out):
     return f"{text}. Between {two} this test {finds(out, row, 'difference')}."
 
 
-def everybody_line(out):
-    """The verdict of the row of everybody, or that of two others together, by which everybody earns more than a share that pays."""
+def everybody_line(out, treatment):
+    """The verdict of the row of everybody, or that of two others together, by which everybody earns more than a share that pays. A loss is also
+    what a column `treatment` the wrong way round gives, which nothing in the file shows when half of the people were treated."""
     row, (kind, _) = out["top"]["against"]["pairs"][-1], decide(out)
     says = {1: "treating everybody pays", -1: "treating everybody loses", 0: "the test does not say whether treating everybody pays"}[row["separated"]]
     if kind == "everybody" and not row["separated"]:
         says = "treating everybody pays, though its own row does not show it"
-    return f"Everybody: {says}: {gain(row)}."
+    swapped = f" Before you act on this, check that a 1 in {treatment!r} means treated." if row["separated"] == -1 else ""
+    return f"Everybody: {says}: {gain(row)}.{swapped}"
 
 
 def next_test(out, row, unsure):
@@ -129,19 +139,19 @@ def next_test(out, row, unsure):
 
 def price(out):
     """What the largest estimate earned in simulated tests, in the largest of them that are no larger than this one."""
-    size = max((n for n in SIMULATED if n <= out["groups"]), default=None)
+    size, larger = max((n for n in SIMULATED if n <= out["groups"]), default=None), " No test as large as this one was simulated." * (out["groups"] > max(SIMULATED))
     if size is None:
         return f"What that earns or loses was not measured for tests of fewer than {min(SIMULATED):,} people."
     (least, most, lost, harm), cost = SIMULATED[size], out["top"]["cost"]
     earned = (f"In simulated tests of {size:,} people as undecided as this one the largest estimate earned {100 * least:.0f}% to {100 * most:.0f}% "
               "of the best plan's gain where the treatment had an effect")
     if not cost:
-        return f"{earned}. What it loses where the treatment does harm was not measured without a cost."
+        return f"{earned}. What it loses where the treatment does harm was not measured without a cost.{larger}"
     return (f"{earned}, and lost up to {100 * lost:.0f}% of the cost of everybody, here {number(PER * lost * cost, 2)}, where it had none"
-            + (f", and up to {100 * harm:.0f}% where it did harm." if harm else "."))
+            + (f", and up to {100 * harm:.0f}% where it did harm." if harm else ".") + larger)
 
 
-def shares(out, unsure):
+def shares(out, unsure, cut):
     kind, row = decide(out)
     if kind == "nobody":
         return ["Share: treat nobody. Every share loses, and so does everybody."]
@@ -159,10 +169,10 @@ def shares(out, unsure):
         better = [m for m in leaders(out)[0] if any(p["separated"] and {p["a"], p["b"]} == {m, row["a"]} for p in out["families"][version(out)]["pairs"])]
         why = (f" {row['a']} ranks people worse than {listed(better)} over the whole test, but none of the shares of {listed(better)} is shown to pay."
                if better else "")
-        return [f"Share: treat {named(row)}. It earns {gain(row, ' more than treating nobody')}, {against}{why}",
+        return [f"Share: treat {named(row)}.{lot(out, row, cut)} It earns {gain(row, ' more than treating nobody')}, {against}{why}",
                 *([f"The top {listed(also)} by {row['a']} pay{'s' * (len(also) == 1)} too, and no row says which share is best."] if also else [])]
     if row["difference"] > 0:
-        largest, treat = f"The largest estimate is that of {named(row)}: {gain(row)}", f"{named(row)}. {price(out)}"
+        largest, treat = f"The largest estimate is that of {named(row)}: {gain(row)}", f"{named(row)}.{lot(out, row, cut)} {price(out)}"
     else:
         largest, treat = "No estimate is above 0", "nobody."
     return [f"Share: no share is shown to pay. {largest}. Two ways on:", next_test(out, row, unsure), f"- or treat {treat}"]
@@ -179,13 +189,14 @@ def two_values(out):
             + "such as a visit or a purchase? Then ignore it."] if found else []
 
 
-def answer(out, outcome, doubt=False, hidden=False):
-    """`doubt`: whether a note says that the treated share differs, so that each verdict is said to be in doubt (DECISIONS.md D038). `hidden`: whether one
-    says that none of the largest customers was treated, which puts those on everybody and on a share in doubt (D056)."""
+def answer(out, outcome, treatment, doubt=False, hidden=False, cut=lambda model, share: (0, 0)):
+    """`outcome`, `treatment`: their columns. `doubt`: whether a note says that the treated share differs, so that each verdict is said to be in doubt
+    (DECISIONS.md D038). `hidden`: whether one says that none of the largest customers was treated, which puts those on everybody and on a share in doubt
+    (D056). `cut(model, share)`: how many people have the same score at the cut of a model's top share, and how many of them are in it (D060)."""
     lines, unsure = "Model|Everybody|Share" if doubt else "Everybody|Share", doubt or hidden
     check, sure = [f"Check first: {text}." for text in out["notes"]], lambda line: re.sub(f"^({lines}):", r"\1, in doubt:", line) if unsure else line
     if "top" not in out:
         return "\n".join([*check, sure(model_line(out)), "How many to treat: name shares with --top and the cost of treating a person with --cost.", *two_values(out)])
     head = (f"Answer (gains per {PER:,} {'people' if out['groups'] == out['rows'] else 'rows'}, treated or not, in units of {outcome}, less the cost "
             "of treating; 95% intervals)")
-    return "\n".join([head, *check, *map(sure, [model_line(out), everybody_line(out), *shares(out, unsure)]), *two_values(out)])
+    return "\n".join([head, *check, *map(sure, [model_line(out), everybody_line(out, treatment), *shares(out, unsure, cut)]), *two_values(out)])

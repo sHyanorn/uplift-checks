@@ -1192,3 +1192,22 @@ Decisions about the code outside the registration. Changes to the registered stu
 - The command also runs once on all these rows, for its time and its memory.
 - No line is set, as no code depends on the number. Before this entry 12 samples from t = 9,000 on were run to test and time the script.
 - The data are licensed under CC BY-NC-SA 4.0. The repository holds the script and numbers over many rows, and no row of the file, no score and no sample.
+- Result (2026-12-31, run from 02:55:08Z to 02:55:35Z after the commit at 16b7dd0 was pushed, with the package and the script there, Linux, Python 3.14.6, numpy 2.6.0 and pandas 3.1.2; `compare/simulation/0.6.0/criteo.json`, its records `criteo.jsonl` and log `criteo.log`): the answer named a share in 132 of the 200 samples, everybody in 2 and no plan in 49, and the command stopped 17. In the 132 the mean estimate was 10.9 visits per 1,000 people and the same shares came to 8.2 on all rows, so it was 32% too high. The interval held the value on all rows in 130 of 132.
+  - The number belongs to these two models. Weaker models get a share named in fewer samples, and only in those whose estimate happens to be high, so it runs higher there.
+
+## D060 What the command says where a second reader was led in a circle or left alone
+- Date: 2026-12-31
+- Decision: the words change in six places, and one step runs faster. No estimate, interval or verdict changes, and no rule that gives them.
+  - A treated share that follows a score at a chance below 1 in 1,000,000, the level of D036, is no longer called chance, and the message asks for no fixed probability. It says that the probability of treatment changes with the score in this file, and that without the real probabilities or the column by which people were split the file cannot compare the models. The message of D040 no longer says to leave the propensity out when that column holds one value.
+  - The line that treating everybody loses asks to check that a 1 in the treatment column means treated. It puts nothing in doubt.
+  - A named share whose cut falls among people with the same score says how many they are and how many of them to treat, drawn by lot, if they are 1% of all people or more. The value of a share has always counted the block at its cut in proportion, which is the mean over such draws.
+  - The message on models with unequal numbers of score columns gives the number of each, and how a rule with one column is named beside models with several seeds.
+  - An answer on more than 20,000 people, the largest simulated tests, says that none as large was simulated.
+  - The README says to give a known probability always, as the command then also finds that rows are missing.
+  - The sums over whole columns that each block of 2,048 rows needs are taken once for a table, where each block had taken them again.
+- Rationale:
+  - With 7,000,000 rows of Criteo's test the first message said to give 0.85 in every row, and the second then said to leave the propensity out.
+  - With half of the people treated and the treatment the wrong way round, nothing in the file differs from a treatment that does harm.
+  - A rule of few values, such as months since the last order, has thousands of people at one score, and "the top 90%" does not say whom of them to treat. Tree models give a few people the same score, for whom this does not matter, so a small block goes unsaid.
+  - The time of the draws grew with the square of the number of rows.
+- Alternatives: a line on the wrong way round whatever the verdict, which nobody would read after the second run; the tied people as a field of the JSON, which would change the output of many files for one sentence; no price at all above 20,000 people, though the numbers of a smaller test err on the safe side.

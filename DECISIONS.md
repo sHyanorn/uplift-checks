@@ -1181,3 +1181,14 @@ Decisions about the code outside the registration. Changes to the registered stu
 - Rationale: the message named columns of 3 values or more and ended with the advice to give 0.5 in every row. In the trial of D057 a reader followed that advice, the command ran, and many verdicts were wrong. Once the command has stopped, a named column casts no doubt on an answer, as there is none, and it is the likeliest cause. After the stop of D040 no answer is printed, so the line of D057 cannot name the column there.
 - The added words stand also where no column is named, as a cause that the file does not hold leads to the same wrong step.
 - Alternatives: no advice on `--propensity`, which leaves a reader with a sound file and an unlucky draw without a way on.
+
+## D059 How far the estimate of a named share runs high on a real test
+- Date: 2026-12-31, committed before the run of `compare/simulation/criteo.py`
+- Decision: the README gives beside the simulated tests what the estimate of a named share comes to on one real test, whatever the number is. The simulated visits of D037 have it 7% to 32% above the true gain. A reader who drew samples from Criteo's test found more, and those files are not in the repository.
+- Rows: those of the Criteo uplift file, version 2.1, that neither study here has in its test set, as the README says that these are not read again. The first study's test rows go by its hash. The second study's test set is a random fifth of the distinct rows outside it, and a row that repeats one of them goes too, whatever its treatment and outcome.
+- Models: a T-learner and an S-learner of scikit-learn's histogram gradient boosting with its default settings, trained on a tenth of the rows by a hash of the features. They score the other rows, of which there are 7,045,770.
+- Measure: 200 samples of 20,000 of these rows, seeds 470,000,000 + t, with a visit as the outcome, a cost of 0.005 visits for each treated person, the shares 0.1, 0.3, 0.5, 0.7 and 0.9 and 200 half-samples. In the samples in which the answer names a share, the mean estimate of its gain over nobody, divided by the mean of what the same shares come to on all 7,045,770 rows by the same formula. Beside it, how often the interval holds the value on all rows.
+- That value is an estimate too. The formula takes one treated share for all rows. In the whole file the share differs a little with the scores, by which the command stops there, and in most samples this does not show.
+- The command also runs once on all these rows, for its time and its memory.
+- No line is set, as no code depends on the number. Before this entry 12 samples from t = 9,000 on were run to test and time the script.
+- The data are licensed under CC BY-NC-SA 4.0. The repository holds the script and numbers over many rows, and no row of the file, no score and no sample.

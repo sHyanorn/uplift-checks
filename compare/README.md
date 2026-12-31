@@ -9,7 +9,7 @@ python -m uplift_compare.example example.csv
 uplift-compare example.csv --treatment w --outcome y --model A=a0,a1,a2 --model B=b0,b1,b2 --model C=c0,c1,c2 --mu0 mu0 --mu1 mu1 --primary V3 --top 0.1 --top 0.3 --top 0.5 --top 0.7 --top 0.9 --cost 0.1
 ```
 
-The first command writes a synthetic test of 20,000 people in which A scores the true effect best. The second compares the three models and values treating the top 10% to 90%, at a cost of 0.1 purchases a person. It ends with the answer (Linux, numpy 2.5.5):
+The first command writes a synthetic test of 20,000 people in which A scores the true effect best. The second compares the three models and values treating the top 10% to 90%. Treating one person costs as much as 0.1 purchases earn. It ends with the answer (Linux, numpy 2.5.5):
 
 ```
 ...
@@ -23,7 +23,7 @@ The top 10%, 30%, 70% and 90% by A pay too, and no row says which share is best.
 - `Model` compares the models by V3, the area between a model's Qini curve and that of ranking at random: 0 is random, and larger is better.
 - `Everybody` and `Share` say whom it pays to treat and what that earns: the 95% interval, then the estimate. The intervals of a table hold for all its rows at once, so you can pick a row after seeing all of them.
 - Plan with the interval, as the estimate of the named share, the largest, is too high on average. In simulated tests of 20,000 people it was 7% to 32% above the true gain for visits, and 2.3 to 3.0 times it for revenue. In samples of one real test, with visits and three pairs of models, it was 32% to 51% above what the same shares gave on all 7,045,770 people ([check](https://github.com/sHyanorn/uplift-checks/blob/main/compare/docs/reference.md#checks)).
-- When the test does not tell two things apart, it does not show that they are equal.
+- A test that does not tell two things apart does not show that they are equal.
 
 The tables above the answer hold its numbers and begin with
 
@@ -139,7 +139,7 @@ The answer also begins with `Check first` when some rows repeat others, and when
 ## More
 
 - `--details` prints every row with all its numbers, and `--json` the full result.
-- [Is a model better than random?](https://github.com/sHyanorn/uplift-checks/blob/main/compare/docs/reference.md#better-than-random) Compare it with a column of one constant value.
+- [Is a model better than random?](https://github.com/sHyanorn/uplift-checks/blob/main/compare/docs/reference.md#better-than-random) Compare it with a constant column.
 - [Fail a build when the new model is worse](https://github.com/sHyanorn/uplift-checks/blob/main/compare/docs/reference.md#in-a-pipeline): the command itself then still exits with 0.
 - [Reference](https://github.com/sHyanorn/uplift-checks/blob/main/compare/docs/reference.md): every option and field, the definitions and the checks. The statistics are those of a pre-registered [study](https://github.com/sHyanorn/uplift-checks/blob/main/README.md).
 - [Changelog](https://github.com/sHyanorn/uplift-checks/blob/main/compare/CHANGELOG.md) and [decisions](https://github.com/sHyanorn/uplift-checks/blob/main/DECISIONS.md). This page describes version 0.6.0 (Python 3.11 or later).

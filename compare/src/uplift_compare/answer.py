@@ -67,9 +67,9 @@ def decide(out):
 
 def lot(out, row, cut):
     """Who among the people with the same score at the cut of a named share is treated. A block of fewer than TIED of the people goes unsaid."""
-    tied, treat = cut(row["a"], row["share"]) if row["a"] != "everybody" else (0, 0)
+    tied, treat, score = cut(row["a"], row["share"]) if row["a"] != "everybody" else (0, 0, None)
     who = "people" if out["groups"] == out["rows"] else "rows"
-    return f" The cut falls among {tied:,} {who} with the same score: treat {treat:,} of them, drawn by lot." if tied >= max(2, TIED * out["rows"]) else ""
+    return f" The cut falls among {tied:,} {who} with the same score, {score}: treat {treat:,} of them, drawn by lot." if tied >= max(2, TIED * out["rows"]) else ""
 
 
 def gain(row, than=""):
@@ -189,10 +189,10 @@ def two_values(out):
             + "such as a visit or a purchase? Then ignore it."] if found else []
 
 
-def answer(out, outcome, treatment, doubt=False, hidden=False, cut=lambda model, share: (0, 0)):
+def answer(out, outcome, treatment, doubt=False, hidden=False, cut=lambda model, share: (0, 0, None)):
     """`outcome`, `treatment`: their columns. `doubt`: whether a note says that the treated share differs, so that each verdict is said to be in doubt
     (DECISIONS.md D038). `hidden`: whether one says that none of the largest customers was treated, which puts those on everybody and on a share in doubt
-    (D056). `cut(model, share)`: how many people have the same score at the cut of a model's top share, and how many of them are in it (D060)."""
+    (D056). `cut(model, share)`: how many people have the same score at the cut of a model's top share, how many of them are in it, and the score (D060)."""
     lines, unsure = "Model|Everybody|Share" if doubt else "Everybody|Share", doubt or hidden
     check, sure = [f"Check first: {text}." for text in out["notes"]], lambda line: re.sub(f"^({lines}):", r"\1, in doubt:", line) if unsure else line
     if "top" not in out:

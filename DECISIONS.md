@@ -1193,14 +1193,18 @@ Decisions about the code outside the registration. Changes to the registered stu
 - No line is set, as no code depends on the number. Before this entry 12 samples from t = 9,000 on were run to test and time the script.
 - The data are licensed under CC BY-NC-SA 4.0. The repository holds the script and numbers over many rows, and no row of the file, no score and no sample.
 - Result (2026-12-31, run from 02:55:08Z to 02:55:35Z after the commit at 16b7dd0 was pushed, with the package and the script there, Linux, Python 3.14.6, numpy 2.6.0 and pandas 3.1.2; `compare/simulation/0.6.0/criteo.json`, its records `criteo.jsonl` and log `criteo.log`): the answer named a share in 132 of the 200 samples, everybody in 2 and no plan in 49, and the command stopped 17. In the 132 the mean estimate was 10.9 visits per 1,000 people and the same shares came to 8.2 on all rows, so it was 32% too high. The interval held the value on all rows in 130 of 132.
-  - The number belongs to these two models. Weaker models get a share named in fewer samples, and only in those whose estimate happens to be high, so it runs higher there.
+  - The number belongs to these two models. Weaker models get a share named in fewer samples, and only in those whose estimate happens to be high, so it should run higher there.
+- Added 2026-12-31 after the result above was seen, and before the run of what is added: two weaker pairs of models, as one number from one pair reads like a bound. Both are a T-learner and an S-learner again.
+  - "boosting, a hundredth": the same gradient boosting, trained on a hundredth of the rows in place of a tenth, seeds 470,010,000 + t.
+  - "logistic": a logistic regression on the standardised features with scikit-learn's default settings, trained on the tenth, seeds 470,020,000 + t.
+  - All else is as above: the same 7,045,770 rows, 200 samples of 20,000, the cost, the shares and the measure. Each runs once. The README gives the range of the three pairs, whatever it is, and each sample that the command stops is counted apart. Before this entry the models were trained, and no sample was drawn.
 
 ## D060 What the command says where a second reader was led in a circle or left alone
 - Date: 2026-12-31
 - Decision: the words change in six places, and one step runs faster. No estimate, interval or verdict changes, and no rule that gives them.
   - A treated share that follows a score at a chance below 1 in 1,000,000, the level of D036, is no longer called chance, and the message asks for no fixed probability. It says that the probability of treatment changes with the score in this file, and that without the real probabilities or the column by which people were split the file cannot compare the models. The message of D040 no longer says to leave the propensity out when that column holds one value.
   - The line that treating everybody loses asks to check that a 1 in the treatment column means treated. It puts nothing in doubt.
-  - A named share whose cut falls among people with the same score says how many they are and how many of them to treat, drawn by lot, if they are 1% of all people or more. The value of a share has always counted the block at its cut in proportion, which is the mean over such draws.
+  - A named share whose cut falls among people with the same score says how many they are, which score they have and how many of them to treat, drawn by lot, if they are 1% of all people or more. The value of a share has always counted the block at its cut in proportion, which is the mean over such draws.
   - The message on models with unequal numbers of score columns gives the number of each, and how a rule with one column is named beside models with several seeds.
   - Where no share is shown to pay in a test of more than 20,000 people, the largest of the tests of D031 and D042, the answer says that what the largest estimate earns was not simulated for a test as large.
   - The README says to give a known probability always, as the command then also finds that rows are missing.

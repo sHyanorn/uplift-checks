@@ -37,11 +37,11 @@ class Placed:
         return np.clip((round(share * self.rows, 6) - self.before[rows]) / self.size[rows], 0, 1)
 
     def cut(self, share):
-        """How many rows are in the tie block at the cut of the top `share`, and how many of these are treated, which a draw by lot decides; 0 and 0
-        where no block is cut."""
+        """The rows of the tie block at the cut of the top `share`, none where no block is cut, and how many of them are treated, which a draw by lot
+        decides."""
         part = self.part(share)
-        inside = part[(part > 0) & (part < 1)]
-        return len(inside), round(inside.sum())
+        inside = np.flatnonzero((part > 0) & (part < 1))
+        return inside, round(part[inside].sum())
 
     def weight(self, form, rows=slice(None)):
         """The weight of each row's outcome in a version, up to a constant: the share of the rows ranked below it, or in V11 the sum

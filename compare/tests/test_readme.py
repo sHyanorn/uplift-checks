@@ -621,7 +621,10 @@ def test_the_run_times_with_the_shares_are_those_of_their_record():
     times = [x for run in runs for x in (median(run, "before"), median(run, "after"), *run["after over before"]["range"])]
     for text in paragraph(TIME, "The intervals of the shares").split("json)). ")[1], paragraph(NEWS, "- A run with `--top` takes longer").split("five shares")[1]:
         gives(text, times, r"\b\d\d\d\b|\d\.\d\d")
-    assert f"five shares it takes about {times[1] / 60:.0f} minutes in one process" in README
+    large = record("simulation/0.6.0/criteo-time.json")
+    assert (f"five shares it takes about {times[1] / 60:.0f} minutes in one process, and at {large['rows']:,} rows with `--replicates {large['replicates']}` "
+            f"about {large['seconds'] / 60:.0f} minutes and {large['peak GB']:.1f} GB of memory") in README
+    assert f"took {large['seconds']} seconds and {large['peak GB']} GB at its peak" in paragraph(TIME, f"On {large['rows']:,} rows of Criteo's test")
 
 
 def test_the_times_of_two_runs_at_once_are_those_of_their_record():

@@ -135,7 +135,7 @@ def test_the_price_is_that_of_the_largest_simulated_tests_that_are_no_larger(gro
         least, most, lost, harm = (100 * (x or 0) for x in SIMULATED[size])
         assert last == (f"- or treat the top 50% by A. In simulated tests of {size:,} people as undecided as this one the largest estimate earned {least:.0f}% to {most:.0f}% of "
                         f"the best plan's gain where the treatment had an effect, and lost up to {lost:.0f}% of the cost of everybody, here {lost:.0f}, where it had none"
-                        + ("." if size == 20_000 else f", and up to {harm:.0f}% where it did harm.") + " No test as large as this one was simulated." * (groups > 20_000))
+                        + ("." if size == 20_000 else f", and up to {harm:.0f}% where it did harm.") + " What it earns in a test as large as this one was not simulated." * (groups > 20_000))
 
 
 def test_a_named_share_that_cuts_people_with_the_same_score_says_how_many_of_them():

@@ -139,7 +139,7 @@ def next_test(out, row, unsure):
 
 def price(out):
     """What the largest estimate earned in simulated tests, in the largest of them that are no larger than this one."""
-    size, larger = max((n for n in SIMULATED if n <= out["groups"]), default=None), " No test as large as this one was simulated." * (out["groups"] > max(SIMULATED))
+    size, larger = max((n for n in SIMULATED if n <= out["groups"]), default=None), " What it earns in a test as large as this one was not simulated." * (out["groups"] > max(SIMULATED))
     if size is None:
         return f"What that earns or loses was not measured for tests of fewer than {min(SIMULATED):,} people."
     (least, most, lost, harm), cost = SIMULATED[size], out["top"]["cost"]

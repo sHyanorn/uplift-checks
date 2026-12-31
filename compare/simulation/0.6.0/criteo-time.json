@@ -1,0 +1,27 @@
+{
+ "made": {
+  "package": "7f096d9cd2e1f893b4fb1be8bd7a37058519a723",
+  "script": "a5e4274980017b2398ce0f91100626ec92f70022",
+  "numpy": "2.6.0",
+  "pandas": "3.1.2",
+  "python": "3.14.6",
+  "uplift-compare": "0.6.0"
+ },
+ "rows": 7045770,
+ "replicates": 200,
+ "seconds": 241,
+ "peak GB": 2.61,
+ "said on standard error": [
+  "200 half-samples: about 107 s left, from the time of the first 2; then new draws of the treatments, which can take as long or longer"
+ ],
+ "answer": [
+  "Model: S ranks people better than T (V3).",
+  "Everybody: treating everybody pays: 1.97 to 3.16, estimate 2.57.",
+  "Share: treat the top 30% by S. It earns 5.16 to 6.24 more than treating nobody, estimate 5.7, and 2.87 to 3.39 more than treating everybody, estimate 3.13.",
+  "The top 10%, 50%, 70% and 90% by S pay too, and no row says which share is best."
+ ],
+ "stops": {
+  "no option": "uplift-compare: error: the treated share differs between deciles of model T's score (p = 1.7e-276 < 0.0025): 0.864, 0.851, 0.847, 0.847, 0.849, 0.849, 0.848, 0.849, 0.848, 0.849 from the highest scores to the lowest. Do columns 'w' and 'y' hold the treatment and the outcome, or the other way round? Does one customer have several rows? Then name the column that holds the customer as the group (--group). Did the share differ between weeks, campaigns or countries that were set before anybody was treated? Then name that column as the strata (--strata). If none of this holds, the probability of being treated changes with the score in this file, by more than chance brings. Then give the probability with which each row was really drawn as the propensity (--propensity). One probability for every row does not fit. Without the real ones and without the column by which people were split, this file cannot compare the models",
+  "0.85 in every row": "uplift-compare: error: in part 1 of 10 of the rows by model S's score, the highest first, treatment column 'w' has 610,279 treated rows, and the probabilities in propensity column 'e' add up to 598,890, further apart than chance brings them. Do columns 'w' and 'y' hold the treatment and the outcome, or the other way round? Is 'e' the probability of being treated, or that of being left out? Does one customer have several rows? Then name the column that holds the customer as the group (--group). Are all the people of the test in the file, treated or not? If the probability differed between weeks, campaigns or countries that were set before anybody was treated, name that column as the strata (--strata) instead"
+ }
+}

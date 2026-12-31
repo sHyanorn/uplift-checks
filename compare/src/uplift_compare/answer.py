@@ -171,10 +171,11 @@ def shares(out, unsure):
 def two_values(out):
     """A line on the columns of two values between which the treated share differs. It puts no verdict in doubt, as the test makes many of these
     columns (DECISIONS.md D057)."""
-    found = [f"{column!r} ({', '.join(f'{100 * share[v]:.0f}% at {v}' for v in sorted(share, key=share.get))})"
-             for column, share in out.get("columns of two values", {}).items()]
+    two, at = out.get("columns of two values", {}), lambda v: f"at {v}" if v else "where empty"
+    found = [f"{column!r} ({', '.join(f'{100 * share[v]:.0f}% {at(v)}' for v in sorted(share, key=share.get))})" for column, share in two.items()]
+    fill = "Write a value into the empty cells first, such as no. " if any("" in share for share in two.values()) else ""
     return [f"Also: the treated share differs between the two values of {listed(found)}. Was one set before anybody was treated, such as VIP or new customer? "
-            + "Then the verdicts can be wrong: run again with it as the strata (--strata), joined into one column with any other such one. Did the test make it, "
+            + f"Then the verdicts can be wrong: run again with it as the strata (--strata), joined into one column with any other such one. {fill}Did the test make it, "
             + "such as a visit or a purchase? Then ignore it."] if found else []
 
 

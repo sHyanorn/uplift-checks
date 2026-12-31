@@ -87,7 +87,7 @@ def uneven(data, named, w, e, groups, many):
     by more than chance and by at least DRIFT, with the treated share of each value that counts. The variance of a part's treated rows is the
     one that `e` gives, as in the chi-squared test of a table of counts, a customer treated as a whole being one draw. A part of few rows, or in
     which `e` gives fewer than EXPECTED treated or control people, is left out, and so is a column that only tells the treated rows from the
-    others, such as the name of the group."""
+    others, such as the name of the group. Empty cells do not count, except as the second value of a column that has one."""
     found, whole = {}, (alike(w, groups) & alike(e, groups))[groups]
     for column in data.columns:
         if column in named:
@@ -96,6 +96,8 @@ def uneven(data, named, w, e, groups, many):
             code, values = pd.factorize(data[column])
         except TypeError:
             continue
+        if len(values) == 1 and (code < 0).any():  # a flag that is written as yes or left empty
+            code, values = np.where(code < 0, 1, code), [values[0], ""]
         if len(values) not in many:
             continue
         inside, k = code >= 0, len(values)
@@ -122,7 +124,8 @@ def words(found):
     said = []
     for column, share in found.items():
         low, high = min(share, key=share.get), max(share, key=share.get)
-        said.append(f"the treated share differs between the values of column {column!r}, from {100 * share[low]:.0f}% ({low}) to {100 * share[high]:.0f}% ({high})")
+        said.append(f"the treated share differs between the values of column {column!r}, from {100 * share[low]:.0f}% ({str(low) or 'empty'}) to "
+                    f"{100 * share[high]:.0f}% ({str(high) or 'empty'})")
     return said
 
 

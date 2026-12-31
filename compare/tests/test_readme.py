@@ -625,9 +625,14 @@ def test_the_run_times_with_the_shares_are_those_of_their_record():
     for text in paragraph(TIME, "The intervals of the shares").split("json)). ")[1], paragraph(NEWS, "- A run with `--top` takes a little longer").split("five shares")[1]:
         gives(text, times, r"\b\d\d\d\b|\d\.\d\d")
     large = record("simulation/0.6.0/criteo-time.json")
-    assert (f"five shares it takes about {times[1] / 60:.0f} minutes in one process, and at {large['rows']:,} rows with `--replicates {large['replicates']}` "
-            f"about {large['seconds'] / 60:.0f} minutes and {large['peak GB']:.1f} GB of memory") in README
-    assert f"took {large['seconds']} seconds and {large['peak GB']} GB at its peak" in paragraph(TIME, f"On {large['rows']:,} rows of Criteo's test")
+    differ, share = (record(f"simulation/0.6.0/made-time{name}.json") for name in ("", "-2"))
+    assert f"five shares it takes about {times[1] / 60:.0f} minutes in one process. " in README
+    assert (f"With `--replicates {large['replicates']}` the {large['rows']:,} rows of a real test take about {large['seconds'] / 60:.0f} minutes and "
+            f"{large['peak GB']:.1f} GB of memory, and as many rows whose scores all differ about {differ['seconds'] / 60:.0f} minutes.") in README
+    said = paragraph(TIME, f"On {large['rows']:,} rows of Criteo's test")
+    assert f"took {large['seconds']} seconds and {large['peak GB']} GB at its peak" in said and f"took {differ['seconds']} seconds and {differ['peak GB']} GB when every" in said
+    assert f"{share['seconds']} seconds and {share['peak GB']} GB with scores of two decimals, about {share['different scores']['T']:,} different ones" in said
+    assert {x["rows"] for x in (differ, share)} == {large["rows"], *differ["different scores"].values()}
 
 
 def test_the_times_of_two_runs_at_once_are_those_of_their_record():

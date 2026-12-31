@@ -2,7 +2,7 @@
 
 Says from one randomised test which of several uplift models ranks people better, how many people to treat at a given cost, and what a larger test would find. It is for teams that score customers for a coupon, an email or a call.
 
-Install it with `pip install uplift-compare` and try it on an example:
+Install it with `pip install uplift-compare` and try an example:
 
 ```
 python -m uplift_compare.example example.csv
@@ -48,7 +48,7 @@ A            0.5       39.9   26.4  53.3      a > b          32.3   19.3  45.1  
 
 ## Which share to treat
 
-Treat the share that the answer names: of those that are `a > b` against nobody, the one with the largest estimate. If the rows show that everybody earns more, it says to treat everybody ([every case](https://github.com/sHyanorn/uplift-checks/blob/main/compare/docs/reference.md#the-answer)).
+Treat the share that the answer names: of those that are `a > b` against nobody, the one with the largest estimate, or everybody if the rows show that this earns more ([every case](https://github.com/sHyanorn/uplift-checks/blob/main/compare/docs/reference.md#the-answer)).
 
 Often no share is shown to pay. The answer then gives two ways on: a larger test, or the share with the largest estimate.
 
@@ -131,15 +131,15 @@ The answer also begins with `Check first` when some rows repeat others, and when
 ## Limits
 
 - The intervals cover the sampling of the test rows and not retraining.
-- In 93 kinds of simulated tests each table that compares models was wrong in at most 6.7% of the tests.
+- In 93 kinds of simulated tests each table that compares models was wrong in at most 6.7%.
 - When a few rows hold most of the outcome's total, the values describe those rows.
 - The command does not see a treated share that differs by less than 10 points, or over weeks that the file lacks.
-- At 1,000,000 rows, two models and five shares it takes about 7 minutes in one process, and at 7,045,770 rows with `--replicates 200` about 4 minutes and 2.6 GB of memory. Before you run several at once, set the environment variable `OPENBLAS_NUM_THREADS` to 1.
+- At 1,000,000 rows, two models and five shares it takes about 7 minutes in one process. With `--replicates 200` the 7,045,770 rows of a real test take about 4 minutes and 2.6 GB of memory, and as many rows whose scores all differ about 7 minutes. Before you run several at once, set the environment variable `OPENBLAS_NUM_THREADS` to 1.
 
 ## More
 
-- `--details` prints every row with all its numbers, and `--json` the full result.
+- `--details` prints all numbers of every row, and `--json` the full result.
 - [Is a model better than random?](https://github.com/sHyanorn/uplift-checks/blob/main/compare/docs/reference.md#better-than-random) Compare it with a constant column.
-- [Fail a build when the new model is worse](https://github.com/sHyanorn/uplift-checks/blob/main/compare/docs/reference.md#in-a-pipeline): the command itself then still exits with 0.
-- [Reference](https://github.com/sHyanorn/uplift-checks/blob/main/compare/docs/reference.md): every option, field, definition and check. The statistics come from a pre-registered [study](https://github.com/sHyanorn/uplift-checks/blob/main/README.md).
-- [Changelog](https://github.com/sHyanorn/uplift-checks/blob/main/compare/CHANGELOG.md) and [decisions](https://github.com/sHyanorn/uplift-checks/blob/main/DECISIONS.md). This page describes version 0.6.0 (Python 3.11 or later).
+- [Fail a build when the new model is worse](https://github.com/sHyanorn/uplift-checks/blob/main/compare/docs/reference.md#in-a-pipeline): the command itself still exits with 0.
+- [Reference](https://github.com/sHyanorn/uplift-checks/blob/main/compare/docs/reference.md): every option, field, definition and check.
+- [Changelog](https://github.com/sHyanorn/uplift-checks/blob/main/compare/CHANGELOG.md), [decisions](https://github.com/sHyanorn/uplift-checks/blob/main/DECISIONS.md) and the pre-registered [study](https://github.com/sHyanorn/uplift-checks/blob/main/README.md) of the statistics. This page describes version 0.6.0 (Python 3.11 or later).

@@ -1,0 +1,27 @@
+{
+ "made": {
+  "package": "e7d4ebe0113bedf444e52404b5dcc749b80dbc86",
+  "script": "3ce4409aebe52c779a73bf576b0c853952ee36f3",
+  "numpy": "2.6.0",
+  "pandas": "3.1.2",
+  "python": "3.14.6",
+  "uplift-compare": "0.6.0"
+ },
+ "rows": 7045770,
+ "different scores": {
+  "T": 7045770,
+  "S": 7045770
+ },
+ "replicates": 200,
+ "seconds": 426,
+ "peak GB": 2.7,
+ "said on standard error": [
+  "200 half-samples: about 5 min left, from the time of the first 2; then new draws of the treatments, which can take as long or longer"
+ ],
+ "answer": [
+  "Model: the test does not tell T and S apart (V3). Between T and S this test finds a difference of 0.000158 in 80% of cases.",
+  "Everybody: treating everybody loses: -1.38 to -0.12, estimate -0.766. Before you act on this, check that a 1 in 'w' means treated.",
+  "Share: treat the top 30% by S. It earns 0.0109 to 0.846 more than treating nobody, estimate 0.417, and 0.717 to 1.67 more than treating everybody, estimate 1.18.",
+  "The top 10% by S pays too, and no row says which share is best."
+ ]
+}

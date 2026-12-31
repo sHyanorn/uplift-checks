@@ -9,7 +9,7 @@ python -m uplift_compare.example example.csv
 uplift-compare example.csv --treatment w --outcome y --model A=a0,a1,a2 --model B=b0,b1,b2 --model C=c0,c1,c2 --mu0 mu0 --mu1 mu1 --primary V3 --top 0.1 --top 0.3 --top 0.5 --top 0.7 --top 0.9 --cost 0.1
 ```
 
-The first command writes a synthetic test of 20,000 people in which A scores the true effect best. The second compares the three models and values treating the top 10% to 90%. Treating one person costs as much as 0.1 purchases earn. It ends with the answer (Linux, numpy 2.5.5):
+The first command writes a synthetic test of 20,000 people in which A scores the true effect best. The second compares the three models and values treating the top 10% to 90%, at a cost of 0.1 purchases a person. It ends with the answer (Linux, numpy 2.5.5):
 
 ```
 ...
@@ -20,9 +20,9 @@ Share: treat the top 50% by A. It earns 26.4 to 53.3 more than treating nobody, 
 The top 10%, 30%, 70% and 90% by A pay too, and no row says which share is best.
 ```
 
-- `Model` compares the models by V3, the area between a model's Qini curve and that of ranking at random: 0 is no better than random, and larger is better.
+- `Model` compares the models by V3, the area between a model's Qini curve and that of ranking at random: 0 is random, and larger is better.
 - `Everybody` and `Share` say whom it pays to treat and what that earns: the 95% interval, then the estimate. The intervals of a table hold for all its rows at once, so you can pick a row after seeing all of them.
-- Plan with the interval. The named share has the largest estimate, so that estimate is too high on average. In simulated tests of 20,000 people it was 7% to 32% above the true gain for visits, and 2.3 to 3.0 times it for revenue. In samples of one real test it was 32% above what the same shares gave on all 7,045,770 people, for visits ([check](https://github.com/sHyanorn/uplift-checks/blob/main/compare/docs/reference.md#checks)).
+- Plan with the interval, as the estimate of the named share, the largest, is too high on average. In simulated tests of 20,000 people it was 7% to 32% above the true gain for visits, and 2.3 to 3.0 times it for revenue. In samples of one real test, with visits and three pairs of models, it was 32% to 51% above what the same shares gave on all 7,045,770 people ([check](https://github.com/sHyanorn/uplift-checks/blob/main/compare/docs/reference.md#checks)).
 - When the test does not tell two things apart, it does not show that they are equal.
 
 The tables above the answer hold its numbers and begin with
@@ -50,7 +50,7 @@ A            0.5       39.9   26.4  53.3      a > b          32.3   19.3  45.1  
 
 Treat the share that the answer names: of those that are `a > b` against nobody, the one with the largest estimate. If the rows show that everybody earns more, it says to treat everybody ([every case](https://github.com/sHyanorn/uplift-checks/blob/main/compare/docs/reference.md#the-answer)).
 
-Often no share is shown to pay. Then run a larger test, or take the share with the largest estimate. From 3,000 people on, the answer says what that earned in simulated tests.
+Often no share is shown to pay. The answer then gives two ways on: a larger test, or the share with the largest estimate.
 
 ## With a revenue as the outcome
 
@@ -59,7 +59,7 @@ Check two things before you act on the table of the shares ([check](https://gith
 - **Does the answer begin with `Check first` because none of your largest customers was treated?** Then the test has no conclusion on a share or on everybody: run a larger one. The table was wrong in 61.1% of such simulated tests, and in 1.2% of those with two or more treated. The command cannot see one case, which has no conclusion either: earlier sales had large purchases and this test has hardly any.
 - **Does the treatment change how much the amounts spread?** Compare the standard deviation of the logarithm of the amounts above 0 in the two groups. If they differ by 0.4 or more, confirm a verdict with a second test: with 1.5 and 0.5 the table was wrong in 13.3% of the tests, and in 3 milder kinds in 7.5% to 9.0%, of which 1.3 and 0.9 lie closest together.
 
-Apart from these cases the table is seldom wrong: in at most 7.2% of the simulated tests of each of 201 kinds without a true difference.
+Apart from these cases the table is seldom wrong: in at most 7.2% of the simulated tests of each of 201 kinds without a true difference, with 660 to 100,000 people, 5% to 95% of them treated and purchases up to 3 times or amounts up to 2.2 times as high.
 
 A small test often gives no answer. With a treatment that works and 20,000 people, the answer named a share in 22.6% of the tests with half of the people treated, and in none with 10% treated. If a model scores how much a person spends, take twice as many people: where the treatment earned twice its cost, that raised the tests with a right verdict from 30.1% to 78.3%.
 
@@ -100,7 +100,7 @@ for seed in (0, 1):
 pd.DataFrame(columns).to_csv("scores.csv", index=False)
 ```
 
-Then compare the two:
+Then:
 
 ```
 uplift-compare scores.csv --treatment w --outcome y --model T=t0,t1 --model S=s0,s1 --primary V3 --top 0.1 --top 0.3 --top 0.5 --top 0.7 --top 0.9 --cost 0.1
@@ -133,13 +133,13 @@ The answer also begins with `Check first` when some rows repeat others, and when
 - The intervals cover the sampling of the test rows and not retraining.
 - In 93 kinds of simulated tests each table that compares models was wrong in at most 6.7% of the tests.
 - When a few rows hold most of the outcome's total, the values describe those rows.
-- The command does not see a treated share that differs by less than 10 points, or over weeks that the file lacks. If you know of one, name `--strata` or `--propensity`.
+- The command does not see a treated share that differs by less than 10 points, or over weeks that the file lacks.
 - At 1,000,000 rows, two models and five shares it takes about 9 minutes in one process, and at 7,045,770 rows with `--replicates 200` about 4 minutes and 2.6 GB of memory. Before you run several at once, set the environment variable `OPENBLAS_NUM_THREADS` to 1.
 
 ## More
 
 - `--details` prints every row with all its numbers, and `--json` the full result.
 - [Is a model better than random?](https://github.com/sHyanorn/uplift-checks/blob/main/compare/docs/reference.md#better-than-random) Compare it with a column of one constant value.
-- [Fail a build when the new model is worse](https://github.com/sHyanorn/uplift-checks/blob/main/compare/docs/reference.md#in-a-pipeline): the command itself exits with 0 even when the new model is worse.
+- [Fail a build when the new model is worse](https://github.com/sHyanorn/uplift-checks/blob/main/compare/docs/reference.md#in-a-pipeline): the command itself then still exits with 0.
 - [Reference](https://github.com/sHyanorn/uplift-checks/blob/main/compare/docs/reference.md): every option and field, the definitions and the checks. The statistics are those of a pre-registered [study](https://github.com/sHyanorn/uplift-checks/blob/main/README.md).
 - [Changelog](https://github.com/sHyanorn/uplift-checks/blob/main/compare/CHANGELOG.md) and [decisions](https://github.com/sHyanorn/uplift-checks/blob/main/DECISIONS.md). This page describes version 0.6.0 (Python 3.11 or later).

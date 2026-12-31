@@ -1198,6 +1198,15 @@ Decisions about the code outside the registration. Changes to the registered stu
   - "boosting, a hundredth": the same gradient boosting, trained on a hundredth of the rows in place of a tenth, seeds 470,010,000 + t.
   - "logistic": a logistic regression on the standardised features with scikit-learn's default settings, trained on the tenth, seeds 470,020,000 + t.
   - All else is as above: the same 7,045,770 rows, 200 samples of 20,000, the cost, the shares and the measure. Each runs once. The README gives the range of the three pairs, whatever it is, and each sample that the command stops is counted apart. Before this entry the models were trained, and no sample was drawn.
+- Result of the two added pairs (2026-12-31, runs from 03:43:48Z to 03:44:52Z after the commit at bf06a9e was pushed, with the package and the script there and the software above; `criteo-hundredth.json` and `criteo-logistic.json` in `compare/simulation/0.6.0/`, with their records and logs):
+
+  | Models | Samples that name a share | Everybody | No plan | Stopped | Mean estimate | The same shares on all rows | Above | Intervals that hold the latter |
+  |---|---|---|---|---|---|---|---|---|
+  | boosting, the first pair | 132 | 2 | 49 | 17 | 10.9 | 8.2 | 32% | 130 |
+  | logistic | 126 | 0 | 63 | 11 | 11.1 | 8.2 | 36% | 123 |
+  | boosting, a hundredth | 80 | 4 | 110 | 6 | 10.0 | 6.6 | 51% | 79 |
+
+  - The estimates and the values on all rows are visits per 1,000 people. The README gives 32% to 51%, and the reference says that other models and tests can give more.
 
 ## D060 What the command says where a second reader was led in a circle or left alone
 - Date: 2026-12-31

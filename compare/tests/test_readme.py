@@ -619,10 +619,10 @@ def test_the_run_times_are_those_of_their_records():
 
 
 def test_the_run_times_with_the_shares_are_those_of_their_record():
-    runs = record("timing/turns.json")["runs"].values()
-    median = lambda run, src: np.median(run[src]["compare seconds"])
-    times = [x for run in runs for x in (median(run, "before"), median(run, "after"), *run["after over before"]["range"])]
-    for text in paragraph(TIME, "The intervals of the shares").split("json)). ")[1], paragraph(NEWS, "- A run with `--top` takes longer").split("five shares")[1]:
+    runs = record("timing/turns-0.6.0.json")["runs"].values()
+    seconds = lambda run: [run[src]["compare seconds"][0] for src in ("before", "after")]
+    times = [x for run in runs for x in (*seconds(run), run["after over before"]["median"])]
+    for text in paragraph(TIME, "The intervals of the shares").split("json)). ")[1], paragraph(NEWS, "- A run with `--top` takes a little longer").split("five shares")[1]:
         gives(text, times, r"\b\d\d\d\b|\d\.\d\d")
     large = record("simulation/0.6.0/criteo-time.json")
     assert (f"five shares it takes about {times[1] / 60:.0f} minutes in one process, and at {large['rows']:,} rows with `--replicates {large['replicates']}` "

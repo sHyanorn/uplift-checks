@@ -30,13 +30,13 @@ Notable changes to `uplift-compare`, in the form of [Keep a Changelog](https://k
 - **What the command says where a reader was led in a circle or left alone** (D060). No verdict, interval or estimate changes by it.
   - Where the treated share follows a score by more than chance brings once in 1,000,000 files, the message no longer calls it chance or asks for a fixed probability. It says that the file needs the real probabilities or the column by which people were split. If the propensity column holds one value, the message on probabilities that do not fit no longer says to leave it out.
   - The line that treating everybody loses asks to check that a 1 in the treatment column means treated.
-  - A named share that ends among people with the same score, 1% of all or more, says how many they are and how many of them to treat.
+  - A named share that ends among people with the same score, 1% of all or more, says how many they are, which score they have and how many of them to treat.
   - The message on models with unequal numbers of score columns gives each number, and how to name a rule beside models with several seeds.
   - Where no share is shown to pay in a test of more than 20,000 people, the answer says that what the largest estimate earns was not simulated for a test as large.
 - **Large files run faster.** The new draws of the treatments summed whole columns again for every 2,048 rows, which took most of the time in a file of several million rows. They now do it once. No number changes (D060).
 - The README says how high the estimate of a named share ran on a real test beside the simulated ones (D059).
 - An answer that calls its verdicts in doubt no longer says to stop treating everybody where that seems to lose. It says to keep what you do now and run a larger test. This also holds for the note on a treated share that differs between weeks or countries (D056).
-- A run with `--top` takes longer. With 1,000,000 rows, two models and five shares the median of three rounds went from 480 to 546 seconds, 1.11 to 1.22 times as long, and with `--mu0` and `--mu1` from 483 to 625 seconds, 1.27 to 1.33 times as long (D051).
+- A run with `--top` takes a little longer at 1,000,000 rows. With two models and five shares 0.5.0 took 382 seconds and this version 409 on the same machine, 1.07 times as long, and with `--mu0` and `--mu1` 392 and 488 seconds, 1.24 times as long (D060).
 - The answer's numbers for what the largest estimate earned and lost in simulated tests of 3,000, 6,000 and 10,000 people change by at most 1 point (D051).
 
 ## [0.5.0] - 2026-12-30

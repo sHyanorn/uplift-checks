@@ -1226,3 +1226,21 @@ Decisions about the code outside the registration. Changes to the registered stu
 - Time at 1,000,000 rows (2026-12-31, runs from 03:45Z to 04:13Z, one of each on one machine with this package as at 03d1ab5 and 0.5.0 at its tag; `compare/timing/turns-0.6.0.json`): with two models, V3, five shares and 2,000 half-samples 0.5.0 took 382 seconds and this package 409, 1.07 times as long, and with the predictions 392 and 488, 1.24 times. A short test of the documents ran beside the first of the four. D051 had 1.11 to 1.22 and 1.27 to 1.33 times on another machine, before the sums were taken once.
 - Time at 7,045,770 rows by how many rows share a score (added 2026-12-31, runs from 04:53Z to 05:04Z on one machine with this package as at 0ec88b1; `made-time.json` and `made-time-2.json` in `compare/simulation/0.6.0/`): on made-up rows with the options of the run on Criteo's rows the command took 426 seconds and 2.7 GB when every score was different, and 197 seconds and 2.59 GB with scores of two decimals. A test of the documents of less than a second ran beside the first. The README gives the time of the real test and that of scores that all differ.
 - Alternatives: a line on the wrong way round whatever the verdict, which nobody would read after the second run; the tied people as a field of the JSON, which would change the output of many files for one sentence; no price at all above 20,000 people, though the numbers of a smaller test err on the safe side.
+
+## D061 The command stops on files and options that it read wrongly without a word
+- Date: 2027-01-01
+- Decision: the command stops, and says what to do, in these cases. No estimate, interval or verdict of a file that it takes changes, and no rule that gives them.
+  - The first row below the header has more cells than the header row. pandas then takes the first column for the index, so each name stands over the column beside its own.
+  - A column that an option names stands twice in the header row. pandas calls the second `y.1`, and the first was taken.
+  - A later row has more cells than the header row, or a quote is never closed, or the name of the file is that of a compressed one. These ended in a Python traceback.
+  - `--treatment`, `--outcome` or `--cost` is given twice, where the last was taken.
+  - The cost is 1 or more with an outcome of 0 and 1. `compare()` stops too.
+  - `--replicates` is below 20. `compare()` still takes 2 or more.
+- The line that treating everybody loses also asks to check that a larger outcome is better. The sentences on the largest estimate name a model that they leave out, if its estimate is larger.
+- Rationale:
+  - A reader gave files and options wrongly on purpose, and the answers looked like any other. Those files are not in the repository.
+  - The cells are counted in the file. The index that pandas makes does not tell: where the first column holds 1, 2, 3 and so on, pandas 3 gives it the type that the index of a sound file has.
+  - A file from R's `write.table` with the names of its rows has a header one name short and was read rightly. It is refused as well, as its first row looks like one that ends in a comma.
+  - Treating a person adds at most 1 to an outcome of 0 and 1, so at a cost of 1 every share earns nothing or loses, whatever the test says. The cost was then given in another unit, and "treat nobody" would be the answer to a question that nobody asked. A note under `Check first` would leave that answer standing.
+  - The standard error and the critical values of a few half-samples are themselves a matter of chance, and the intervals do not allow for it. With 20 the reader found no more wrong tables than with 200.
+- Alternatives: to read a file whose rows all end in a comma as it was meant, which would guess for a file with the names of its rows; a stop for every name that stands twice, which would refuse sound files for columns that nobody uses.

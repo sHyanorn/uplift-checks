@@ -236,6 +236,9 @@ def compare(data, treatment, outcome, models, mu0=None, mu1=None, group=None, si
     if y.min() == y.max():
         raise ValueError(f"outcome column {outcome!r} has only the value {y[0]}; "
                          + ("both outcomes are needed" if binary else "two values are needed"))
+    if binary and cost >= 1:
+        raise ValueError(f"cost {cost:g} can never pay, as treating a person brings at most 1 {outcome!r}, which is 0 or 1; give the cost (--cost) in units "
+                         f"of {outcome!r}: what treating a person costs, divided by what a 1 in {outcome!r} is worth")
     left_out = {} if binary else LEFT_OUT
     if primary in left_out:
         raise ValueError(f"version {primary} is not defined for outcome column {outcome!r}, which has values other than "

@@ -144,6 +144,14 @@ def test_few_outcomes_print_few_and_a_note_under_the_table(path, tmp_path, capsy
      "--strata is given twice, with 'a1' and 'b1', and takes one column: join them into one column of the file, such as week and country, and name that\n"),
     (["--model", "A=a0", "--model", "B=b0", "--group", "a1", "--group", "b1"],
      "--group is given twice, with 'a1' and 'b1', and takes one column: name the one with the larger groups, such as the household and not the customer\n"),
+    (["--model", "A=a0", "--model", "B=b0", "--treatment", "a1"],
+     "--treatment is given twice, with 'w' and 'a1', and takes one column: run the command once for each treatment\n"),
+    (["--model", "A=a0", "--model", "B=b0", "--outcome", "a1"],
+     "--outcome is given twice, with 'y' and 'a1', and takes one column: run the command once for each outcome\n"),
+    (["--model", "A=a0", "--model", "B=b0", "--top", "0.1", "--cost", "0", "--cost", "0.1"],
+     "--cost is given twice, with 0.0 and 0.1, and takes one number: run the command once for each cost\n"),
+    (["--model", "A=a0", "--model", "B=b0", "--replicates", "19"],
+     "--replicates takes 20 or more, as the intervals of fewer are too narrow; got 19\n"),
     (["--model", "A=a0", "--model", "B=b0", "--cost", "0.5"], "cost 0.5 needs at least one top share to apply to"),
 ])
 def test_errors(path, capsys, args, message):
@@ -194,6 +202,45 @@ def test_a_bad_value_is_named_by_its_row_of_the_file(path, tmp_path, capsys, bla
     file = tmp_path / "bad.csv"
     file.write_text("\n".join(lines) + "\n")
     assert stops(file, capsys).endswith("outcome column 'y' has 1 value that is not a number, the first '$0.00' in row 10; every row needs a number")
+
+
+@pytest.mark.parametrize("change", ["first", "all", "numbered"])
+def test_a_first_row_with_a_cell_too_many_is_refused(path, tmp_path, capsys, change):
+    """A comma at the end of the first row or of all, or names of the rows without one of their own. pandas takes the first column for the index,
+    which looks like its own where the rows are numbered (D061)."""
+    header, *rows = path.read_text().splitlines()
+    rows = [f"{k},{row}" if change == "numbered" else f"{row}," if change == "all" or k == 1 else row for k, row in enumerate(rows, 1)]
+    (file := tmp_path / "wide.csv").write_text("\n".join([header, *rows]) + "\n")
+    assert stops(file, capsys) == (
+        f"uplift-compare: error: {file} has 15 cells in its first row below the header and 14 in the header row, so the names would stand over the wrong "
+        "columns. Do the rows end in a comma? Then delete it, or end the header row with one too. Does the first column hold the names of the rows, as in "
+        "a file from R's write.table? Then give it a name in the header row")
+    name = "row," if change == "numbered" else ""
+    file.write_text("\n".join([name + header + "," * (not name), *rows]) + "\n")
+    assert result(file, capsys)[0]["values"] == result(path, capsys)[0]["values"]  # either advice gives the file's own result
+
+
+def test_a_later_row_with_a_cell_too_many_is_named(path, tmp_path, capsys):
+    lines = path.read_text().splitlines()
+    lines[8] += ","
+    (file := tmp_path / "later.csv").write_text("\n".join(lines) + "\n")
+    assert stops(file, capsys) == (f"uplift-compare: error: {file} cannot be read as a table: Expected 14 fields in line 9, saw 15. Every row needs as many "
+                                   "cells as the header row, and every opening quote a closing one")
+
+
+def test_a_compressed_file_is_refused(path, tmp_path, capsys):
+    pd.read_csv(path).to_csv(file := tmp_path / "example.csv.gz", index=False)
+    assert stops(file, capsys) == f"uplift-compare: error: {file} is compressed; unpack it and give the CSV file"
+
+
+def test_a_column_that_stands_twice_is_refused_if_it_is_used(path, tmp_path, capsys):
+    """pandas calls the second y.1 and the first would be taken without a word (D061)."""
+    data, file = pd.read_csv(path), tmp_path / "joined.csv"
+    pd.concat([data, 1 - data[["y", "a0"]]], axis=1).to_csv(file, index=False)
+    assert stops(file, capsys) == (f"uplift-compare: error: {file} has more than one column 'y', 'a0', as a table joined from two can have; delete or rename "
+                                   "those that you do not mean")
+    pd.concat([data, data[["constant"]]], axis=1).to_csv(file, index=False)
+    assert result(file, capsys)[0]["values"] == result(path, capsys)[0]["values"]
 
 
 def test_a_table_of_one_difference_holds_for_itself(path, capsys):

@@ -628,7 +628,7 @@ def test_a_cost_written_into_the_outcome_gives_the_verdicts_of_cost():
 
 
 def test_a_cost_above_every_effect_puts_every_share_below_nobody_and_above_everybody(data):
-    for p in run(data, top=[0.2, 0.6], cost=1)["top"]["against"]["pairs"]:
+    for p in run(data, top=[0.2, 0.6], cost=0.99)["top"]["against"]["pairs"]:
         assert p["separated"] == (-1 if p["b"] == "nobody" else 1)
 
 
@@ -1010,6 +1010,8 @@ def bad(data, column, value, row=5):
     (lambda d: (d, {"top": [1.5]}), "a top share must be above 0 and at most 1; got 1.5"),
     (lambda d: (d, {"top": [30]}), "a top share must be above 0 and at most 1; got 30; for 30% give 0.3"),
     (lambda d: (d, {"top": [0.1], "cost": -0.01}), "cost must be a finite number of at least 0; got -0.01"),
+    (lambda d: (d, {"top": [0.1], "cost": 1}), ("cost 1 can never pay, as treating a person brings at most 1 'y', which is 0 or 1; give the cost (--cost) in "
+                                                "units of 'y': what treating a person costs, divided by what a 1 in 'y' is worth")),
     (lambda d: (d, {"cost": 0.5}), "cost 0.5 needs at least one top share to apply to"),
     (lambda d: (d.assign(p=0.5, s=1), {"propensity": "p", "strata": "s"}), "give the propensity or the strata, not both"),
     (lambda d: (d, {"strata": "y"}), "strata column 'y' is the outcome; name a column that was set before anybody was treated, such as the week or the country"),

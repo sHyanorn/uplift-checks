@@ -114,9 +114,9 @@ A header row and one row per person:
 
 | Option | Column |
 |---|---|
-| `--treatment` | 0 or 1 in every row |
-| `--outcome` | 0 or 1, or [any number](https://github.com/sHyanorn/uplift-checks/blob/main/compare/docs/reference.md#real-valued-outcomes), such as spend, in every row |
-| `--model NAME=COL[,COL...]` | the model's scores, larger for those to treat first, in one column per training seed. A verdict needs the same sign in all of them |
+| `--treatment` | 1 for everybody drawn for treatment, reached or not, and 0 for the others |
+| `--outcome` | 0 or 1, or [any number](https://github.com/sHyanorn/uplift-checks/blob/main/compare/docs/reference.md#real-valued-outcomes), such as spend, in every row. Larger has to be better: for churn, give 1 to those who stayed. Both groups must be able to have it, so do not take the use of the coupon |
+| `--model NAME=COL[,COL...]` | the model's scores, larger for those to treat first, in one column per training seed, of people from whom the model did not learn. A verdict needs the same sign in all of them |
 | `--group` | the customer, when one has several rows. Leaving it out more than doubled the wrong verdicts in simulated tests |
 | `--strata` | the week, campaign or country, set before anybody was treated, when each had a treated share of its own. Without it, a verdict on a share was wrong in up to 56.7% of such simulated tests |
 | `--propensity` | the probability with which each person was drawn for treatment, if it is known and you give no `--strata` |

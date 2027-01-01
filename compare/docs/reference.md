@@ -6,23 +6,23 @@ The options, the output, the definitions, the simulation checks and the run time
 
 | Option | Meaning |
 |---|---|
-| `--treatment` | a column of 0 and 1, with both present |
-| `--outcome` | a column of 0 and 1 with both present, or of finite numbers ([Real-valued outcomes](#real-valued-outcomes)) |
-| `--model NAME=COL[,COL...]` | the model's predicted uplift, one column per training seed, seed 0 first; every model has the same number of columns, so a rule beside models with three seeds is named three times, as in `--model recent=recent,recent,recent`. Values and intervals use the first column, and the others only check that each difference keeps its sign |
+| `--treatment` | a column of 0 and 1, with both present: 1 for everybody drawn for treatment, reached or not |
+| `--outcome` | a column of 0 and 1 with both present, or of finite numbers ([Real-valued outcomes](#real-valued-outcomes)). Larger has to be better: for churn, give 1 to those who stayed. Both groups must be able to have it, so do not take the use of the coupon |
+| `--model NAME=COL[,COL...]` | the model's predicted uplift for people from whom it did not learn, one column per training seed, seed 0 first; every model has the same number of columns, so a rule beside models with three seeds is named three times, as in `--model recent=recent,recent,recent`. Values and intervals use the first column, and the others only check that each difference keeps its sign |
 | `--mu0`, `--mu1` | the outcome predicted under control and under treatment, from models fitted outside the test set, for the AIPW scores of V6, V11 and the top shares; without them these use IPW scores. Predictions equal to the outcome in every row were made from it and stop the command |
 | `--group` | the customer, or another label that rows share which depend on each other. Rows with the same label are kept or left out together in each replicate, as the study does with rows of identical features (Section 5.5); by default every row is its own group. A group with one treatment and one probability of treatment gets a new treatment as a whole, and the rows of any other group one by one (D029) |
 | `--propensity` | the probability with which each row was drawn for treatment, above 0 and below 1; weights the rows in the eight versions and at the top shares. If no group has rows in both arms, the rows of a group need one probability, or the command stops |
 | `--strata` | a column of the parts of the test that had treated shares of their own, such as the week, the campaign or the country, set before anybody was treated: the outcome, the treatment and the scores are refused, and a column that the treatment changed under another name gives wrong verdicts. The probability of treatment of a row is then the treated share of its part, and all else is as with `--propensity`, which it excludes. A part with rows of one arm only stops the command, and so does a group that was treated as a whole and has rows in several parts (D034). It takes one column: if both the week and the country had shares of their own, join them into one |
 | `--primary` | the one version to compute and report, chosen before the results are seen (D016); the top shares and the test of the treated share stay |
 | `--top` | a share of the rows, above 0 and at most 1; repeatable |
-| `--cost` | the cost of treating one row in units of the outcome, taken off the values of `--top`; default 0. It moves every model's value at a share alike, so the differences between models do not depend on it. The width of the intervals against nobody and everybody does (D050) |
+| `--cost` | the cost of treating one row in units of the outcome, taken off the values of `--top`; default 0. It moves every model's value at a share alike, so the differences between models do not depend on it. The width of the intervals against nobody and everybody does (D050). With an outcome of 0 and 1 a cost of 1 or more can never pay and is refused (D061) |
 | `--size` | a planned test size, counted in groups, which are rows without `--group`; repeatable. The tables print `MDD_sim` at this size, in the units of the row, and with `--details` `MDD` |
-| `--replicates`, `--seed` | the number of half-samples, default 2,000, each with five new draws of the treatments, and the place in the random keys, default 0 |
+| `--replicates`, `--seed` | the number of half-samples, default 2,000 and at least 20 (D061), each with five new draws of the treatments, and the place in the random keys, default 0 |
 | `--processes` | worker processes, default 1; more than 1 on Linux and macOS only, since Windows has no fork server |
 | `--details` | print every row with its standard error, seed rule and detectable differences, per person and not per 1,000, and the models' values, as version 0.4.0 did |
 | `--json`, `--version` | print the full result as JSON; print the package's version |
 
-The file is a CSV in UTF-8 with a header row, columns separated by commas. Cells that are empty or marked as missing, such as `#N/A`, and other bad values stop the command with the column, their number, and the row and the value of the first, the header being row 1 of the file. In `compare()` a row is named by its label in the DataFrame's index. The command also stops when a half-sample lacks treated rows, control rows or, for an outcome of 0 or 1, outcomes of 1, whichever version is named.
+The file is a CSV in UTF-8 with a header row, columns separated by commas. Cells that are empty or marked as missing, such as `#N/A`, and other bad values stop the command with the column, their number, and the row and the value of the first, the header being row 1 of the file. The command also stops when a row has more cells than the header row, when a column that you name stands twice in the header row, and when the file is compressed (D061). In `compare()` a row is named by its label in the DataFrame's index. The command also stops when a half-sample lacks treated rows, control rows or, for an outcome of 0 or 1, outcomes of 1, whichever version is named.
 
 In `compare()` the options are `mu0`, `mu1`, `group`, `propensity`, `strata`, `primary`, `top`, `cost`, `sizes`, `replicates`, `seed` and `processes`.
 
@@ -147,11 +147,11 @@ The words follow the rows of `against`, which hold together, and leave out the s
 | every row against nobody is `a < b` | treat nobody |
 | anything else | the test does not say: run a larger test, and until then keep what you do or, if everybody is `a < b` and no note puts that in doubt, stop treating everybody; or treat the share with the largest estimate, or nobody if none is above 0 |
 
-If only a model that another beats has a share that is shown to pay, that share is named, and the line adds that this model ranks people worse over the whole test and that none of the shares of the better one is shown to pay.
+Where the line speaks of the largest estimate and a share that is left out has a larger one, it names the model that it leaves out (D061). If only a model that another beats has a share that is shown to pay, that share is named, and the line adds that this model ranks people worse over the whole test and that none of the shares of the better one is shown to pay.
 
 The named share has the largest estimate of those shown to pay, so that estimate is too high on average, most of all where a test of this size seldom shows that a share pays ([Checks](#checks)). Plan with the interval.
 
-Where treating everybody is shown to lose, the line asks to check that a 1 in the column of the treatment means treated. With half of the people treated nothing in the file shows a column the wrong way round, and a gain then looks like a loss (D060).
+Where treating everybody is shown to lose, the line asks to check that a 1 in the column of the treatment means treated and that a larger outcome is better. With half of the people treated nothing in the file shows a column the wrong way round, and a gain then looks like a loss (D060, D061).
 
 A share can end among people with the same score, as those of a rule of few values. If they are 1% of the people or more, the line that names the share says how many they are and how many of them to treat, drawn by lot. The estimate counts each of them in that proportion, which is the mean over all such draws (D060).
 

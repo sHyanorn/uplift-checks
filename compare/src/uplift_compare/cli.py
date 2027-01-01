@@ -15,6 +15,7 @@ from .answer import number as short
 from .compare import REPLICATES, _first_other, _names, compare
 from .metrics import OWN
 
+LEAST = 20  # half-samples, as the intervals of fewer are too narrow (DECISIONS.md D061)
 SEEDS = "no (seeds)"  # a verdict that the training seeds take back
 
 
@@ -26,27 +27,28 @@ def model(text):
 
 
 class Once(argparse.Action):
-    """An option that takes one column and stops when it is given twice, where argparse would keep the last without a word."""
+    """An option that takes one column or number and stops when it is given twice, where argparse would keep the last without a word."""
 
     def __call__(self, parser, namespace, values, option_string=None):
         if (first := getattr(namespace, self.dest)) is not None:
-            parser.error(f"{option_string} is given twice, with {first!r} and {values!r}, and takes one column: {self.const}")
+            parser.error(f"{option_string} is given twice, with {first!r} and {values!r}, and takes one {self.const}")
         setattr(namespace, self.dest, values)
 
 
 def parser():
     p = argparse.ArgumentParser(prog="uplift-compare", description="Compare uplift models on one randomised test set.")
     p.add_argument("data", help="CSV file with a header row, one row per test row")
-    p.add_argument("--treatment", required=True, metavar="COLUMN", help="treatment, 0 or 1")
-    p.add_argument("--outcome", required=True, metavar="COLUMN",
+    p.add_argument("--treatment", required=True, metavar="COLUMN", action=Once, const="column: run the command once for each treatment",
+                   help="treatment, 0 or 1")
+    p.add_argument("--outcome", required=True, metavar="COLUMN", action=Once, const="column: run the command once for each outcome",
                    help="outcome, 0 or 1, or a real value such as a margin, for which some versions are left out")
     p.add_argument("--model", required=True, action="append", type=model, metavar="NAME=COLUMN[,COLUMN...]",
                    help="a model's score columns, seed 0 first; repeat for each model")
     p.add_argument("--mu0", metavar="COLUMN", help="predicted outcome under control (with --mu1)")
     p.add_argument("--mu1", metavar="COLUMN", help="predicted outcome under treatment (with --mu0)")
-    p.add_argument("--group", metavar="COLUMN", action=Once, const="name the one with the larger groups, such as the household and not the customer",
+    p.add_argument("--group", metavar="COLUMN", action=Once, const="column: name the one with the larger groups, such as the household and not the customer",
                    help="the customer, or another label that rows share which depend on each other; default: each row its own group")
-    p.add_argument("--strata", metavar="COLUMN", action=Once, const="join them into one column of the file, such as week and country, and name that",
+    p.add_argument("--strata", metavar="COLUMN", action=Once, const="column: join them into one column of the file, such as week and country, and name that",
                    help="the week, campaign or country, if each had a treated share of its own, which is taken from the rows")
     p.add_argument("--propensity", metavar="COLUMN",
                    help="each row's probability of treatment; default: the same for every row, which is checked")
@@ -57,11 +59,11 @@ def parser():
     p.add_argument("--top", action="append", type=float, default=[], metavar="SHARE",
                    help="a share of the rows, above 0 and at most 1: the value of treating each model's top SHARE, and its "
                         "difference from treating nobody and from treating everybody; repeatable")
-    p.add_argument("--cost", type=float, default=0.0, metavar="C",
+    p.add_argument("--cost", type=float, metavar="C", action=Once, const="number: run the command once for each cost",
                    help="the cost of treating a row, in units of the outcome, taken off the values of --top (default 0)")
     p.add_argument("--size", action="append", type=int, default=[], metavar="N",
                    help="a planned test size in groups (rows, without --group) for the detectable differences; repeatable")
-    p.add_argument("--replicates", type=int, default=REPLICATES, help=f"half-sample replicates (default {REPLICATES})")
+    p.add_argument("--replicates", type=int, default=REPLICATES, help=f"half-sample replicates, at least {LEAST} (default {REPLICATES})")
     p.add_argument("--seed", type=int, default=0, help="the unit's place in the random keys (default 0)")
     p.add_argument("--processes", type=int, default=1, help="worker processes, Linux and macOS only (default 1)")
     p.add_argument("--details", action="store_true",
@@ -193,12 +195,24 @@ def pairs(title, f, share=False):
 
 
 def read(p, path, **options):
+    if path.lower().endswith((".gz", ".bz2", ".zip", ".xz", ".zst")):
+        p.error(f"{path} is compressed; unpack it and give the CSV file")
     try:
         return pd.read_csv(path, **options)
     except pd.errors.EmptyDataError:
         p.error(f"{path} is empty: it has no header row")
     except UnicodeDecodeError:
         p.error(f"{path} is not UTF-8 text; save it as UTF-8")
+    except pd.errors.ParserError as error:
+        p.error(f"{path} cannot be read as a table: {str(error).split('C error: ')[-1].strip()}. Every row needs as many cells as the header row, and "
+                "every opening quote a closing one")
+
+
+def first_rows(path):
+    """The cells of the header row and of the row below it, where pandas renames a name that stands twice and takes a cell too many for an index."""
+    with open(path, encoding="utf-8-sig", newline="") as f:
+        rows = (record for record in csv.reader(f) if len(record) > 1 or "".join(record).strip())
+        return next(rows), next(rows)
 
 
 def file_rows(path, rows):
@@ -218,6 +232,8 @@ def main(argv=None):
     models = dict(args.model)
     if len(models) < len(args.model):
         p.error("a model name is given twice")
+    if args.replicates < LEAST:
+        p.error(f"--replicates takes {LEAST} or more, as the intervals of fewer are too narrow; got {args.replicates}")
     needed = [args.treatment, args.outcome, *(c for _, cs in args.model for c in cs)]
     needed += [c for c in (args.mu0, args.mu1, args.group, args.strata, args.propensity) if c is not None]
     if not os.path.isfile(args.data):
@@ -231,6 +247,14 @@ def main(argv=None):
     data = read(p, args.data, low_memory=False)
     if data.empty:
         p.error(f"{args.data} has a header row and no rows below it")
+    names, first = first_rows(args.data)
+    if len(first) > len(names):
+        p.error(f"{args.data} has {len(first)} cells in its first row below the header and {len(names)} in the header row, so the names would stand "
+                "over the wrong columns. Do the rows end in a comma? Then delete it, or end the header row with one too. Does the first column hold "
+                "the names of the rows, as in a file from R's write.table? Then give it a name in the header row")
+    if twice := [c for c in dict.fromkeys(needed) if names.count(c) > 1]:
+        p.error(f"{args.data} has more than one column {', '.join(map(repr, twice))}, as a table joined from two can have; delete or rename those that "
+                "you do not mean")
     data.index = file_rows(args.data, len(data))
     log, progress = logging.getLogger("uplift_compare"), logging.StreamHandler(sys.stderr)  # the time left
     level = log.level
@@ -238,7 +262,7 @@ def main(argv=None):
     log.setLevel(logging.INFO)
     try:
         out = compare(data, args.treatment, args.outcome, models, args.mu0, args.mu1, args.group, args.size,
-                      args.replicates, args.seed, args.processes, args.propensity, args.primary, args.top, args.cost, args.strata)
+                      args.replicates, args.seed, args.processes, args.propensity, args.primary, args.top, args.cost or 0.0, args.strata)
     except ValueError as error:
         p.error(str(error))
     finally:

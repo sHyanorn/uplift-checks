@@ -212,12 +212,20 @@ def test_a_first_row_with_a_cell_too_many_is_refused(path, tmp_path, capsys, cha
     rows = [f"{k},{row}" if change == "numbered" else f"{row}," if change == "all" or k == 1 else row for k, row in enumerate(rows, 1)]
     (file := tmp_path / "wide.csv").write_text("\n".join([header, *rows]) + "\n")
     assert stops(file, capsys) == (
-        f"uplift-compare: error: {file} has 15 cells in its first row below the header and 14 in the header row, so the names would stand over the wrong "
-        "columns. Do the rows end in a comma? Then delete it, or end the header row with one too. Does the first column hold the names of the rows, as in "
-        "a file from R's write.table? Then give it a name in the header row")
-    name = "row," if change == "numbered" else ""
-    file.write_text("\n".join([name + header + "," * (not name), *rows]) + "\n")
-    assert result(file, capsys)[0]["values"] == result(path, capsys)[0]["values"]  # either advice gives the file's own result
+        f"uplift-compare: error: {file}: the first row of data has 15 cells and the header row 14, so the columns would be read out of place. Delete the "
+        "extra commas at the ends of the rows or, if the first column holds row names, as from R's write.table, give it a name in the header row")
+
+
+def test_files_whose_first_row_has_no_cell_too_many_are_read(path, tmp_path, capsys):
+    """In turn: a comma at the end of the header row and of every row, names of the rows under an empty name as R's col.names=NA writes them, a byte
+    order mark, blank lines above the first row, and a later row without its last cell, in a column that is not used (D061)."""
+    header, *rows = path.read_text().splitlines()
+    files = [[f"{line}," for line in (header, *rows)], [f'"",{header}', *(f"{k},{row}" for k, row in enumerate(rows, 1))], ["\ufeff" + header, *rows],
+             [header, "", "", *rows], [header, *rows[:8], rows[8].rpartition(",")[0], *rows[9:]]]
+    values = result(path, capsys)[0]["values"]
+    for k, lines in enumerate(files):
+        (file := tmp_path / f"{k}.csv").write_text("\n".join(lines) + "\n", encoding="utf-8")
+        assert result(file, capsys)[0]["values"] == values, k
 
 
 def test_a_later_row_with_a_cell_too_many_is_named(path, tmp_path, capsys):

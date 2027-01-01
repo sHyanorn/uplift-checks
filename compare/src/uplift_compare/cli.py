@@ -249,9 +249,9 @@ def main(argv=None):
         p.error(f"{args.data} has a header row and no rows below it")
     names, first = first_rows(args.data)
     if len(first) > len(names):
-        p.error(f"{args.data} has {len(first)} cells in its first row below the header and {len(names)} in the header row, so the names would stand "
-                "over the wrong columns. Do the rows end in a comma? Then delete it, or end the header row with one too. Does the first column hold "
-                "the names of the rows, as in a file from R's write.table? Then give it a name in the header row")
+        p.error(f"{args.data}: the first row of data has {len(first)} cells and the header row {len(names)}, so the columns would be read out of place. "
+                "Delete the extra commas at the ends of the rows or, if the first column holds row names, as from R's write.table, give it a name in the "
+                "header row")
     if twice := [c for c in dict.fromkeys(needed) if names.count(c) > 1]:
         p.error(f"{args.data} has more than one column {', '.join(map(repr, twice))}, as a table joined from two can have; delete or rename those that "
                 "you do not mean")

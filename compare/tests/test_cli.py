@@ -1,3 +1,4 @@
+import csv
 import json
 import multiprocessing
 import re
@@ -150,6 +151,14 @@ def test_few_outcomes_print_few_and_a_note_under_the_table(path, tmp_path, capsy
      "--outcome is given twice, with 'y' and 'a1', and takes one column: run the command once for each outcome\n"),
     (["--model", "A=a0", "--model", "B=b0", "--top", "0.1", "--cost", "0", "--cost", "0.1"],
      "--cost is given twice, with 0.0 and 0.1, and takes one number: run the command once for each cost\n"),
+    (["--model", "A=a0", "--model", "B=b0", "--mu0", "mu0", "--mu0", "a1"],
+     "--mu0 is given twice, with 'mu0' and 'a1', and takes one column: name one prediction of the outcome without treatment\n"),
+    (["--model", "A=a0", "--model", "B=b0", "--mu1", "mu1", "--mu1", "a1"],
+     "--mu1 is given twice, with 'mu1' and 'a1', and takes one column: name one prediction of the outcome with treatment\n"),
+    (["--model", "A=a0", "--model", "B=b0", "--propensity", "a1", "--propensity", "b1"],
+     "--propensity is given twice, with 'a1' and 'b1', and takes one column: join them into one that holds each row's own probability\n"),
+    (["--model", "A=a0", "--model", "B=b0", "--primary", "V3", "--primary", "V6"],
+     "--primary is given twice, with 'V3' and 'V6', and takes one version: name the one chosen before the results are seen\n"),
     (["--model", "A=a0", "--model", "B=b0", "--replicates", "19"],
      "--replicates takes 20 or more, as the intervals of fewer are too narrow; got 19\n"),
     (["--model", "A=a0", "--model", "B=b0", "--cost", "0.5"], "cost 0.5 needs at least one top share to apply to"),
@@ -226,6 +235,15 @@ def test_files_whose_first_row_has_no_cell_too_many_are_read(path, tmp_path, cap
     for k, lines in enumerate(files):
         (file := tmp_path / f"{k}.csv").write_text("\n".join(lines) + "\n", encoding="utf-8")
         assert result(file, capsys)[0]["values"] == values, k
+
+
+def test_a_long_cell_is_read(path, tmp_path, capsys):
+    """Longer than the csv module takes by default, in the first row, and with a line break in a later one, where the rows of the file are counted."""
+    data, values = pd.read_csv(path), result(path, capsys)[0]["values"]
+    for row, cell in ((0, "x" * 200_000), (5, "x\n" * 100_000)):
+        csv.field_size_limit(131_072)
+        data.assign(note=np.where(data.index == row, cell, "")).to_csv(file := tmp_path / "long.csv", index=False)
+        assert result(file, capsys)[0]["values"] == values, row
 
 
 def test_a_later_row_with_a_cell_too_many_is_named(path, tmp_path, capsys):

@@ -1233,10 +1233,11 @@ Decisions about the code outside the registration. Changes to the registered stu
   - The first row below the header has more cells than the header row. pandas then takes the first column for the index, so each name stands over the column beside its own.
   - A column that an option names stands twice in the header row. pandas calls the second `y.1`, and the first was taken.
   - A later row has more cells than the header row, or a quote is never closed, or the name of the file is that of a compressed one. These ended in a Python traceback.
-  - `--treatment`, `--outcome` or `--cost` is given twice, where the last was taken.
+  - `--treatment`, `--outcome`, `--mu0`, `--mu1`, `--propensity`, `--primary` or `--cost` is given twice, where the last was taken.
   - The cost is 1 or more with an outcome of 0 and 1. `compare()` stops too.
   - `--replicates` is below 20. `compare()` still takes 2 or more.
-- The line that treating everybody loses also asks to check that a larger outcome is better. The sentences on the largest estimate name a model that they leave out, if its estimate is larger.
+- The line that treating everybody loses also asks to check that a larger outcome is better. The sentences on the largest estimate name a model that they leave out, if its estimate is larger. The one on shares that are shown to pay names it only if that share is shown to pay.
+- A cell of more than 131,072 characters, at which Python's csv module stops and pandas does not, is read. It ended in a Python traceback.
 - Rationale:
   - A reader gave files and options wrongly on purpose, and the answers looked like any other. Those files are not in the repository.
   - The cells are counted in the file. The index that pandas makes does not tell: where the first column holds 1, 2, 3 and so on, pandas 3 gives it the type that the index of a sound file has.

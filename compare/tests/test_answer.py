@@ -272,7 +272,8 @@ def test_an_estimate_that_is_left_out_is_not_passed_over():
     assert last(low, high, (0.01, 0)).startswith(f"{opens}{aside}the largest estimate is that of the top 50% by A: ")
     assert last(minus, high, (-0.01, 0)) == f"{opens}{aside}no estimate is above 0. Two ways on:"
     assert last(low, (0.08, 1, 0.03, 0), (0.05, 1)) == f"Share: treat everybody. {aside}no share that is shown to pay has a larger estimate."
-    # B's is smaller, or not above 0, or no model beats B
+    # B's is smaller, or not above 0, or not shown to pay where the sentence speaks of those that are, or no model beats B
+    assert last(low, (0.08, 0, 0.03, 0), (0.05, 1)) == "Share: treat everybody. No share that is shown to pay has a larger estimate."
     assert last(high, low, (0.01, 0)).startswith(f"{opens}The largest estimate is that of the top 50% by A: ")
     assert last(minus, (-0.01, 0, 0, 0), (-0.01, 0)) == f"{opens}No estimate is above 0. Two ways on:"
     assert last(low, high, (0.01, 0), {("A", "B"): 0}).startswith(f"{opens}The largest estimate is that of the top 50% by B: ")

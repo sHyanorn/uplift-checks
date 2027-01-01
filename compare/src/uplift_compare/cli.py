@@ -27,7 +27,7 @@ def model(text):
 
 
 class Once(argparse.Action):
-    """An option that takes one column or number and stops when it is given twice, where argparse would keep the last without a word."""
+    """An option that takes one value and stops when it is given twice, where argparse would keep the last without a word."""
 
     def __call__(self, parser, namespace, values, option_string=None):
         if (first := getattr(namespace, self.dest)) is not None:
@@ -44,15 +44,17 @@ def parser():
                    help="outcome, 0 or 1, or a real value such as a margin, for which some versions are left out")
     p.add_argument("--model", required=True, action="append", type=model, metavar="NAME=COLUMN[,COLUMN...]",
                    help="a model's score columns, seed 0 first; repeat for each model")
-    p.add_argument("--mu0", metavar="COLUMN", help="predicted outcome under control (with --mu1)")
-    p.add_argument("--mu1", metavar="COLUMN", help="predicted outcome under treatment (with --mu0)")
+    p.add_argument("--mu0", metavar="COLUMN", action=Once, const="column: name one prediction of the outcome without treatment",
+                   help="predicted outcome under control (with --mu1)")
+    p.add_argument("--mu1", metavar="COLUMN", action=Once, const="column: name one prediction of the outcome with treatment",
+                   help="predicted outcome under treatment (with --mu0)")
     p.add_argument("--group", metavar="COLUMN", action=Once, const="column: name the one with the larger groups, such as the household and not the customer",
                    help="the customer, or another label that rows share which depend on each other; default: each row its own group")
     p.add_argument("--strata", metavar="COLUMN", action=Once, const="column: join them into one column of the file, such as week and country, and name that",
                    help="the week, campaign or country, if each had a treated share of its own, which is taken from the rows")
-    p.add_argument("--propensity", metavar="COLUMN",
+    p.add_argument("--propensity", metavar="COLUMN", action=Once, const="column: join them into one that holds each row's own probability",
                    help="each row's probability of treatment; default: the same for every row, which is checked")
-    p.add_argument("--primary", choices=OWN,
+    p.add_argument("--primary", choices=OWN, action=Once, const="version: name the one chosen before the results are seen",
                    help="report only this version, named before the results are seen; default: all eight, or for a "
                         "real-valued outcome the six other than V2* and V5; with none named before the results, "
                         "read V3")
@@ -247,6 +249,7 @@ def main(argv=None):
     data = read(p, args.data, low_memory=False)
     if data.empty:
         p.error(f"{args.data} has a header row and no rows below it")
+    csv.field_size_limit(2**31 - 1)  # pandas reads a cell of any length, and csv stops at 131,072 characters
     names, first = first_rows(args.data)
     if len(first) > len(names):
         p.error(f"{args.data}: the first row of data has {len(first)} cells and the header row {len(names)}, so the columns would be read out of place. "

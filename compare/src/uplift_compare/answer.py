@@ -65,9 +65,11 @@ def decide(out):
     return "everybody" if pick["a"] == "everybody" or beside(out, pick)["separated"] == -1 else "share", pick
 
 
-def among(out, row, text):
-    """`text`, which says that no estimate is larger than that of `row`, after the models whose shares decide() left out although theirs is larger."""
+def among(out, row, text, pays=False):
+    """`text`, which says that no estimate is larger than that of `row`, after the models whose shares decide() left out although theirs is larger.
+    `pays`: whether `text` speaks only of shares that are shown to pay."""
     over = [m for m in leaders(out)[1] if any((p["a"], p["b"]) == (m, "nobody") and p["share"] < 1 and p["difference"] > max(0, row["difference"])
+                                              and (p["separated"] == 1 or not pays)
                                               for p in out["top"]["against"]["pairs"])]
     return f"Leaving out {listed(over)}, which rank{'s' * (len(over) == 1)} people worse, {text}" if over else text[0].upper() + text[1:]
 
@@ -163,7 +165,7 @@ def shares(out, unsure, cut):
     if kind == "nobody":
         return ["Share: treat nobody. Every share loses, and so does everybody."]
     if kind == "everybody":
-        return ["Share: treat everybody. " + (among(out, row, "no share that is shown to pay has a larger estimate.") if row["a"] == "everybody" else
+        return ["Share: treat everybody. " + (among(out, row, "no share that is shown to pay has a larger estimate.", pays=True) if row["a"] == "everybody" else
                                               f"It earns more than {named(row)}, which earns more than nobody.")]
     if kind == "share":
         other, everybody = beside(out, row), out["top"]["against"]["pairs"][-1]["separated"]

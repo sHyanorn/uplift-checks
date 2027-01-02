@@ -1,5 +1,6 @@
-"""The commands of README.md and docs/reference.md print the output blocks shown, line by line, the sentences give the
-numbers of the output and of the committed records, and the README's pipeline fails a build for a worse model."""
+"""The commands of README.md, docs/reference.md and the repository's front page print the output blocks shown, line by
+line, the sentences give the numbers of the output and of the committed records, and the README's pipeline fails a build
+for a worse model."""
 
 import itertools
 import json
@@ -33,6 +34,7 @@ def blocks(text):
 
 
 FRONT = README.split("\n## ")[0]
+STUDY = (ROOT.parent / "README.md").read_text("utf-8").split("\n## ")[0]
 SHARES, REVENUE, SIZE, TRAIN, FILE, LIMITS = (section(README, t) for t in (
     "Which share to treat", "With a revenue as the outcome", "How large the next test must be", "From two models to the file", "Your file", "Limits"))
 PYTHON, RANDOM, PIPELINE, REAL, CHECKS, TIME = (section(REFERENCE, t) for t in (
@@ -52,7 +54,7 @@ def runs(tmp_path_factory):
     assert generate.startswith("python -m ")
     assert python(*shlex.split(generate)[1:], cwd=directory).stderr == ""
     assert python("-c", blocks(REAL)[0], cwd=directory).stderr == ""
-    commands = {"front": compare, "random": blocks(RANDOM)[0], "margin": blocks(REAL)[1]}
+    commands = {"front": compare, "study": blocks(STUDY)[0].splitlines()[2], "random": blocks(RANDOM)[0], "margin": blocks(REAL)[1]}
 
     def run(command):
         words = shlex.split(command)
@@ -66,7 +68,7 @@ def runs(tmp_path_factory):
     return directory, {name: (out, cli.table(out, range(2, out["rows"] + 2)).splitlines()) for name, out in results.items()}
 
 
-@pytest.mark.parametrize("name, block", [("front", blocks(FRONT)[1]), ("front", blocks(FRONT)[2]), ("random", blocks(RANDOM)[1]),
+@pytest.mark.parametrize("name, block", [("front", blocks(FRONT)[1]), ("front", blocks(FRONT)[2]), ("study", blocks(STUDY)[1]), ("random", blocks(RANDOM)[1]),
                                          ("margin", blocks(REAL)[2])])
 def test_a_command_prints_its_block(runs, name, block):
     """Each run of lines between the `...` lines of the block stands in the output: the first at its start, each later one
